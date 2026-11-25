@@ -1,0 +1,15 @@
+{
+  "name": "bolt-browser",
+  "productName": "Bolt",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Browser mit Brave-Shields-Schutz",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build:native": "cd native/shield && cargo build --release && node ../../scripts/copy-native.mjs",
+    "spike": "electron"
+  },
+  "devDependencies": {
+    "electron": "https://github.com/castlabs/electron-releases#v45.2.1+wvcus"
+  }
+}

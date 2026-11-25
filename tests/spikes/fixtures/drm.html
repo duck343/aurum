@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>DRM Messlauf</title>
+<script src="https://cdn.jsdelivr.net/npm/shaka-player@4/dist/shaka-player.compiled.js"></script>
+</head>
+<body>
+<video id="v" width="640" muted autoplay></video>
+<script>
+window.__drm = { done: false, stage: 'start' };
+(async () => {
+  const state = window.__drm;
+  try {
+    const config = [{
+      initDataTypes: ['cenc'],
+      videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"', robustness: 'SW_SECURE_DECODE' }],
+      audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"', robustness: 'SW_SECURE_CRYPTO' }],
+    }];
+    const access = await navigator.requestMediaKeySystemAccess('com.widevine.alpha', config);
+    state.keySystem = access.keySystem;
+    state.stage = 'key-system';
+    if (!window.shaka) throw new Error('shaka not loaded');
+    shaka.polyfill.installAll();
+    const video = document.getElementById('v');
+    const player = new shaka.Player();
+    await player.attach(video);
+    player.addEventListener('error', (e) => { state.error = 'shaka ' + e.detail.code; });
+    player.configure({ drm: { servers: { 'com.widevine.alpha': 'https://cwip-shaka-proxy.appspot.com/no_auth' } } });
+    await player.load('https://storage.googleapis.com/shaka-demo-assets/angel-one-widevine/dash.mpd');
+    state.stage = 'loaded';
+    state.drmInfo = player.drmInfo() ? player.drmInfo().keySystem : null;
+    await video.play();
+    state.stage = 'playing';
+    const tick = setInterval(() => {
+      state.currentTime = video.currentTime;
+      state.videoWidth = video.videoWidth;
+      if (video.currentTime > 3) {
+        state.done = true;
+        clearInterval(tick);
+      }
+    }, 250);
+  } catch (err) {
+    state.error = String(err && err.message ? err.message : err);
+    state.done = true;
+  }
+})();
+</script>
+</body>
+</html>

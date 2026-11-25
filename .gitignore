@@ -1,0 +1,9 @@
+node_modules/
+dist/
+release/
+native/shield/target/
+native/shield/*.node
+*.log
+tests/spikes/out/
+tests/spikes/profile-*/
+.cache/

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Frames Messlauf</title>
+<script>window.__first = { mark: window.__boltMark ?? null, scriptsAtInject: window.__boltScriptsAtInject ?? null };</script>
+</head>
+<body>
+<script>
+window.__frames = { done: false, first: window.__first, frames: {}, sw: {}, ws: {}, page: {} };
+const S = window.__frames;
+const params = new URLSearchParams(location.search);
+const other = params.get('other');
+const wsBase = location.origin.replace('http', 'ws');
+
+addEventListener('message', (e) => {
+  if (e.data && e.data.name) S.frames[e.data.name] = { markAtFirstScript: e.data.mark };
+});
+
+const blank = document.createElement('iframe');
+blank.src = 'about:blank';
+document.body.appendChild(blank);
+S.frames.blankSync = { mark: blank.contentWindow.__boltMark ?? null };
+setTimeout(() => { S.frames.blankLater = { mark: blank.contentWindow.__boltMark ?? null }; }, 800);
+
+const srcdoc = document.createElement('iframe');
+srcdoc.srcdoc = '<script>parent.postMessage({ name: "srcdoc", mark: window.__boltMark ?? null }, "*")<\/script>';
+document.body.appendChild(srcdoc);
+
+const touched = document.createElement('iframe');
+document.body.appendChild(touched);
+touched.contentWindow.__touched = true;
+S.frames.touchedSync = { mark: touched.contentWindow.__boltMark ?? null };
+touched.contentDocument.open();
+touched.contentDocument.write('<script>parent.postMessage({ name: "touchedInner", mark: window.__boltMark ?? null }, "*")<\/script>');
+touched.contentDocument.close();
+
+const same = document.createElement('iframe');
+same.src = '/child.html?name=sameOrigin';
+document.body.appendChild(same);
+
+const cross = document.createElement('iframe');
+cross.src = other + '/child.html?name=crossOrigin';
+document.body.appendChild(cross);
+
+fetch('/probe-page-allowed.txt').then((r) => { S.page.allowed = r.status; }, (e) => { S.page.allowed = 'failed'; });
+fetch('/probe-page-blocked.txt').then((r) => { S.page.blocked = r.status; }, (e) => { S.page.blocked = 'failed'; });
+
+for (const kind of ['allowed', 'blocked']) {
+  const ws = new WebSocket(`${wsBase}/probe-ws-${kind}`);
+  ws.onopen = () => { S.ws[kind] = 'open'; ws.close(); };
+  ws.onerror = () => { S.ws[kind] = S.ws[kind] ?? 'error'; };
+}
+
+(async () => {
+  try {
+    await navigator.serviceWorker.register('/sw.js');
+    const reg = await navigator.serviceWorker.ready;
+    const channel = new MessageChannel();
+    channel.port1.onmessage = (e) => { S.sw = e.data; };
+    reg.active.postMessage({ probe: true }, [channel.port2]);
+  } catch (err) {
+    S.sw = { error: String(err) };
+  }
+})();
+
+setTimeout(() => { S.done = true; }, 4000);
+</script>
+</body>
+</html>
