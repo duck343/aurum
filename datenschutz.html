@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datenschutz – Aurum</title>
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<style>
+:root {
+  --bg: #0c1018;
+  --text: #f4f1ea;
+  --muted: #9aa3b2;
+  --gold: #f2b545;
+  --line: rgb(255 255 255 / 0.08);
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--text);
+  font: 400 15.5px/1.65 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  width: min(680px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 32px 0 80px;
+}
+
+a {
+  color: var(--gold);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back img {
+  width: 22px;
+  height: 22px;
+}
+
+h1 {
+  margin: 56px 0 8px;
+  font: 650 36px/1.15 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  margin: 40px 0 8px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+p,
+li {
+  color: var(--muted);
+}
+
+ul {
+  padding-left: 20px;
+}
+
+.stand {
+  font-size: 13px;
+}
+
+hr {
+  margin: 56px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./"><img src="assets/aurum.png" alt="" width="22" height="22">Aurum</a>
+
+  <h1>Datenschutz</h1>
+  <p class="stand">Stand: 29. November 2026</p>
+
+  <h2>Kurz gesagt</h2>
+  <p>Aurum sammelt keine Daten über dich. Es gibt kein Konto, keine Telemetrie, keine Werbung und keine Auswertung deines Surfverhaltens. Verlauf, Lesezeichen, Passwörter und Einstellungen bleiben auf deinem Gerät.</p>
+
+  <h2>Was auf deinem Gerät bleibt</h2>
+  <ul>
+    <li>Verlauf, Lesezeichen, Downloads, Sitzung und Einstellungen liegen in deinem Windows-Benutzerprofil.</li>
+    <li>Passwörter werden mit der Verschlüsselung von Windows gespeichert und nur auf genau der Seite ausgefüllt, für die sie gelten.</li>
+    <li>Nichts davon wird an uns oder Dritte übertragen.</li>
+  </ul>
+
+  <h2>Verbindungen, die Aurum selbst aufbaut</h2>
+  <ul>
+    <li>Filterlisten für den Werbe- und Trackerschutz werden von den jeweiligen Listenanbietern geladen, zum Beispiel über GitHub.</li>
+    <li>Für Videos mit Kopierschutz lädt Aurum das Widevine-Modul von Google.</li>
+    <li>Suchanfragen gehen an die Suchmaschine, die du in den Einstellungen wählst (Standard: Brave Search).</li>
+    <li>Wenn du den Chrome Web Store öffnest und Erweiterungen hinzufügst, gelten dort die Bedingungen von Google. Erweiterungen aktualisieren sich über den Web Store.</li>
+  </ul>
+  <p>Dabei wird jeweils nur übertragen, was für die Anfrage technisch nötig ist, zum Beispiel deine IP-Adresse.</p>
+
+  <h2>Webseiten</h2>
+  <p>Webseiten, die du besuchst, sehen wie in jedem Browser deine IP-Adresse und können eigene Daten erheben. Aurum blockt dabei bekannte Tracker, Drittanbieter-Cookies und Tracking-Parameter und sendet das Signal „Global Privacy Control“.</p>
+
+  <h2>Aurum MCP</h2>
+  <p>Die Steuerung durch Werkzeuge wie Claude Code oder Codex ist standardmäßig aus. Wenn du sie einschaltest, läuft die Verbindung nur lokal auf deinem Gerät.</p>
+
+  <h2>Kontakt</h2>
+  <p>Fragen zum Datenschutz: <a href="https://github.com/duck343/aurum/issues">github.com/duck343/aurum/issues</a></p>
+
+  <hr>
+
+  <h1 lang="en">Privacy</h1>
+  <p lang="en">Aurum does not collect any data about you. There is no account, no telemetry and no tracking of your browsing. History, bookmarks, passwords and settings stay on your device; passwords are encrypted with Windows. Aurum itself only connects to filter list providers (for example via GitHub), to Google for the Widevine module used by protected videos, to the search engine you choose, and to the Chrome Web Store when you use it. Websites you visit can see your IP address as in any browser; Aurum blocks known trackers and third-party cookies. Aurum MCP is off by default and only works locally. Questions: <a href="https://github.com/duck343/aurum/issues">github.com/duck343/aurum/issues</a></p>
+</main>
+</body>
+</html>
