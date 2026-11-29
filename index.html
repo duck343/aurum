@@ -7,7 +7,7 @@
 <meta name="description" content="Aurum, der Browser ohne Ballast. Für Windows.">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="assets/favicon.png" type="image/png">
-<link rel="preload" as="image" href="assets/aura-2400.webp" imagesrcset="assets/aura-1200.webp 1200w, assets/aura-2400.webp 2400w" imagesizes="100vw">
+<link rel="preload" as="image" href="assets/aura-1920.webp" imagesrcset="assets/aura-1920.webp 1920w, assets/aura-2560.webp 2560w" imagesizes="100vw">
 <style>
 :root {
   --bg: #0c1018;
@@ -60,7 +60,13 @@ a {
   position: absolute;
   inset: 0;
   z-index: -2;
-  background: image-set(url("assets/aura-1200.webp") 1x, url("assets/aura-2400.webp") 2x) center bottom / cover no-repeat;
+  background: image-set(url("assets/aura-1920.webp") 1x, url("assets/aura-2560.webp") 2x) center bottom / cover no-repeat;
+}
+
+@media (min-width: 1921px) {
+  .hero::before {
+    background-image: url("assets/aura-2560.webp");
+  }
 }
 
 .hero::after {
@@ -68,7 +74,7 @@ a {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(42rem 26rem at 50% 38%, rgb(242 181 69 / 0.16), transparent 70%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .07 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(42rem 26rem at 50% 38%, rgb(242 181 69 / 0.16), transparent 70%);
 }
 
 nav {
