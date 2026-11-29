@@ -74,7 +74,7 @@ a {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .07 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(42rem 26rem at 50% 38%, rgb(242 181 69 / 0.16), transparent 70%);
+  background: radial-gradient(44rem 28rem at 50% 38%, rgb(242 181 69 / 0.17), rgb(242 181 69 / 0.13) 18%, rgb(242 181 69 / 0.08) 36%, rgb(242 181 69 / 0.04) 54%, rgb(242 181 69 / 0.015) 70%, transparent 86%);
 }
 
 nav {
@@ -152,16 +152,18 @@ h1 {
   margin-top: 32px;
   padding: 0 16px 0 14px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #ffd27a, var(--gold) 60%, #dc9c2c);
+  background: var(--gold);
   color: var(--ink);
   font-size: 13.5px;
   font-weight: 600;
-  box-shadow: 0 0 0 1px rgb(255 226 163 / 0.35) inset, 0 0 24px rgb(242 181 69 / 0.35), 0 8px 28px rgb(0 0 0 / 0.4);
-  transition: box-shadow 0.25s ease, transform 0.25s ease;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  transition: box-shadow 0.3s ease, background-color 0.3s ease, transform 0.2s ease;
 }
 
-.get:hover {
-  box-shadow: 0 0 0 1px rgb(255 226 163 / 0.45) inset, 0 0 40px rgb(242 181 69 / 0.55), 0 8px 28px rgb(0 0 0 / 0.4);
+.get:hover,
+.get:focus-visible {
+  background: #f7c25c;
+  box-shadow: 0 0 0 5px rgb(242 181 69 / 0.14), 0 0 34px 6px rgb(242 181 69 / 0.55), 0 0 110px 20px rgb(242 181 69 / 0.28), 0 6px 20px rgb(0 0 0 / 0.35);
 }
 
 .get:active {
@@ -358,7 +360,7 @@ footer p {
 
 <footer>
   <p>Nicht signiert. Wenn Windows warnt: Weitere Informationen, dann Trotzdem ausführen.</p>
-  <p class="hash">SHA-256 087151c65cf632abe33a0641e5e99440adc8a8b7b511d23192f3d1935cd57b71</p>
+  <p class="hash">SHA-256 160fa69c8bd5dce06b845ce9983e72acd69cdb695db7e5a7ce53e888ef048434</p>
 </footer>
 </body>
 </html>
