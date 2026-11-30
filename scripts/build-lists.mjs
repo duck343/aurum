@@ -135,7 +135,7 @@ for (const entry of entries) {
   for (const source of entry.sources) {
     if (seen.has(source.url) || SKIP_SOURCES.some((re) => re.test(source.url))) continue;
     seen.add(source.url);
-    jobs.push({ url: source.url, hosts: source.format === 'Hosts', permissions: entry.permission_mask ?? 0, title: source.title ?? entry.title });
+    jobs.push({ layer: /^AC023D22/i.test(entry.uuid ?? '') || entry.title === 'Cookie notice blocker' ? 'cookies' : 'main', url: source.url, hosts: source.format === 'Hosts', permissions: entry.permission_mask ?? 0, title: source.title ?? entry.title });
   }
 }
 
@@ -147,10 +147,10 @@ results.forEach((result, i) => {
   const job = jobs[i];
   if (result.status === 'fulfilled') {
     const text = job.hosts ? result.value : preprocess(job.title, result.value);
-    lists.push({ text, permissions: job.permissions, hosts: job.hosts });
-    report.push({ title: job.title, url: job.url, lines: text.split('\n').length });
+    lists.push({ text, permissions: job.permissions, hosts: job.hosts, layer: job.layer });
+    report.push({ layer: job.layer, title: job.title, url: job.url, lines: text.split('\n').length });
   } else {
-    report.push({ title: job.title, url: job.url, error: String(result.reason.message) });
+    report.push({ layer: job.layer, title: job.title, url: job.url, error: String(result.reason.message) });
   }
 });
 const braveResourcesJson = await cached(RESOURCES_URL, join(outDir, 'brave-resources.json'));
@@ -162,11 +162,17 @@ const { Shield } = native;
 const assembled = await assembleResources(native, braveResourcesJson);
 const resourcesJson = assembled.json;
 writeFileSync(join(outDir, 'resources.json'), resourcesJson);
-const shield = Shield.fromLists(lists, resourcesJson);
+const mainLists = lists.filter((l) => l.layer === 'main').map(({ layer, ...l }) => l);
+const cookieLists = lists.filter((l) => l.layer === 'cookies').map(({ layer, ...l }) => l);
+if (cookieLists.length === 0) throw new Error('cookie layer has no lists');
+const shield = Shield.fromLists(mainLists, resourcesJson);
+const cookieShield = Shield.fromLists(cookieLists, resourcesJson);
 const t2 = performance.now();
 const data = shield.serialize();
+const cookieData = cookieShield.serialize();
 const t3 = performance.now();
 writeFileSync(join(outDir, 'engine.dat'), data);
+writeFileSync(join(outDir, 'cookies.dat'), cookieData);
 
 const summary = {
   builtAt: new Date().toISOString(),
@@ -176,7 +182,11 @@ const summary = {
   fetchMs: Math.round(t1 - t0),
   buildMs: Math.round(t2 - t1),
   serializeMs: Math.round(t3 - t2),
+  layout: 2,
+  mainLists: mainLists.length,
+  cookieLists: cookieLists.length,
   engineBytes: data.length,
+  cookieBytes: cookieData.length,
   resources: assembled.counts,
   resourcesBytes: resourcesJson.length,
 };

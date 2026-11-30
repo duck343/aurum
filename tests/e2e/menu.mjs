@@ -65,7 +65,7 @@ try {
   check('Menue zeigt Zoom 100 %', (await ui.textContent('#menu-zoom-value')) === '100 %', await ui.textContent('#menu-zoom-value'));
   check('Fokus startet bei Neuer Tab', await ui.evaluate(() => document.activeElement?.id === 'menu-tab'));
   const groups = await ui.evaluate(() => Array.from(document.querySelectorAll('#app-menu > *')).map((n) => (n.classList.contains('menu-rule') ? '|' : n.id)).join(' '));
-  check('Menue in Gruppen wie bei Brave', groups === 'menu-tab menu-window menu-private | open-bookmarks open-history open-downloads open-passwords open-extensions | menu-zoom | menu-find menu-print menu-save menu-screenshot menu-reader menu-split | menu-devtools open-settings', groups);
+  check('Menue in Gruppen wie bei Brave', groups === 'menu-tab menu-window menu-private-tab menu-private | open-bookmarks open-history open-downloads open-passwords open-extensions | menu-zoom | menu-find menu-print menu-save menu-screenshot menu-reader menu-split | menu-devtools open-settings', groups);
   await ui.click('#menu-zoom-in');
   check('Plus vergroessert die Seite', await waitFor(async () => (await ui.textContent('#menu-zoom-value')) === '110 %'), await ui.textContent('#menu-zoom-value'));
   check('Menue bleibt beim Zoomen offen', await ui.isVisible('#app-menu'));

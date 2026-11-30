@@ -6,7 +6,7 @@ import { importSources, parseNetscape, readChromium, toNetscape } from './bookma
 import os from 'node:os';
 import path from 'node:path';
 import { PAGE_CHANNEL } from '../shared/page';
-import { CHANNEL, GROUP_COLORS, type DownloadAction, type ExtensionInstallAsk, type GroupColor, type ListEntry, type MediaTab, type PanelKind, type SettingsState, type ShellState, type SuggestionItem, type TabGroup, type TabInfo } from '../shared/types';
+import { CHANNEL, GROUP_COLORS, SHIELD_KEYS, type DownloadAction, type ExtensionInstallAsk, type GroupColor, type ListEntry, type MediaTab, type PanelKind, type SettingsState, type ShieldKey, type ShellState, type SuggestionItem, type TabGroup, type TabInfo } from '../shared/types';
 import { DOWNLOAD_ACTIONS } from './downloads';
 import { SLEEP_CHOICES, type Hub, type HubWindow, type WindowSnapshot } from './hub';
 import { isReaderUrl } from './reader';
@@ -76,6 +76,8 @@ export interface ShellOptions {
   inactive: boolean;
   data: DataPort;
   dispatcher: Dispatcher;
+  privateSession: Session;
+  privateDispatcher: Dispatcher;
   shieldActive(): boolean;
   hub: Hub;
   restore: WindowSnapshot | null;
@@ -229,6 +231,7 @@ export class Shell implements HubWindow {
       this.unbind();
       if (!uiContents.isDestroyed()) uiContents.close();
       for (const tab of this.tabs) tab.close();
+      this.forgetPrivateIfDone();
     });
     nativeTheme.on('updated', this.applyTheme);
     const sleepOverride = !app.isPackaged ? Number(process.argv.find((arg) => arg.startsWith('--bolt-sleep-after='))?.split('=')[1]) || 0 : 0;
@@ -236,7 +239,6 @@ export class Shell implements HubWindow {
     sleeper.unref();
     this.win.on('closed', () => clearInterval(sleeper));
 
-    options.dispatcher.setOff(options.hub.shieldsOff);
     this.bind();
     this.hub.add(this);
     this.restoreSession();
@@ -299,16 +301,51 @@ export class Shell implements HubWindow {
     if (tab === this.current) this.push();
   }
 
-  private setShields(on: boolean): void {
+  private shieldHost(): string {
     const tab = this.current;
-    const host = hostOf(tab.pageUrl);
-    if (!host || !/^https?:/i.test(tab.pageUrl)) return;
-    if (on) this.hub.shieldsOff.delete(host);
-    else this.hub.shieldsOff.add(host);
-    this.options.dispatcher.setOff(this.hub.shieldsOff);
-    this.hub.saveShields();
-    tab.reload();
+    return /^https?:/i.test(tab.pageUrl) ? hostOf(tab.pageUrl) : '';
+  }
+
+  private setShields(on: boolean): void {
+    const host = this.shieldHost();
+    if (!host) return;
+    this.hub.shields.setOn(host, on);
+    this.current.reload();
     this.hub.pushAll();
+  }
+
+  private setShield(key: unknown, value: unknown): void {
+    const host = this.shieldHost();
+    if (!host || typeof value !== 'boolean' || !SHIELD_KEYS.includes(key as ShieldKey)) return;
+    this.hub.shields.set(host, key as ShieldKey, value);
+    this.current.reload();
+    this.hub.pushAll();
+  }
+
+  private resetShield(): void {
+    const host = this.shieldHost();
+    if (!host) return;
+    this.hub.shields.reset(host);
+    this.current.reload();
+    this.hub.pushAll();
+  }
+
+  private dispatcherOf(tab: Tab): Dispatcher {
+    return tab.isPrivate ? this.options.privateDispatcher : this.options.dispatcher;
+  }
+
+  private forgetPrivateIfDone(): void {
+    const session = this.options.privateSession;
+    if (session === this.options.pageSession) return;
+    if (this.hub.windows.some((window) => window.tabList().some((tab) => tab.isPrivate))) return;
+    void session.clearStorageData().catch(() => {});
+    void session.clearCache().catch(() => {});
+    void session.clearAuthCache().catch(() => {});
+    void session.clearHostResolverCache().catch(() => {});
+  }
+
+  openPrivateTab(url: string = START_URL, after?: Tab): Tab {
+    return this.createTab({ url, private: !this.options.private || undefined }, { activate: true, after });
   }
 
   focus(): void {
@@ -339,7 +376,7 @@ export class Shell implements HubWindow {
     if (this.options.adopt) {
       target = this.options.adopt;
       target.group = null;
-      target.rehost(this.tabHost());
+      target.rehost(this.tabHost(target.isPrivate));
       this.tabs.push(target);
       if (target.contents) this.hub.extensions?.moveTab(target.contents, this.win);
     }
@@ -355,10 +392,13 @@ export class Shell implements HubWindow {
   }
 
   private makeTab(init: Partial<TabSnapshot> & { url: string }): Tab {
-    return new Tab(this.options.pageSession, this.tabHost(), this.options.gate, init);
+    const privateTab = !!init.private && this.options.privateSession !== this.options.pageSession;
+    return new Tab(privateTab ? this.options.privateSession : this.options.pageSession, this.tabHost(privateTab), this.options.gate, init, privateTab);
   }
 
-  private tabHost(): TabHost {
+  private tabHost(privateTab = false): TabHost {
+    const dispatcher = privateTab ? this.options.privateDispatcher : this.options.dispatcher;
+    const keep = privateTab || undefined;
     return {
       onChange: (tab) => {
         if (tab === this.current) this.refreshBookmark();
@@ -366,51 +406,56 @@ export class Shell implements HubWindow {
         this.saveSoon();
       },
       onOpen: (url, disposition, opener) => {
-        this.createTab({ url }, { activate: disposition === 'foreground', after: opener });
+        this.createTab({ url, private: keep }, { activate: disposition === 'foreground', after: opener });
       },
       onShortcut: (input) => this.shortcut(input),
       onFullscreen: (tab, active) => {
         if (tab === this.current) this.setChromeHidden(active, true);
       },
-      onView: (contents) => this.hub.extensions?.addTab(contents, this.win),
+      onView: (contents) => {
+        if (!privateTab) this.hub.extensions?.addTab(contents, this.win);
+      },
       onContextMenu: (tab, params) =>
         showPageMenu(this.win, tab, params, {
-          extra: tab.contents ? this.hub.extensions?.menuItems(tab.contents, params) : undefined,
+          extra: tab.contents && !privateTab ? this.hub.extensions?.menuItems(tab.contents, params) : undefined,
           openTab: (url, background) => {
-            this.createTab({ url }, { activate: !background, after: tab });
+            this.createTab({ url, private: keep }, { activate: !background, after: tab });
+          },
+          openPrivate: privateTab || this.options.private ? undefined : (url) => {
+            this.openPrivateTab(url, tab);
           },
           search: (text) => {
-            this.createTab({ url: searchUrl(text) }, { activate: true, after: tab });
+            this.createTab({ url: searchUrl(text), private: keep }, { activate: true, after: tab });
           },
-          save: (url) => this.hub.downloads.saveUrl(url),
+          save: (url) => (privateTab ? tab.contents?.downloadURL(url) : this.hub.downloads.saveUrl(url)),
           inspect: (x, y) => tab.contents?.inspectElement(x, y),
           translate: () => tab.toggleTranslate(isGerman() ? 'de' : 'en'),
         }),
       onVisit: (url, title, typed) => {
-        if (/^https?:/i.test(url) && !isTranslated(url)) this.options.data.visit(url, title, typed);
+        if (!privateTab && /^https?:/i.test(url) && !isTranslated(url)) this.options.data.visit(url, title, typed);
       },
       onTitle: (url, title) => {
-        if (/^https?:/i.test(url) && !isTranslated(url)) this.options.data.setTitle(url, title);
+        if (!privateTab && /^https?:/i.test(url) && !isTranslated(url)) this.options.data.setTitle(url, title);
       },
       onFind: (tab, result) => {
         if (tab === this.current && this.uiReady) this.ui.webContents.send(CHANNEL.findResult, result);
       },
-      onCommit: (id, url) => this.options.dispatcher.setTop(id, url),
+      onCommit: (id, url) => dispatcher.setTop(id, url),
       onGone: (id) => {
-        this.options.dispatcher.forget(id);
+        dispatcher.forget(id);
         this.hub.vault.forget(id);
         this.options.sites.forget(id);
       },
-      onGesture: (id) => this.options.dispatcher.noteGesture(id),
+      onGesture: (id) => dispatcher.noteGesture(id),
       popupAllowed: (tab, url) => {
         const id = tab.contents?.id;
-        return id === undefined || this.options.dispatcher.popupAllowed(id, url, tab.pageUrl);
+        return id === undefined || dispatcher.popupAllowed(id, url, tab.pageUrl);
       },
       onPopupBlocked: (tab) => {
         if (tab === this.current) this.push();
       },
-      allow: (kind, url) => this.options.dispatcher.allow(kind, url),
-      httpsFallback: (url) => this.options.dispatcher.httpsFallback(url),
+      allow: (kind, url) => dispatcher.allow(kind, url),
+      httpsFallback: (url) => dispatcher.httpsFallback(url),
       internalBackground: () => palette().page,
       onFocus: (tab) => {
         if (tab !== this.current && this.split?.includes(tab) && this.split.includes(this.current)) this.activate(tab);
@@ -520,7 +565,7 @@ export class Shell implements HubWindow {
     const index = this.tabs.indexOf(tab);
     if (index < 0) return;
     const snapshot = tab.snapshot();
-    if (isOpenable(snapshot.url)) this.hub.remember({ ...snapshot, group: null });
+    if (isOpenable(snapshot.url) && !tab.isPrivate) this.hub.remember({ ...snapshot, group: null });
     this.tabs.splice(index, 1);
     this.mru = this.mru.filter((item) => item !== tab);
     let fallback: Tab | null = null;
@@ -541,6 +586,7 @@ export class Shell implements HubWindow {
     }
     if (tab.view) this.win.contentView.removeChildView(tab.view);
     tab.close();
+    if (tab.isPrivate) this.forgetPrivateIfDone();
     this.push();
     this.saveSoon();
   }
@@ -828,7 +874,7 @@ export class Shell implements HubWindow {
     return {
       private: this.options.private,
       extensions: this.hub.extensions?.list() ?? null,
-      extensionTab: tab.contents?.id ?? -1,
+      extensionTab: tab.isPrivate ? -1 : tab.contents?.id ?? -1,
       extensionAsk: this.extensionAsk?.ask ?? null,
       permission: this.options.sites.askFor(tab.contents?.id),
       sitePermissions: this.options.sites.forSite(tab.pageUrl),
@@ -843,12 +889,18 @@ export class Shell implements HubWindow {
       splitBar: this.partner() && !this.chromeHidden && tab.view ? (({ x, width }) => ({ x, width }))(tab.view.getBounds()) : null,
       media: this.mediaTabs(),
       compact: this.narrow,
-      active: tab.active({
-        bookmarked: this.bookmarked.get(tab.pageUrl) ?? false,
-        shields: !this.options.dispatcher.isOff(tab.pageUrl),
-        shieldable: this.options.shieldActive(),
-        language: isGerman() ? 'de' : 'en',
-      }),
+      active: (() => {
+        const prefs = this.hub.shields.forUrl(tab.pageUrl);
+        const { on, ...shieldPrefs } = prefs;
+        return tab.active({
+          bookmarked: this.bookmarked.get(tab.pageUrl) ?? false,
+          shields: on,
+          shieldable: this.options.shieldActive(),
+          language: isGerman() ? 'de' : 'en',
+          shieldPrefs,
+          shieldCustom: this.hub.shields.custom(hostOf(tab.pageUrl)).length > 0,
+        });
+      })(),
       collapsed: this.sidebarCollapsed,
       welcome: this.welcoming,
       downloads: this.hub.downloads.list(),
@@ -966,7 +1018,9 @@ export class Shell implements HubWindow {
       passwordFill: this.hub.vault.fillEnabled,
       passwords: this.hub.vault.list(),
       never: this.hub.vault.neverList(),
-      shieldsOff: [...this.hub.shieldsOff].sort(),
+      shieldsOff: [...this.hub.shields.off].sort(),
+      shieldDefaults: { ...this.hub.shields.defaults },
+      shieldSites: [...new Set([...this.hub.shields.off, ...this.hub.shields.sites.keys()])].sort().map((host) => ({ host, off: this.hub.shields.off.has(host), custom: this.hub.shields.custom(host) })),
       version: app.getVersion(),
       chromium: process.versions.chrome,
       electron: process.versions.electron,
@@ -989,6 +1043,13 @@ export class Shell implements HubWindow {
   }
 
   private setSetting(key: unknown, value: unknown): void {
+    if (typeof key === 'string' && key.startsWith('shield.')) {
+      const name = key.slice(7) as ShieldKey;
+      if (!SHIELD_KEYS.includes(name) || typeof value !== 'boolean') return;
+      this.hub.shields.setDefault(name, value);
+      this.hub.pushAll();
+      return;
+    }
     if (key === 'engine' && typeof value === 'string') {
       this.hub.engine = setEngine(value);
     } else if (key === 'theme' && (value === 'system' || value === 'light' || value === 'dark')) {
@@ -1031,9 +1092,11 @@ export class Shell implements HubWindow {
         this.hub.vault.neverRemove(text);
         break;
       case 'shield-remove':
-        if (!this.hub.shieldsOff.delete(text)) return false;
-        this.options.dispatcher.setOff(this.hub.shieldsOff);
-        this.hub.saveShields();
+        if (!this.hub.shields.off.has(text) && !this.hub.shields.sites.has(text)) return false;
+        this.hub.shields.reset(text);
+        break;
+      case 'shield-reset-all':
+        this.hub.shields.resetAll();
         break;
       case 'clear-history':
         await this.options.data.clearHistory(text === 'hour' ? Date.now() - 3600000 : text === 'day' ? Date.now() - 86400000 : undefined);
@@ -1244,9 +1307,9 @@ export class Shell implements HubWindow {
 
   snapshot(): WindowSnapshot | null {
     if (!this.current || this.closing || this.win.isDestroyed()) return null;
-    const tabs = this.tabs.filter((tab) => !tab.isEmptyStartPage);
+    const tabs = this.tabs.filter((tab) => !tab.isEmptyStartPage && !tab.isPrivate);
     // If the user closes Bolt on an empty page, restore the last real tab.
-    const target = this.current.isEmptyStartPage
+    const target = this.current.isEmptyStartPage || this.current.isPrivate
       ? tabs.reduce<Tab | undefined>((latest, tab) => !latest || tab.lastActive > latest.lastActive ? tab : latest, undefined)
       : this.current;
     const normal = this.win.getNormalBounds();
@@ -1310,6 +1373,7 @@ export class Shell implements HubWindow {
     else if (name === 'translate') this.current.toggleTranslate(isGerman() ? 'de' : 'en');
     else if (name === 'new-window') this.hub.openWindow();
     else if (name === 'private') this.openPrivateWindow();
+    else if (name === 'private-tab') this.openPrivateTab();
     else if (name === 'screenshot') void this.screenshot(false);
     else if (name === 'screenshot-full') void this.screenshot(true);
     else if (name === 'split') this.splitWith(null);
@@ -1647,7 +1711,7 @@ export class Shell implements HubWindow {
           this.openSettings('daten');
           return true;
         case 'n':
-          this.command('private');
+          this.command('private-tab');
           return true;
         case 'a':
           this.openPalette('tabs');
@@ -1783,6 +1847,11 @@ export class Shell implements HubWindow {
     [CHANNEL.resetZoom, () => this.current.zoomBy(0)],
     [CHANNEL.command, (name) => this.command(name)],
     [CHANNEL.shields, (on) => this.setShields(on === true)],
+    [CHANNEL.shieldSet, (key, value) => this.setShield(key, value)],
+    [CHANNEL.shieldReset, () => this.resetShield()],
+    [CHANNEL.newPrivateTab, () => {
+      this.openPrivateTab();
+    }],
     [CHANNEL.openSettings, () => this.openSettings()],
     [CHANNEL.welcomeDone, () => this.hub.finishWelcome()],
     [CHANNEL.passwordAnswer, (id, choice) => {
@@ -1905,6 +1974,11 @@ export class Shell implements HubWindow {
       if (this.fromUi(event) && (key === 'theme' || key === 'engine')) this.setSetting(key, value);
     });
     this.handle(CHANNEL.welcomeAct, async (event, name, arg) => (this.fromUi(event) && (name === 'make-default' || name === 'bookmarks-import') ? this.settingsAction(name, arg) : false));
+    this.handle(CHANNEL.shieldBlocked, (event) => {
+      const tab = this.current;
+      const id = tab.contents?.id;
+      return this.fromUi(event) && id !== undefined ? this.dispatcherOf(tab).blocked(id).slice(0, 60) : [];
+    });
     this.handle(CHANNEL.tabInfo, (event, id) => {
       const tab = this.fromUi(event) ? this.byId(id) : null;
       return tab ? this.tabInfo(tab) : null;

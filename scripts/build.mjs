@@ -55,6 +55,7 @@ for (const file of ['Readability.js', 'Readability-readerable.js']) cpSync(join(
 const shieldFiles = [
   [join(root, 'native/shield/shield.node'), join(out, 'native/shield.node')],
   [join(root, '.cache/engine.dat'), join(out, 'shield/engine.dat')],
+  [join(root, '.cache/cookies.dat'), join(out, 'shield/cookies.dat')],
   [join(root, '.cache/resources.json'), join(out, 'shield/resources.json')],
   [join(root, '.cache/debounce.json'), join(out, 'shield/debounce.json')],
 ];

@@ -2,7 +2,7 @@ import { net } from 'electron';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { CATALOG_URL, ENGINE_CRATE, pickSources, preprocess, type ListJob } from '../shared/lists-core';
+import { CATALOG_URL, ENGINE_CRATE, ENGINE_LAYOUT, pickSources, preprocess, type ListJob } from '../shared/lists-core';
 
 const MAX_LIST_BYTES = 40 * 1024 * 1024;
 const MAX_LISTS = 80;
@@ -74,7 +74,8 @@ async function update(request: UpdateRequest) {
   const jobs: ListJob[] = pickSources(JSON.parse(catalog.text)).slice(0, MAX_LISTS);
   if (jobs.length === 0) throw new Error('catalog has no lists');
   const results = await Promise.all(jobs.map((job) => fetchCached(request.directory, job.url)));
-  const lists: NativeList[] = [];
+  const mainLists: NativeList[] = [];
+  const cookieLists: NativeList[] = [];
   let missing = 0;
   results.forEach((result, index) => {
     const job = jobs[index]!;
@@ -91,22 +92,33 @@ async function update(request: UpdateRequest) {
         return;
       }
     }
-    lists.push({ text, permissions: job.permissions, hosts: job.hosts });
+    (job.layer === 'cookies' ? cookieLists : mainLists).push({ text, permissions: job.permissions, hosts: job.hosts });
   });
   const changed = catalog.changed || results.some((result) => result.changed);
+  const count = mainLists.length + cookieLists.length;
   const engineFile = path.join(request.directory, 'engine.dat');
-  const hasEngine = (await readText(path.join(request.directory, 'engine.json'))) !== null;
+  const cookieFile = path.join(request.directory, 'cookies.dat');
+  const metaText = await readText(path.join(request.directory, 'engine.json'));
+  let layoutOk = false;
+  try {
+    layoutOk = metaText !== null && (JSON.parse(metaText) as { layout?: number }).layout === ENGINE_LAYOUT;
+  } catch {}
   if (missing > jobs.length / 2) throw new Error(`${missing} of ${jobs.length} lists unavailable`);
-  if (!changed && hasEngine && !request.force) {
-    return { changed: false, lists: lists.length, missing, ms: Math.round(performance.now() - started) };
+  if (mainLists.length === 0) throw new Error('no main lists available');
+  if (!changed && layoutOk && !request.force) {
+    return { changed: false, lists: count, missing, ms: Math.round(performance.now() - started) };
   }
   const native = require(request.nativePath) as NativeModule;
   const resources = await readText(request.resourcesPath);
-  const data = native.Shield.fromLists(lists, resources).serialize();
+  const data = native.Shield.fromLists(mainLists, resources).serialize();
+  const cookieData = native.Shield.fromLists(cookieLists, resources).serialize();
   await writeFile(`${engineFile}.tmp`, data);
+  await writeFile(`${cookieFile}.tmp`, cookieData);
   await rename(`${engineFile}.tmp`, engineFile);
-  await writeFile(path.join(request.directory, 'engine.json'), JSON.stringify({ crate: ENGINE_CRATE, builtAt: Date.now(), lists: lists.length, missing, bytes: data.length }));
-  return { changed: true, lists: lists.length, missing, bytes: data.length, ms: Math.round(performance.now() - started) };
+  await rename(`${cookieFile}.tmp`, cookieFile);
+  const bytes = data.length + cookieData.length;
+  await writeFile(path.join(request.directory, 'engine.json'), JSON.stringify({ crate: ENGINE_CRATE, layout: ENGINE_LAYOUT, builtAt: Date.now(), lists: count, missing, bytes }));
+  return { changed: true, lists: count, missing, bytes, ms: Math.round(performance.now() - started) };
 }
 
 process.parentPort.on('message', (event) => {

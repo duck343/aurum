@@ -16,6 +16,7 @@ import { isPrivate, openPrivateWindow, removeOwnProfileOnQuit, sweepPrivate } fr
 import { registerAppProtocol } from './protocol';
 import { shareMcpServer } from './store-mode';
 import { reader } from './reader';
+import { ShieldRules } from './shield-rules';
 import { SitePermissions } from './site-permissions';
 import { readJson } from './store';
 import type { Extensions as ExtensionService, ExtensionHost } from './extensions';
@@ -124,6 +125,7 @@ if (!app.requestSingleInstanceLock()) {
     const created = process.getCreationTime() ?? readyAt;
     const uiSession = session.fromPartition('bolt-ui');
     const pageSession = isPrivate ? session.fromPartition('bolt-private') : session.defaultSession;
+    const privateSession = isPrivate ? pageSession : session.fromPartition('bolt-private-tabs');
     if (isPrivate) removeOwnProfileOnQuit();
     else setTimeout(sweepPrivate, 5000).unref();
     const favicons = new FaviconCache(pageSession);
@@ -162,6 +164,10 @@ if (!app.requestSingleInstanceLock()) {
         return tiles;
       },
     });
+    if (privateSession !== pageSession) registerAppProtocol(privateSession, 'pages', {
+      'pages/reader.json': async (url) => reader.get(url.searchParams.get('id')),
+      'pages/top.json': async () => [],
+    });
     lockDownUi(uiSession);
     setTimeout(() => void shareMcpServer().catch(() => {}), 3000).unref();
     const drm = startDrm();
@@ -177,32 +183,49 @@ if (!app.requestSingleInstanceLock()) {
         });
       }
     }, sites);
-    pageSession.setUserAgent(USER_AGENT, acceptLanguage([...new Set([app.getLocale(), ...app.getPreferredSystemLanguages()])]));
+    const languages = acceptLanguage([...new Set([app.getLocale(), ...app.getPreferredSystemLanguages()])]);
+    pageSession.setUserAgent(USER_AGENT, languages);
+    if (privateSession !== pageSession) {
+      lockDownPages(privateSession, (contents) => {
+        if (!drm.isReady()) void drm.settled.then(() => {
+          if (!contents.isDestroyed()) contents.reload();
+        });
+      }, sites);
+      privateSession.setUserAgent(USER_AGENT, languages);
+    }
 
     store = new DataStore(path.join(app.getPath('userData'), 'bolt.db'));
     const testing = process.argv.includes('--bolt-test-offscreen') || option('bolt-perf') !== null;
     const shield = new ShieldService(!testing && !isPrivate);
-    let cosmetics: Cosmetics | null = null;
-    const dispatcher = new Dispatcher(pageSession, shield, {
-      onBlocked: (id) => {
+    const shieldRules = new ShieldRules(!isPrivate);
+    const cosmetics = new Cosmetics(shield);
+    const debounceFile = path.join(__dirname, '..', 'shield', 'debounce.json');
+    const hooks = {
+      onBlocked: (id: number) => {
         for (const window of hub?.windows ?? []) window.noteBlocked(id);
       },
-      onRange: (url) => hub?.downloads.noteRange(url),
-      onDocument: (url) => cosmetics?.prepare(url),
-    }, path.join(__dirname, '..', 'shield', 'debounce.json'));
-    cosmetics = new Cosmetics(pageSession, shield, dispatcher);
+      onRange: (url: string) => hub?.downloads.noteRange(url),
+      onDocument: (url: string, layers: number) => cosmetics.prepare(url, layers),
+    };
+    const dispatcher = new Dispatcher(pageSession, shield, shieldRules, hooks, debounceFile);
+    cosmetics.attach(pageSession, dispatcher);
+    const privateDispatcher = privateSession === pageSession ? dispatcher : new Dispatcher(privateSession, shield, shieldRules, hooks, debounceFile);
+    if (privateDispatcher !== dispatcher) cosmetics.attach(privateSession, privateDispatcher);
     cosmetics.undecided = (url) => sites.undecided(url);
     cosmetics.mediaAllowed = (url) => sites.forSite(url).some((entry) => (entry.kind === 'camera' || entry.kind === 'microphone') && entry.decision === 'allow');
-    if (!app.isPackaged) (globalThis as Record<string, unknown>).boltDebug = { shield, dispatcher, cosmetics, reader };
+    if (!app.isPackaged) (globalThis as Record<string, unknown>).boltDebug = { shield, dispatcher, privateDispatcher, shieldRules, cosmetics, reader };
     const perfFile = option('bolt-perf');
     let painted = false;
-    hub = new Hub(pageSession, !isPrivate && !app.isPackaged && process.argv.includes('--bolt-mcp-test'));
+    hub = new Hub(pageSession, shieldRules, !isPrivate && !app.isPackaged && process.argv.includes('--bolt-mcp-test'));
+    if (privateSession !== pageSession) hub.downloads.watch(privateSession, true);
     const offscreen = !app.isPackaged && process.argv.includes('--bolt-test-offscreen');
     const common = {
       uiSession,
       pageSession,
       gate: shield.ready.then(() => undefined),
       dispatcher,
+      privateSession,
+      privateDispatcher,
       shieldActive: () => shield.active,
       hub,
       private: isPrivate,

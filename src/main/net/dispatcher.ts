@@ -1,6 +1,8 @@
 import type { Session } from 'electron';
 import { randomUUID } from 'node:crypto';
-import type { ShieldService } from './engine';
+import type { BlockedHost } from '../../shared/types';
+import type { ShieldRules, SiteShield } from '../shield-rules';
+import { LAYER_COOKIES, LAYER_MAIN, type ShieldService } from './engine';
 import { ClientHints } from './hints';
 import { debounce, loadDebounce, upgradable } from './policy';
 
@@ -29,6 +31,8 @@ const SURROGATE_ORIGIN = 'bolt-res://r/';
 const MAX_SURROGATES = 256;
 const MAX_SITES = 4000;
 const GESTURE_MS = 1000;
+const MAX_BLOCKED_HOSTS = 200;
+const NO_SCRIPT = "script-src 'none'";
 
 interface Surrogate {
   type: string;
@@ -47,9 +51,14 @@ function headerKey(headers: Record<string, unknown>, name: string): string | und
   return Object.keys(headers).find((key) => key.toLowerCase() === name);
 }
 
+export function layersOf(prefs: SiteShield): number {
+  if (!prefs.on) return 0;
+  return (prefs.ads ? LAYER_MAIN : 0) | (prefs.banners ? LAYER_COOKIES : 0);
+}
+
 export interface DispatcherHooks {
   onBlocked(webContentsId: number): void;
-  onDocument(url: string): void;
+  onDocument(url: string, layers: number): void;
   onRange?(url: string): void;
 }
 
@@ -58,8 +67,8 @@ export class Dispatcher {
   private readonly samples = new Float64Array(SAMPLE_SIZE);
   private sampleCount = 0;
   private readonly tops = new Map<number, string>();
-  private readonly disabled = new Set<number>();
-  private off = new Set<string>();
+  private readonly prefs = new Map<number, SiteShield>();
+  private readonly blockedHosts = new Map<number, Map<string, number>>();
   private readonly surrogateIds = new Map<string, string>();
   private readonly surrogates = new Map<string, Surrogate>();
   private readonly sites = new Map<string, string>();
@@ -73,10 +82,14 @@ export class Dispatcher {
   constructor(
     session: Session,
     private readonly shield: ShieldService,
+    private readonly rules: ShieldRules,
     private readonly hooks: DispatcherHooks,
     debounceFile: string,
   ) {
     this.debounceRules = loadDebounce(debounceFile);
+    rules.onChange(() => {
+      for (const [id, url] of this.tops) this.prefs.set(id, rules.forUrl(url));
+    });
 
     session.protocol.handle('bolt-res', (request) => {
       const found = this.surrogates.get(request.url.slice(SURROGATE_ORIGIN.length));
@@ -93,8 +106,9 @@ export class Dispatcher {
       const id = details.webContentsId;
       const main = type === 'mainFrame';
       this.stats.requests++;
-      if (main) {
-        if (!this.off.has(hostOf(url))) {
+      const own = main ? this.rules.forUrl(url) : null;
+      if (own) {
+        if (own.on && own.params) {
           const target = debounce(this.debounceRules, url);
           if (target) {
             this.stats.debounced++;
@@ -102,7 +116,7 @@ export class Dispatcher {
             return;
           }
         }
-        const plain = upgradable(url);
+        const plain = own.on && own.https ? upgradable(url) : null;
         if (plain && !this.httpAllowed.has(plain.hostname)) {
           this.upgraded.add(plain.hostname);
           this.stats.upgraded++;
@@ -118,18 +132,32 @@ export class Dispatcher {
         callback({});
         return;
       }
-      if (id !== undefined ? this.disabled.has(id) : this.off.size > 0 && this.off.has(hostOf(source))) {
-        this.stats.skipped++;
-        callback({});
+      const prefs = own ?? this.prefsFor(id, source);
+      if (prefs.on && prefs.scripts && type === 'script') {
+        this.stats.blocked++;
+        if (id !== undefined) {
+          this.record(id, url);
+          this.hooks.onBlocked(id);
+        }
+        callback({ cancel: true });
         return;
       }
-      const verdict = this.shield.check(url, source, TYPES[type] ?? 'other', details.method.toLowerCase());
+      const layers = layersOf(prefs);
+      if (layers === 0) {
+        this.stats.skipped++;
+        callback({});
+        if (main || type === 'subFrame') this.hooks.onDocument(url, 0);
+        return;
+      }
+      const verdict = this.shield.check(url, source, TYPES[type] ?? 'other', details.method.toLowerCase(), layers);
       let response: { cancel?: boolean; redirectURL?: string } = {};
       if (verdict !== 0) {
         const code = typeof verdict === 'number' ? verdict : verdict.code;
         if (code === REWRITE && typeof verdict !== 'number') {
-          response = { redirectURL: verdict.target };
-          this.stats.rewritten++;
+          if (prefs.params) {
+            response = { redirectURL: verdict.target };
+            this.stats.rewritten++;
+          }
         } else if (main) {
           if (!this.documentsAllowed.has(hostOf(url))) {
             response = { cancel: true };
@@ -144,12 +172,15 @@ export class Dispatcher {
             response = { cancel: true };
             this.stats.blocked++;
           }
-          if (id !== undefined && (response.cancel || response.redirectURL)) this.hooks.onBlocked(id);
+          if (id !== undefined && (response.cancel || response.redirectURL)) {
+            this.record(id, url);
+            this.hooks.onBlocked(id);
+          }
         }
       }
       this.samples[this.sampleCount++ % SAMPLE_SIZE] = Number(process.hrtime.bigint() - started) / 1000;
       callback(response);
-      if ((main || type === 'subFrame') && !response.cancel) this.hooks.onDocument(response.redirectURL ?? url);
+      if ((main || type === 'subFrame') && !response.cancel) this.hooks.onDocument(response.redirectURL ?? url, layers);
     });
 
     session.webRequest.onBeforeSendHeaders({ urls: URLS }, (details, callback) => {
@@ -162,8 +193,9 @@ export class Dispatcher {
       }
       const main = details.resourceType === 'mainFrame';
       this.hints.apply(details.url, main || id === undefined ? undefined : this.tops.get(id), headers);
-      const top = !main && id !== undefined && !this.disabled.has(id) ? this.tops.get(id) : undefined;
-      if (top && this.thirdParty(details.url, top)) {
+      const top = !main && id !== undefined ? this.tops.get(id) : undefined;
+      const prefs = top ? this.prefsFor(id, top) : null;
+      if (top && prefs?.on && prefs.cookies && this.thirdParty(details.url, top)) {
         const cookie = headerKey(headers, 'cookie');
         if (cookie) {
           delete headers[cookie];
@@ -187,13 +219,14 @@ export class Dispatcher {
       const type = details.resourceType;
       const main = type === 'mainFrame';
       if (main) this.hints.learn(details.url, details.responseHeaders);
-      if (id !== undefined && this.disabled.has(id)) {
+      const top = main ? details.url : id !== undefined ? this.tops.get(id) : undefined;
+      const prefs = main ? this.rules.forUrl(details.url) : this.prefsFor(id, top || details.referrer || details.url);
+      if (!prefs.on) {
         callback({});
         return;
       }
-      const top = main ? details.url : id !== undefined ? this.tops.get(id) : undefined;
       let headers: Record<string, string[]> | null = null;
-      if (!main && top && details.responseHeaders && this.thirdParty(details.url, top)) {
+      if (!main && top && prefs.cookies && details.responseHeaders && this.thirdParty(details.url, top)) {
         const keys = Object.keys(details.responseHeaders).filter((key) => key.toLowerCase() === 'set-cookie');
         if (keys.length) {
           headers = { ...details.responseHeaders };
@@ -203,7 +236,9 @@ export class Dispatcher {
       }
       if (main || type === 'subFrame') {
         const source = top || details.referrer || details.url;
-        const policy = this.shield.csp(details.url, source, main ? 'document' : 'subdocument');
+        const layers = layersOf(prefs);
+        const found = layers ? this.shield.csp(details.url, source, main ? 'document' : 'subdocument', layers) : null;
+        const policy = prefs.scripts ? (found ? `${found}, ${NO_SCRIPT}` : NO_SCRIPT) : found;
         if (policy) {
           headers ??= { ...(details.responseHeaders ?? {}) };
           const key = headerKey(headers, 'content-security-policy') ?? 'Content-Security-Policy';
@@ -248,25 +283,44 @@ export class Dispatcher {
 
   setTop(webContentsId: number, url: string): void {
     this.tops.set(webContentsId, url);
+    this.prefs.set(webContentsId, this.rules.forUrl(url));
+    this.blockedHosts.delete(webContentsId);
     this.gestures.delete(webContentsId);
-    if (this.off.has(hostOf(url))) this.disabled.add(webContentsId);
-    else this.disabled.delete(webContentsId);
   }
 
   forget(webContentsId: number): void {
     this.tops.delete(webContentsId);
-    this.disabled.delete(webContentsId);
+    this.prefs.delete(webContentsId);
+    this.blockedHosts.delete(webContentsId);
     this.gestures.delete(webContentsId);
   }
 
-  setOff(hosts: Iterable<string>): void {
-    this.off = new Set(hosts);
-    this.disabled.clear();
-    for (const [id, url] of this.tops) if (this.off.has(hostOf(url))) this.disabled.add(id);
+  private prefsFor(id: number | undefined, fallback: string): SiteShield {
+    return (id !== undefined ? this.prefs.get(id) : undefined) ?? this.rules.forUrl(fallback);
+  }
+
+  private record(id: number, url: string): void {
+    const host = hostOf(url);
+    if (!host) return;
+    let hosts = this.blockedHosts.get(id);
+    if (!hosts) {
+      hosts = new Map();
+      this.blockedHosts.set(id, hosts);
+    }
+    if (!hosts.has(host) && hosts.size >= MAX_BLOCKED_HOSTS) return;
+    hosts.set(host, (hosts.get(host) ?? 0) + 1);
+  }
+
+  blocked(webContentsId: number): BlockedHost[] {
+    return [...(this.blockedHosts.get(webContentsId) ?? [])].map(([host, count]) => ({ host, count })).sort((a, b) => b.count - a.count || a.host.localeCompare(b.host));
+  }
+
+  prefsForUrl(url: string): SiteShield {
+    return this.rules.forUrl(url);
   }
 
   isOff(url: string): boolean {
-    return this.off.has(hostOf(url));
+    return !this.rules.forUrl(url).on;
   }
 
   noteGesture(webContentsId: number): void {
@@ -274,9 +328,10 @@ export class Dispatcher {
   }
 
   popupAllowed(webContentsId: number, url: string, opener: string): boolean {
-    if (this.disabled.has(webContentsId)) return true;
+    const prefs = this.prefsFor(webContentsId, opener);
+    if (!prefs.on || !prefs.popups) return true;
     const recent = Date.now() - (this.gestures.get(webContentsId) ?? 0) <= GESTURE_MS;
-    const verdict = this.shield.check(url, opener, 'document', 'get');
+    const verdict = this.shield.check(url, opener, 'document', 'get', LAYER_MAIN);
     const listed = verdict === BLOCK || (typeof verdict === 'object' && verdict.code !== REWRITE);
     if (recent && !listed) return true;
     this.stats.popups++;

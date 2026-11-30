@@ -8,12 +8,12 @@ import { defaultStatus, openDefaultsPage, registerSelf } from './default-browser
 import { Downloads } from './downloads';
 import { START_URL, setEngine } from './navigation';
 import { PasswordVault } from './passwords';
+import type { ShieldRules } from './shield-rules';
 import { readJson, writeJson } from './store';
 import type { Extensions } from './extensions';
 import type { Tab, TabSnapshot } from './tabs';
 
 const SESSION_FILE = 'session.json';
-const SHIELDS_FILE = 'shields.json';
 const ZOOM_FILE = 'zoom.json';
 const TILES_FILE = 'tiles.json';
 const ZOOM_LIMIT = 500;
@@ -83,7 +83,6 @@ export class Hub {
   readonly vault: PasswordVault;
   readonly control: ControlServer;
   readonly closed: TabSnapshot[] = [];
-  readonly shieldsOff = new Set<string>(readJson<{ off?: string[] }>(SHIELDS_FILE, {}).off ?? []);
   private readonly zoom = new Map<string, number>(Object.entries(readJson<Record<string, number>>(ZOOM_FILE, {})).filter(([, value]) => typeof value === 'number' && value >= 0.25 && value <= 5));
   readonly hiddenTiles = new Set<string>(readJson<{ hidden?: string[] }>(TILES_FILE, {}).hidden ?? []);
   private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string }>(SETTINGS_FILE, {});
@@ -106,7 +105,8 @@ export class Hub {
   extensions: Extensions | null = null;
   private saveTimer: NodeJS.Timeout | null = null;
 
-  constructor(pageSession: Session, mcpForced: boolean) {
+  constructor(pageSession: Session, readonly shields: ShieldRules, mcpForced: boolean) {
+    shields.onChange(() => this.pushAll());
     this.downloads = new Downloads(pageSession, () => this.pushAll());
     this.vault = new PasswordVault(pageSession, () => this.pushAll());
     this.control = new ControlServer(
@@ -276,10 +276,6 @@ export class Hub {
     this.hiddenTiles.add(host);
     writeJson(TILES_FILE, { hidden: [...this.hiddenTiles].slice(-400) });
     return true;
-  }
-
-  saveShields(): void {
-    writeJson(SHIELDS_FILE, { off: [...this.shieldsOff] });
   }
 
   totalTabs(): { all: number; sleeping: number } {

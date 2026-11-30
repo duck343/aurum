@@ -330,13 +330,17 @@ export class Extensions {
     }
   }
 
+  private ours(contents: WebContents): boolean {
+    return !contents.isDestroyed() && contents.session === this.session;
+  }
+
   addTab(contents: WebContents, win: BaseWindow): void {
-    if (contents.isDestroyed()) return;
+    if (!this.ours(contents)) return;
     this.silently(() => this.api.addTab(contents, win));
   }
 
   moveTab(contents: WebContents, win: BaseWindow): void {
-    if (contents.isDestroyed()) return;
+    if (!this.ours(contents)) return;
     this.detaching = true;
     try {
       this.api.removeTab(contents);
@@ -347,11 +351,11 @@ export class Extensions {
   }
 
   selectTab(contents: WebContents): void {
-    if (!contents.isDestroyed()) this.silently(() => this.api.selectTab(contents));
+    if (this.ours(contents)) this.silently(() => this.api.selectTab(contents));
   }
 
   menuItems(contents: WebContents, params: ContextMenuParams): MenuItem[] {
-    if (this.items.length === 0) return [];
+    if (this.items.length === 0 || !this.ours(contents)) return [];
     try {
       return this.api.getContextMenuItems(contents, params);
     } catch {

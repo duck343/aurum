@@ -124,7 +124,7 @@ try {
   await ui.click('#shields');
   check('Schutz-Fenster nennt die Seite', await waitFor(async () => (await ui.isVisible('#shields-pop')) && ((await ui.textContent('#shields-host')) ?? '').startsWith('seite.test'), 3000), await ui.textContent('#shields-host'));
   check('Schutz-Fenster nennt die Anzahl gross', Number((await ui.textContent('#shields-total')).replace(/\D/g, '')) >= 5 && (await ui.textContent('#shields-note')) === 'Anfragen auf dieser Seite blockiert', `${await ui.textContent('#shields-total')} ${await ui.textContent('#shields-note')}`);
-  check('Schutz-Fenster listet die Schutzarten', (await ui.locator('#shields-list li').count()) === 5 && (await ui.textContent('#shields-state')) === 'Schutz ist aktiv');
+  check('Schutz-Fenster listet die Schutzarten', (await ui.locator('#shields-rows .pref').count()) === 8 && (await ui.textContent('#shields-state')) === 'Schutz ist aktiv');
   check('Schutz-Fenster hat Weg zu den Einstellungen', await ui.isVisible('#shields-settings'));
   await capture(app, 'schutz-fenster');
 

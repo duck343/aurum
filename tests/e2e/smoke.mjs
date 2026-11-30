@@ -209,7 +209,7 @@ try {
   check('Menueeintraege sind anfangs verborgen', !(await ui.isVisible('#open-bookmarks')));
   await ui.press('#menu-toggle', 'ArrowDown');
   const menuItems = await ui.locator('#app-menu [role="menuitem"]').allTextContents();
-  check('Hauptmenue enthaelt die Browseraktionen', menuItems.length === 19 && menuItems[0].startsWith('Neuer Tab') && menuItems.some((t) => t.startsWith('Erweiterungen')) && menuItems.some((t) => t.startsWith('Geteilte Ansicht')) && menuItems.some((t) => t.startsWith('Bildschirmfoto')) && !await ui.locator('#side #open-settings').count(), JSON.stringify(menuItems));
+  check('Hauptmenue enthaelt die Browseraktionen', menuItems.length === 20 && menuItems[0].startsWith('Neuer Tab') && menuItems.some((t) => t.startsWith('Erweiterungen')) && menuItems.some((t) => t.startsWith('Geteilte Ansicht')) && menuItems.some((t) => t.startsWith('Bildschirmfoto')) && !await ui.locator('#side #open-settings').count(), JSON.stringify(menuItems));
   check('Trennlinie liegt farblich nahe am Browserrahmen', await ui.evaluate(() => {
     const bar = document.getElementById('bar');
     const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });

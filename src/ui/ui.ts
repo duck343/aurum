@@ -1,4 +1,5 @@
 import type { BoltApi, DownloadAction, ExtensionActionState, ExtensionItem, MenuCommand, DownloadState, FindResult, ListEntry, MediaTab, PanelKind, PasswordEntry, ShellState, SuggestionItem, Switcher, TabGroup, TabSummary } from '../shared/types';
+import { SHIELD_KEYS, type ShieldKey } from '../shared/types';
 import { calculate } from '../shared/calc';
 import { ENGINES, QUICK_ENGINES, findEngine, keywordSearch } from '../shared/engines';
 import { LANG, LOCALE, S, keyName } from './strings';
@@ -144,14 +145,48 @@ const shieldsSwitch = byId<HTMLButtonElement>('shields-switch');
 const shieldsText = byId<HTMLSpanElement>('shields-text');
 const shieldsState = byId<HTMLParagraphElement>('shields-state');
 const shieldsTotal = byId<HTMLElement>('shields-total');
-const shieldsList = byId<HTMLUListElement>('shields-list');
 const shieldsSettings = byId<HTMLButtonElement>('shields-settings');
+const shieldsPrefs = byId<HTMLDivElement>('shields-prefs');
+const shieldsReset = byId<HTMLButtonElement>('shields-reset');
+const shieldsPeek = byId<HTMLButtonElement>('shields-peek');
+const shieldsBlocked = byId<HTMLUListElement>('shields-blocked');
 byId<HTMLSpanElement>('shields-mark').append(icon('shield'));
-shieldsList.replaceChildren(...S.shieldsItems.map((text) => {
-  const item = make('li', '');
-  item.append(icon('check'), make('span', '', text));
-  return item;
+byId<HTMLSpanElement>('shields-pref-title').textContent = S.shieldsPrefTitle;
+shieldsReset.textContent = S.shieldsReset;
+shieldsReset.title = S.shieldsResetHint;
+shieldsReset.addEventListener('click', () => bolt.shieldReset());
+const shieldRows = new Map<ShieldKey, HTMLButtonElement>();
+byId<HTMLDivElement>('shields-rows').replaceChildren(...SHIELD_KEYS.map((key) => {
+  const row = make('button', 'pref');
+  row.type = 'button';
+  row.dataset.key = key;
+  row.setAttribute('role', 'switch');
+  row.title = S.shieldsHints[key] ?? '';
+  const track = make('span', 'pref-track');
+  track.append(make('span', 'pref-knob'));
+  row.append(make('span', 'pref-text', S.shieldsPrefs[key] ?? key), track);
+  row.addEventListener('click', () => bolt.setShield(key, row.getAttribute('aria-checked') !== 'true'));
+  shieldRows.set(key, row);
+  return row;
 }));
+let blockedShown = -1;
+async function fillBlocked(): Promise<void> {
+  const items = await bolt.shieldBlocked().catch(() => []);
+  blockedShown = state?.active.blocked ?? 0;
+  shieldsBlocked.replaceChildren(...items.map((item) => {
+    const row = make('li', '');
+    row.append(make('span', 'blocked-host', item.host), make('span', 'blocked-count', item.count.toLocaleString(LOCALE)));
+    return row;
+  }));
+}
+function showBlocked(open: boolean): void {
+  shieldsBlocked.hidden = !open;
+  shieldsPeek.setAttribute('aria-expanded', String(open));
+  shieldsPeek.textContent = open ? S.shieldsPeekHide : S.shieldsPeek;
+  if (open) void fillBlocked();
+}
+shieldsPeek.addEventListener('click', () => showBlocked(shieldsPeek.getAttribute('aria-expanded') !== 'true'));
+showBlocked(false);
 shieldsSettings.append(make('span', '', S.shieldsSettings), icon('forward'));
 shieldsSettings.addEventListener('click', () => {
   closeShields();
@@ -374,6 +409,10 @@ let deleting = false;
 collapse.append(icon('sidebar'));
 newTab.append(icon('plus'), make('span', '', S.newTab), make('kbd', '', keyName(S.newTabKeys)));
 label(newTab, S.newTab, S.newTabKeys);
+const newPrivate = byId<HTMLButtonElement>('new-private');
+newPrivate.append(icon('mask'));
+label(newPrivate, S.newPrivateTab, S.newPrivateKeys);
+newPrivate.addEventListener('click', () => bolt.newPrivateTab());
 menuToggle.append(icon('menu'));
 label(menuToggle, S.menu);
 openBookmarks.append(icon('bookmark'), make('span', '', S.bookmarks));
@@ -425,7 +464,8 @@ function paletteActions(): PaletteItem[] {
   const actions: Array<[string, IconName, string | undefined, () => void]> = [
     [S.actNewTab, 'plus', 'Strg+T', () => bolt.newTab()],
     [S.menuWindow, 'window', 'Strg+N', () => bolt.command('new-window')],
-    [S.menuPrivate, 'mask', 'Strg+Umschalt+N', () => bolt.command('private')],
+    [S.newPrivateTab, 'mask', 'Strg+Umschalt+N', () => bolt.newPrivateTab()],
+    [S.menuPrivate, 'window', undefined, () => bolt.command('private')],
     [S.actReopen, 'retry', 'Strg+Umschalt+T', () => bolt.command('reopen')],
     [S.bookmarks, 'bookmark', 'Strg+Umschalt+B', () => openPanel('bookmarks')],
     [S.history, 'clock', 'Strg+H', () => openPanel('history')],
@@ -567,7 +607,8 @@ menuZoomIn.addEventListener('click', () => bolt.command('zoom-in'));
 menuZoomValue.addEventListener('click', () => bolt.command('zoom-reset'));
 const menuCommands: Array<[string, IconName, string, string, MenuCommand]> = [
   ['menu-window', 'window', S.menuWindow, 'Strg+N', 'new-window'],
-  ['menu-private', 'mask', S.menuPrivate, 'Strg+Umschalt+N', 'private'],
+  ['menu-private-tab', 'mask', S.newPrivateTab, 'Strg+Umschalt+N', 'private-tab'],
+  ['menu-private', 'window', S.menuPrivate, '', 'private'],
   ['menu-reader', 'book', S.menuReader, 'F9', 'reader'],
   ['menu-split', 'split', S.splitView, '', 'split'],
   ['menu-screenshot', 'camera', S.screenshot, 'Strg+Umschalt+S', 'screenshot'],
@@ -1253,6 +1294,8 @@ function renderTabs(next: ShellState): void {
       node.hint.hidden = !hint;
     }
     node.root.classList.toggle('is-sleeping', tab.sleeping && !active);
+    node.root.classList.toggle('is-private', tab.private);
+    if (tab.private) node.root.title = `${node.root.title}\n${S.privateTabMark}`;
     node.root.classList.toggle('in-split', !!next.split?.includes(tab.id));
     if (node.mute) {
       const show = tab.audible || tab.muted;
@@ -1394,13 +1437,19 @@ function renderShields(): void {
   shieldsTotal.hidden = !counted;
   shieldsTotal.textContent = counted ? active.blocked.toLocaleString(LOCALE) : '';
   shieldsNote.textContent = !active.shields ? S.shieldsOffNote : active.blocked === 0 ? S.shieldsCountNone : active.blocked === 1 ? S.shieldsCountOneLabel : S.shieldsCountMany;
-  shieldsList.hidden = !active.shields;
+  shieldsPrefs.hidden = !active.shields;
+  for (const [key, row] of shieldRows) row.setAttribute('aria-checked', String(active.shieldPrefs[key]));
+  shieldsReset.hidden = !active.shieldCustom;
+  shieldsPeek.hidden = !counted;
+  if (!counted && !shieldsBlocked.hidden) showBlocked(false);
+  else if (!shieldsBlocked.hidden && blockedShown !== active.blocked) void fillBlocked();
   label(shields, counted ? `${S.shields}: ${active.blocked} ${active.blocked === 1 ? S.shieldsCountOneLabel : S.shieldsCountMany}` : S.shields);
 }
 
 function closeShields(): void {
   if (shieldsPop.hidden) return;
   shieldsPop.hidden = true;
+  showBlocked(false);
   syncOverlay();
 }
 
@@ -1413,7 +1462,7 @@ function openShields(): void {
   closePanel();
   closeDownloadPop();
   const rect = shields.getBoundingClientRect();
-  shieldsPop.style.left = `${Math.max(8, Math.min(rect.right - 300, window.innerWidth - 308))}px`;
+  shieldsPop.style.left = `${Math.max(8, Math.min(rect.right - 320, window.innerWidth - 328))}px`;
   shieldsPop.hidden = false;
   syncOverlay();
   shieldsSwitch.focus();
@@ -1529,8 +1578,12 @@ function renderProgress(loading: boolean, wasLoading: boolean, sameTab: boolean)
 function render(next: ShellState): void {
   renderPermission(next);
   renderExtensionAsk(next);
-  privateBadge.hidden = !next.private;
+  privateBadge.hidden = !next.private && !next.active.private;
+  privateBadge.title = next.private ? S.privateHint : S.privateTabHint;
   body.classList.toggle('is-private', next.private);
+  body.classList.toggle('is-private-tab', !next.private && next.active.private);
+  newPrivate.hidden = next.private;
+  byId<HTMLButtonElement>('menu-private-tab').hidden = next.private;
   const previous = state;
   renderTabs(next);
   state = next;

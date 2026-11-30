@@ -2,6 +2,7 @@ import { app } from 'electron';
 
 const DE = {
   openLinkTab: 'Link in neuem Tab öffnen',
+  openLinkPrivate: 'Link in privatem Tab öffnen',
   copyLink: 'Link-Adresse kopieren',
   openImageTab: 'Bild in neuem Tab öffnen',
   saveImage: 'Bild speichern',
@@ -77,6 +78,7 @@ const DE = {
 
 const EN: typeof DE = {
   openLinkTab: 'Open link in new tab',
+  openLinkPrivate: 'Open link in private tab',
   copyLink: 'Copy link address',
   openImageTab: 'Open image in new tab',
   saveImage: 'Save image',

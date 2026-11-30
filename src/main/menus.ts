@@ -7,6 +7,7 @@ import type { Tab } from './tabs';
 export interface PageMenuActions {
   extra?: MenuItem[];
   openTab(url: string, background: boolean): void;
+  openPrivate?(url: string): void;
   search(text: string): void;
   save(url: string): void;
   inspect(x: number, y: number): void;
@@ -62,6 +63,7 @@ export function showPageMenu(window: BaseWindow, tab: Tab, params: ContextMenuPa
   if (link) {
     items.push(
       { label: M().openLinkTab, click: () => actions.openTab(link, true) },
+      ...(actions.openPrivate ? [{ label: M().openLinkPrivate, click: () => actions.openPrivate?.(link) }] : []),
       { label: M().copyLink, click: () => clipboard.writeText(link) },
       separator,
     );

@@ -1,3 +1,13 @@
+export const SHIELD_KEYS = ['ads', 'banners', 'cookies', 'params', 'https', 'popups', 'fingerprint', 'scripts'] as const;
+export type ShieldKey = (typeof SHIELD_KEYS)[number];
+export type ShieldPrefs = Record<ShieldKey, boolean>;
+export const SHIELD_DEFAULTS: ShieldPrefs = { ads: true, banners: true, cookies: true, params: true, https: true, popups: true, fingerprint: true, scripts: false };
+
+export interface BlockedHost {
+  host: string;
+  count: number;
+}
+
 export type Security = 'secure' | 'insecure' | 'file' | 'internal' | 'error' | 'extension';
 
 export interface TabSummary {
@@ -13,6 +23,7 @@ export interface TabSummary {
   group: string | null;
   sleeping: boolean;
   url: string;
+  private: boolean;
 }
 
 export interface MediaTab {
@@ -63,6 +74,9 @@ export interface ActiveTab {
   popups: number;
   shields: boolean;
   shieldable: boolean;
+  shieldPrefs: ShieldPrefs;
+  shieldCustom: boolean;
+  private: boolean;
   reader: 'off' | 'available' | 'on';
   translate: 'off' | 'available' | 'on';
   pageLang: string | null;
@@ -211,6 +225,8 @@ export interface SettingsState {
   passwords: PasswordEntry[];
   never: string[];
   shieldsOff: string[];
+  shieldDefaults: ShieldPrefs;
+  shieldSites: Array<{ host: string; off: boolean; custom: ShieldKey[] }>;
   version: string;
   chromium: string;
   electron: string;
@@ -231,9 +247,9 @@ export interface SettingsState {
   mcpServer: string;
 }
 
-export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill';
+export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | `shield.${ShieldKey}`;
 
-export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text';
+export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text';
 
 export interface SettingsApi {
   get(): Promise<SettingsState | null>;
@@ -263,6 +279,10 @@ export interface BoltApi {
   resetZoom(): void;
   command(name: MenuCommand): void;
   setShields(on: boolean): void;
+  setShield(key: ShieldKey, value: boolean): void;
+  shieldReset(): void;
+  shieldBlocked(): Promise<BlockedHost[]>;
+  newPrivateTab(): void;
   openBlockedPopup(): void;
   openSettings(): void;
   welcomeGet(): Promise<SettingsState | null>;
@@ -310,7 +330,7 @@ export interface BoltApi {
   onGroupEdit(listener: (id: string) => void): void;
 }
 
-export type MenuCommand = 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'find' | 'print' | 'save' | 'devtools' | 'private' | 'reopen' | 'palette' | 'new-window' | 'reader' | 'translate' | 'screenshot' | 'screenshot-full' | 'split' | 'unsplit' | 'dedupe' | 'pip' | 'close-idle' | 'group-site' | 'theme-dark' | 'theme-light' | 'theme-system' | 'copy-url' | 'copy-markdown' | 'downloads-folder' | 'welcome';
+export type MenuCommand = 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'find' | 'print' | 'save' | 'devtools' | 'private' | 'reopen' | 'palette' | 'new-window' | 'reader' | 'translate' | 'screenshot' | 'screenshot-full' | 'split' | 'unsplit' | 'dedupe' | 'pip' | 'close-idle' | 'group-site' | 'theme-dark' | 'theme-light' | 'theme-system' | 'copy-url' | 'copy-markdown' | 'downloads-folder' | 'welcome' | 'private-tab';
 
 export const CHANNEL = {
   navigate: 'ui:navigate',
@@ -333,6 +353,10 @@ export const CHANNEL = {
   resetZoom: 'ui:reset-zoom',
   command: 'ui:command',
   shields: 'ui:shields',
+  shieldSet: 'ui:shield-set',
+  shieldReset: 'ui:shield-reset',
+  shieldBlocked: 'ui:shield-blocked',
+  newPrivateTab: 'ui:new-private-tab',
   openPopup: 'ui:open-popup',
   openSettings: 'ui:open-settings',
   welcomeGet: 'ui:welcome-get',

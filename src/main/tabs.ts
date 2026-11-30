@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { WebContentsView, type ContextMenuParams, type Input, type NavigationEntry, type Session, type WebContents } from 'electron';
-import type { ActiveTab, FindResult, TabSummary } from '../shared/types';
+import type { ActiveTab, FindResult, ShieldPrefs, TabSummary } from '../shared/types';
 import { ERROR_URL, SETTINGS_URL, START_URL, describe, isOpenable, resolveInput } from './navigation';
 import { isReaderUrl, reader, readerSource } from './reader';
 import { detectLanguage, isTranslated, translateUrl, untranslate } from './translate';
@@ -95,6 +95,7 @@ export interface TabSnapshot {
   entries: Array<{ url: string; title: string }>;
   index: number;
   group?: string | null;
+  private?: boolean;
 }
 
 let nextId = 1;
@@ -139,6 +140,7 @@ export class Tab {
     private host: TabHost,
     private readonly gate: Promise<void>,
     init: Partial<TabSnapshot> & { url: string },
+    readonly isPrivate = false,
   ) {
     this.url = init.url;
     this.title = init.title ?? '';
@@ -570,10 +572,11 @@ export class Tab {
       group: this.group,
       sleeping: !this.view,
       url: shown.displayUrl,
+      private: this.isPrivate,
     };
   }
 
-  active(extra: { bookmarked: boolean; shields: boolean; shieldable: boolean; language: string }): ActiveTab {
+  active(extra: { bookmarked: boolean; shields: boolean; shieldable: boolean; language: string; shieldPrefs: ShieldPrefs; shieldCustom: boolean }): ActiveTab {
     const wc = this.contents;
     const url = this.currentUrl;
     const shown = describe(url, this.failedUrl);
@@ -593,6 +596,9 @@ export class Tab {
       blocked: this.blocked,
       popups: this.popups,
       shields: extra.shields,
+      shieldPrefs: extra.shieldPrefs,
+      shieldCustom: extra.shieldCustom,
+      private: this.isPrivate,
       shieldable: extra.shieldable && (shown.security === 'secure' || shown.security === 'insecure'),
       reader: this.isReader ? 'on' : this.readerable ? 'available' : 'off',
       translate: this.translateState(extra.language),
@@ -616,7 +622,7 @@ export class Tab {
       index = this.pending.index;
     }
     const onError = this.currentUrl.startsWith(ERROR_URL);
-    return { url: this.pageUrl, title: onError ? '' : this.pageTitle || this.title, favicon: this.favicon, pinned: this.pinned, entries, index, group: this.group };
+    return { url: this.pageUrl, title: onError ? '' : this.pageTitle || this.title, favicon: this.favicon, pinned: this.pinned, entries, index, group: this.group, private: this.isPrivate || undefined };
   }
 
   private changed(): void {

@@ -31,6 +31,7 @@ interface Entry {
   resume?: ResumeInfo;
   sliced?: boolean;
   resuming?: boolean;
+  private?: boolean;
 }
 
 interface Stored {
@@ -109,6 +110,10 @@ export class Downloads {
       for (const entry of waiting) if (entry.resume && !entry.item) this.resumeFromDisk(entry);
     }, RESUME_DELAY_MS).unref();
 
+    this.watch(session);
+  }
+
+  watch(session: Session, privateSession = false): void {
     session.on('will-download', (_event, item) => {
       const resumed = this.entries.find((entry) => entry.resume && !entry.item && entry.file === item.getSavePath());
       if (resumed) {
@@ -125,6 +130,7 @@ export class Downloads {
         url,
         time: Date.now(),
         item,
+        private: privateSession || undefined,
         state: {
           id: this.nextId++,
           name: path.basename(file),
@@ -272,7 +278,7 @@ export class Downloads {
   save(now: boolean): void;
   save(now = false): void {
     const items: Stored[] = this.entries
-      .filter((entry) => !entry.item || now)
+      .filter((entry) => !entry.private && (!entry.item || now))
       .map((entry) => ({ name: entry.state.name, file: entry.file, url: entry.url, phase: entry.state.phase, received: entry.state.received, total: entry.state.total, time: entry.time, resume: entry.resume }));
     if (now) writeJsonNow(FILE, { version: 1, items });
     else writeJson(FILE, { version: 1, items });

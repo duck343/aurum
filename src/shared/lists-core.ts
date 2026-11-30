@@ -1,5 +1,10 @@
 export const CATALOG_URL = 'https://raw.githubusercontent.com/brave/adblock-resources/master/filter_lists/list_catalog.json';
 export const ENGINE_CRATE = '0.13.6';
+export const ENGINE_LAYOUT = 2;
+export const COOKIE_LIST_UUID = 'AC023D22';
+export const COOKIE_LIST_TITLE = 'Cookie notice blocker';
+
+export type ListLayer = 'main' | 'cookies';
 
 const SKIP_SOURCES = [/brave-android-specific\.txt$/, /brave-ios-specific\.txt$/, /fanboy-mobile-notifications\.txt$/];
 const MOBILE = new Set(['IOS', 'ANDROID']);
@@ -35,6 +40,7 @@ export interface ListJob {
   title: string;
   hosts: boolean;
   permissions: number;
+  layer: ListLayer;
 }
 
 interface CatalogSource {
@@ -44,6 +50,7 @@ interface CatalogSource {
 }
 
 interface CatalogEntry {
+  uuid?: unknown;
   title?: unknown;
   default_enabled?: unknown;
   platforms?: unknown;
@@ -59,6 +66,8 @@ export function pickSources(catalog: unknown): ListJob[] {
     if (!entry || entry.default_enabled !== true || !Array.isArray(entry.sources)) continue;
     const platforms = Array.isArray(entry.platforms) ? (entry.platforms as unknown[]) : [];
     if (platforms.length > 0 && platforms.every((platform) => typeof platform === 'string' && MOBILE.has(platform))) continue;
+    const isCookie = (typeof entry.uuid === 'string' && entry.uuid.toUpperCase().startsWith(COOKIE_LIST_UUID)) || entry.title === COOKIE_LIST_TITLE;
+    const layer: ListLayer = isCookie ? 'cookies' : 'main';
     const permissions = typeof entry.permission_mask === 'number' ? entry.permission_mask & 0xff : 0;
     for (const source of entry.sources as CatalogSource[]) {
       const url = typeof source?.url === 'string' ? source.url : '';
@@ -69,6 +78,7 @@ export function pickSources(catalog: unknown): ListJob[] {
         title: typeof source.title === 'string' ? source.title : typeof entry.title === 'string' ? entry.title : url,
         hosts: source.format === 'Hosts',
         permissions,
+        layer,
       });
     }
   }

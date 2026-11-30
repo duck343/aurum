@@ -1,7 +1,7 @@
 import { app, utilityProcess } from 'electron';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { ENGINE_CRATE } from '../../shared/lists-core';
+import { ENGINE_CRATE, ENGINE_LAYOUT } from '../../shared/lists-core';
 
 export interface Verdict {
   code: number;
@@ -38,6 +38,9 @@ export interface UpdateResult {
   error?: string;
 }
 
+export const LAYER_MAIN = 1;
+export const LAYER_COOKIES = 2;
+
 const STALE_MS = 6 * 3600 * 1000;
 const FIRST_CHECK_MS = 25000;
 const UPDATE_TIMEOUT_MS = 120000;
@@ -48,7 +51,8 @@ export class ShieldService {
   loadedFrom: 'profile' | 'seed' | 'none' = 'none';
   loadMs = 0;
   generation = 0;
-  private current: NativeShield | null = null;
+  private main: NativeShield | null = null;
+  private cookies: NativeShield | null = null;
   private native: NativeModule | null = null;
   private resources: string | null = null;
   private updating: Promise<UpdateResult> | null = null;
@@ -69,15 +73,31 @@ export class ShieldService {
   }
 
   get active(): boolean {
-    return this.current !== null;
+    return this.main !== null;
   }
 
-  check(url: string, source: string, type: string, method: string): number | Verdict {
-    return this.current ? this.current.check(url, source, type, method) : 0;
+  private enabled(layers: number): NativeShield[] {
+    const list: NativeShield[] = [];
+    if (layers & LAYER_MAIN && this.main) list.push(this.main);
+    if (layers & LAYER_COOKIES && this.cookies) list.push(this.cookies);
+    return list;
   }
 
-  csp(url: string, source: string, type: string): string | null {
-    return this.current ? this.current.csp(url, source, type) : null;
+  check(url: string, source: string, type: string, method: string, layers: number): number | Verdict {
+    for (const shield of this.enabled(layers)) {
+      const verdict = shield.check(url, source, type, method);
+      if (verdict) return verdict;
+    }
+    return 0;
+  }
+
+  csp(url: string, source: string, type: string, layers: number): string | null {
+    const policies: string[] = [];
+    for (const shield of this.enabled(layers)) {
+      const policy = shield.csp(url, source, type);
+      if (policy) policies.push(policy);
+    }
+    return policies.length > 0 ? policies.join(', ') : null;
   }
 
   site(url: string): string {
@@ -88,12 +108,24 @@ export class ShieldService {
     }
   }
 
-  cosmetic(url: string): CosmeticResources | null {
-    return this.current ? this.current.cosmetic(url) : null;
+  cosmetic(url: string, layers: number): CosmeticResources | null {
+    const shields = this.enabled(layers);
+    if (shields.length === 0) return null;
+    const parts = shields.map((shield) => shield.cosmetic(url));
+    if (parts.length === 1) return parts[0]!;
+    return {
+      hideSelectors: [...new Set(parts.flatMap((part) => part.hideSelectors))],
+      proceduralActions: parts.flatMap((part) => part.proceduralActions),
+      exceptions: parts.flatMap((part) => part.exceptions),
+      injectedScript: parts.map((part) => part.injectedScript).filter(Boolean).join('\n'),
+      generichide: parts.some((part) => part.generichide),
+    };
   }
 
-  hiddenClassId(classes: string[], ids: string[], exceptions: string[]): string[] {
-    return this.current ? this.current.hiddenClassId(classes, ids, exceptions) : [];
+  hiddenClassId(classes: string[], ids: string[], exceptions: string[], layers: number): string[] {
+    const shields = this.enabled(layers);
+    if (shields.length === 1) return shields[0]!.hiddenClassId(classes, ids, exceptions);
+    return [...new Set(shields.flatMap((shield) => shield.hiddenClassId(classes, ids, exceptions)))];
   }
 
   private async load(): Promise<void> {
@@ -104,19 +136,22 @@ export class ShieldService {
     } catch {
       return;
     }
-    if (await this.adopt(path.join(this.directory, 'engine.dat'), path.join(this.directory, 'engine.json'))) this.loadedFrom = 'profile';
-    else if (await this.adopt(path.join(this.base, 'shield', 'engine.dat'), null)) this.loadedFrom = 'seed';
+    if (await this.adoptAll(this.directory, true)) this.loadedFrom = 'profile';
+    else if (await this.adoptAll(path.join(this.base, 'shield'), false)) this.loadedFrom = 'seed';
     this.loadMs = Math.round(performance.now() - started);
   }
 
-  private async adopt(file: string, metaFile: string | null): Promise<boolean> {
+  private async adoptAll(directory: string, checkMeta: boolean): Promise<boolean> {
     if (!this.native) return false;
     try {
-      if (metaFile) {
-        const meta = JSON.parse(await readFile(metaFile, 'utf8')) as { crate?: string };
-        if (meta.crate !== ENGINE_CRATE) return false;
+      if (checkMeta) {
+        const meta = JSON.parse(await readFile(path.join(directory, 'engine.json'), 'utf8')) as { crate?: string; layout?: number };
+        if (meta.crate !== ENGINE_CRATE || meta.layout !== ENGINE_LAYOUT) return false;
       }
-      this.current = await this.native.Shield.loadAsync(await readFile(file), this.resources);
+      const [mainData, cookieData] = await Promise.all([readFile(path.join(directory, 'engine.dat')), readFile(path.join(directory, 'cookies.dat'))]);
+      const [main, cookies] = await Promise.all([this.native.Shield.loadAsync(mainData, this.resources), this.native.Shield.loadAsync(cookieData, this.resources)]);
+      this.main = main;
+      this.cookies = cookies;
       this.generation++;
       return true;
     } catch {
@@ -126,10 +161,13 @@ export class ShieldService {
 
   private async updateIfStale(): Promise<void> {
     let builtAt = 0;
+    let layout = 0;
     try {
-      builtAt = (JSON.parse(await readFile(path.join(this.directory, 'engine.json'), 'utf8')) as { builtAt?: number }).builtAt ?? 0;
+      const meta = JSON.parse(await readFile(path.join(this.directory, 'engine.json'), 'utf8')) as { builtAt?: number; layout?: number };
+      builtAt = meta.builtAt ?? 0;
+      layout = meta.layout ?? 0;
     } catch {}
-    if (Date.now() - builtAt >= STALE_MS) await this.update(false);
+    if (layout !== ENGINE_LAYOUT || Date.now() - builtAt >= STALE_MS) await this.update(layout !== ENGINE_LAYOUT);
   }
 
   update(force: boolean): Promise<UpdateResult> {
@@ -141,7 +179,7 @@ export class ShieldService {
   }
 
   async reload(): Promise<boolean> {
-    return (await this.adopt(path.join(this.directory, 'engine.dat'), path.join(this.directory, 'engine.json'))) || this.adopt(path.join(this.base, 'shield', 'engine.dat'), null);
+    return (await this.adoptAll(this.directory, true)) || this.adoptAll(path.join(this.base, 'shield'), false);
   }
 
   private runUpdate(force: boolean): Promise<UpdateResult> {
@@ -162,7 +200,7 @@ export class ShieldService {
           finish(message);
           return;
         }
-        void this.adopt(path.join(this.directory, 'engine.dat'), path.join(this.directory, 'engine.json')).then((swapped) => {
+        void this.adoptAll(this.directory, true).then((swapped) => {
           if (swapped) this.loadedFrom = 'profile';
           finish({ ...message, ok: swapped, error: swapped ? undefined : 'swap failed' });
         });

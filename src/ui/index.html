@@ -11,7 +11,10 @@
     <button class="tool" id="collapse" type="button"></button>
   </div>
   <div class="pins" id="pins"></div>
-  <button class="new-tab" id="new-tab" type="button"></button>
+  <div class="new-row">
+    <button class="new-tab" id="new-tab" type="button"></button>
+    <button class="tool new-private" id="new-private" type="button"></button>
+  </div>
   <div class="tabs" id="tabs" role="tablist" aria-orientation="vertical"></div>
 </aside>
 <header class="bar" id="bar">
@@ -52,6 +55,7 @@
 <div class="pop app-menu" id="app-menu" role="menu" aria-labelledby="menu-toggle" hidden>
   <button class="menu-action" role="menuitem" tabindex="-1" id="menu-tab" type="button"></button>
   <button class="menu-action" role="menuitem" tabindex="-1" id="menu-window" type="button"></button>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="menu-private-tab" type="button"></button>
   <button class="menu-action" role="menuitem" tabindex="-1" id="menu-private" type="button"></button>
   <div class="menu-rule" role="separator"></div>
   <button class="menu-action" role="menuitem" tabindex="-1" id="open-bookmarks" type="button"></button>
@@ -94,8 +98,16 @@
   <div class="shields-stat">
     <strong class="shields-total" id="shields-total" hidden></strong>
     <p class="pop-note" id="shields-note"></p>
+    <button class="shields-peek" id="shields-peek" type="button" aria-expanded="false" aria-controls="shields-blocked" hidden></button>
   </div>
-  <ul class="shields-list" id="shields-list"></ul>
+  <ul class="shields-blocked" id="shields-blocked" hidden></ul>
+  <div class="shields-prefs" id="shields-prefs" role="group" aria-labelledby="shields-pref-title">
+    <div class="shields-sub">
+      <span id="shields-pref-title"></span>
+      <button class="shields-reset" id="shields-reset" type="button" hidden></button>
+    </div>
+    <div class="shields-rows" id="shields-rows"></div>
+  </div>
   <div class="pop-popups" id="shields-popups" hidden>
     <span id="shields-popups-text"></span>
     <button class="pop-action" id="shields-popup-open" type="button"></button>

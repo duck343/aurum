@@ -68,15 +68,11 @@ try {
   await ui.waitForSelector('#address');
   await sleep(500);
   await ui.click('#menu-toggle');
-  check('Menue bietet privates Fenster mit Kuerzel', (await ui.textContent('#menu-private'))?.includes('Strg+Umschalt+N'));
-  await ui.keyboard.press('Escape');
-  await app.evaluate(({ webContents }) => {
-    const wc = webContents.getAllWebContents().find((w) => w.getURL() === 'app://bolt/index.html');
-    wc.sendInputEvent({ type: 'keyDown', keyCode: 'N', modifiers: ['control', 'shift'] });
-    wc.sendInputEvent({ type: 'keyUp', keyCode: 'N', modifiers: ['control', 'shift'] });
-  });
+  check('Menue bietet privates Fenster', (await ui.textContent('#menu-private'))?.startsWith('Neues privates Fenster'));
+  check('Strg+Umschalt+N steht beim privaten Tab', (await ui.textContent('#menu-private-tab'))?.includes('Strg+Umschalt+N'));
+  await ui.click('#menu-private');
   const dir = await waitFor(() => privateDirs().find((n) => !before.has(n)), 8000);
-  check('Strg+Umschalt+N startet privates Fenster mit Wegwerf-Profil', !!dir);
+  check('Menue startet privates Fenster mit Wegwerf-Profil', !!dir);
   const proc = await waitFor(() => privatePids().find((p) => dir && p.cmd.includes(dir)), 10000);
   check('Privates Fenster laeuft als eigener Prozess', !!proc);
   if (dir) {

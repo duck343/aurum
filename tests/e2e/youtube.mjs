@@ -99,7 +99,7 @@ try {
   await waitFor(() => app.evaluate(() => globalThis.boltDebug.shield.active), 8000);
   await app.evaluate(async ({ session }) => {
     await session.defaultSession.cookies.set({ url: 'https://www.youtube.com', name: 'SOCS', value: 'CAI', domain: '.youtube.com', path: '/', secure: true, expirationDate: Math.floor(Date.now() / 1000) + 86400 });
-    globalThis.boltDebug.dispatcher.setOff(['youtube.com']);
+    globalThis.boltDebug.shieldRules.setOn('youtube.com', false);
   });
 
   const control = [];
@@ -107,7 +107,7 @@ try {
   facts.control = control;
   check('Gegenprobe ohne Schutz: YouTube liefert Werbedaten aus', control.some((v) => hasAds(v.initial) || hasAds(v.live) || v.adSeconds > 0), JSON.stringify(control));
 
-  await app.evaluate(() => globalThis.boltDebug.dispatcher.setOff([]));
+  await app.evaluate(() => globalThis.boltDebug.shieldRules.setOn('youtube.com', true));
   const videos = [];
   for (const id of IDS) videos.push(await watch(app, ui, id));
   facts.videos = videos;

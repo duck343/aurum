@@ -1,5 +1,5 @@
 import { ENGINES } from '../../shared/engines';
-import type { SettingsAction, SettingsApi, SettingsKey, SettingsState, ThemeChoice, LanguageChoice } from '../../shared/types';
+import { SHIELD_KEYS, type SettingsAction, type SettingsApi, type SettingsKey, type SettingsState, type ThemeChoice, type LanguageChoice } from '../../shared/types';
 import { LANG, S } from '../strings';
 
 document.documentElement.lang = LANG;
@@ -215,25 +215,33 @@ function search(): void {
 }
 
 function shield(): void {
+  const defaults = card(...SHIELD_KEYS.map((key) => switchRow(`shield-default-${key}`, S.shieldsPrefs[key] ?? key, S.shieldsHints[key] ?? '', `shield.${key}`, (next) => next.shieldDefaults[key])));
   const list = card();
   list.id = 'shield-list';
   updaters.push((next) => {
-    if (next.shieldsOff.length === 0) {
+    if (next.shieldSites.length === 0) {
       list.replaceChildren(make('div', 'empty', S.shieldNone));
       return;
     }
     list.replaceChildren(
-      ...next.shieldsOff.map((host) => {
+      ...next.shieldSites.map((entry) => {
         const row = make('div', 'row is-tight');
         const button = make('button', 'button', S.shieldRemove);
         button.type = 'button';
-        button.addEventListener('click', () => void act('shield-remove', host));
-        row.append(make('span', 'badge', host.replace(/^www\./, '').charAt(0)), textBox(host.replace(/^www\./, '')), button);
+        button.addEventListener('click', () => void act('shield-remove', entry.host));
+        const parts = [entry.off ? S.shieldSiteOff : '', entry.custom.length ? `${S.shieldSiteCustom(entry.custom.length)}: ${entry.custom.map((key) => S.shieldsPrefs[key] ?? key).join(', ')}` : ''].filter(Boolean).join(' · ');
+        row.append(make('span', 'badge', entry.host.charAt(0)), textBox(entry.host, parts, true), button);
         return row;
       }),
     );
   });
-  section('schutz', S.setShield, 'shield', S.shieldNote, make('div', 'subhead', S.shieldExceptions), list);
+  const resetRow = make('div', 'row');
+  const resetAll = make('button', 'button', S.shieldResetAll);
+  resetAll.type = 'button';
+  resetAll.id = 'shield-reset-all';
+  resetAll.addEventListener('click', () => void act('shield-reset-all'));
+  resetRow.append(textBox(S.shieldResetAll, S.shieldResetAllHint), resetAll);
+  section('schutz', S.setShield, 'shield', S.shieldNote, make('div', 'subhead', S.shieldDefaults), defaults, make('div', 'subhead', S.shieldSites), list, card(resetRow));
 }
 
 function passwords(): void {
