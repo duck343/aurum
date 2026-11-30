@@ -137,6 +137,7 @@ export class Tab {
   private background = BLANK;
   private origin = '';
   private seed: WebContentsView | null = null;
+  private loadWatch: NodeJS.Timeout | null = null;
   opener: Tab | null = null;
 
   constructor(
@@ -224,6 +225,7 @@ export class Tab {
     wc.on('did-start-loading', () => {
       this.loading = true;
       this.changed();
+      this.watchLoading(wc);
     });
     wc.on('did-stop-loading', () => {
       this.loading = false;
@@ -541,6 +543,7 @@ export class Tab {
   }
 
   close(): void {
+    this.stopLoadWatch();
     const wc = this.contents;
     this.view = null;
     if (!wc) return;
@@ -550,6 +553,26 @@ export class Tab {
 
   get isDocumentReady(): boolean {
     return this.documentReady;
+  }
+
+  private watchLoading(wc: WebContents): void {
+    if (this.loadWatch) return;
+    this.loadWatch = setInterval(() => {
+      if (wc.isDestroyed() || !this.loading || this.contents !== wc) {
+        this.stopLoadWatch();
+        return;
+      }
+      if (wc.isLoading()) return;
+      this.stopLoadWatch();
+      this.loading = false;
+      this.changed();
+      this.probeReader(wc);
+    }, 500);
+  }
+
+  private stopLoadWatch(): void {
+    if (this.loadWatch) clearInterval(this.loadWatch);
+    this.loadWatch = null;
   }
 
   get isLoading(): boolean {

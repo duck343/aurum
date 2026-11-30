@@ -97,7 +97,22 @@ try {
   await ui.evaluate(() => window.bolt.toggleBookmark());
   check('Lesezeichen-Stern ploppt beim Setzen', await waitFor(() => ui.evaluate(() => document.getElementById('bookmark').classList.contains('is-pop'))));
 
+  await ui.evaluate(() => { document.getElementById('shields').hidden = false; });
+  await ui.click('#shields');
+  const origin = await waitFor(() => ui.evaluate(() => {
+    const pop = document.getElementById('shields-pop');
+    const button = document.getElementById('shields').getBoundingClientRect();
+    if (pop.hidden || !pop.style.transformOrigin) return null;
+    const x = parseFloat(pop.style.transformOrigin);
+    return Math.abs(pop.getBoundingClientRect().left + x - (button.left + button.width / 2)) < 14 ? pop.style.transformOrigin : null;
+  }));
+  check('Schutz-Panel waechst aus dem Schild-Knopf', !!origin, origin);
+  await ui.keyboard.press('Escape');
   await ui.evaluate(() => window.bolt.command('palette'));
+  check('Zeilen in Strg+K blenden versetzt ein', await waitFor(() => ui.evaluate(() => {
+    const rows = Array.from(document.querySelectorAll('#palette-list .is-staggered'));
+    return rows.length >= 3 && rows[2].style.animationDelay === '32ms';
+  }), 1500));
   check('Strg+K dunkelt den Hintergrund ab', await waitFor(() => ui.evaluate(() => document.getElementById('scrim').classList.contains('is-dim') && !document.getElementById('scrim').hidden)));
   await capture('motion-befehlsleiste');
   await ui.press('#palette-input', 'Escape');

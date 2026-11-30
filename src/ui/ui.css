@@ -938,7 +938,24 @@ svg {
 @keyframes pop-in {
   from {
     opacity: 0;
-    transform: translateY(-6px) scale(0.985);
+    transform: translateY(-4px) scale(0.94);
+  }
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.is-staggered {
+  animation: row-in 0.16s var(--ease) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-staggered {
+    animation: none;
   }
 }
 

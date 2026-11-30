@@ -241,6 +241,7 @@ function renderPermission(next: ShellState): void {
   const anchor = byId<HTMLElement>('address-form').getBoundingClientRect();
   permPop.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - 348))}px`;
   permPop.hidden = false;
+  growFrom(permPop, anchor);
   syncOverlay();
   permAllow.focus();
 }
@@ -586,6 +587,7 @@ function openPalette(mode: 'all' | 'tabs'): void {
   scrim.classList.add('is-dim');
   syncOverlay();
   renderPalette();
+  stagger(paletteList.children, 10);
   paletteInput.focus();
 }
 function closePalette(): void {
@@ -850,6 +852,7 @@ function openMedia(): void {
   const rect = mediaButton.getBoundingClientRect();
   mediaPop.style.left = `${Math.max(8, Math.min(rect.right - 340, window.innerWidth - 348))}px`;
   mediaPop.hidden = false;
+  growFrom(mediaPop, rect);
   mediaButton.setAttribute('aria-expanded', 'true');
   mediaKey = '';
   renderMedia(state.media);
@@ -989,6 +992,7 @@ function openExtensions(): void {
   const rect = (extButton.hidden ? menuToggle : extButton).getBoundingClientRect();
   extPop.style.left = `${Math.max(8, Math.min(rect.right - 320, window.innerWidth - 328))}px`;
   extPop.hidden = false;
+  growFrom(extPop, rect);
   extButton.setAttribute('aria-expanded', 'true');
   extListKey = '';
   renderExtensionList(state.extensions);
@@ -1026,6 +1030,7 @@ function renderExtensionAsk(next: ShellState): void {
   const anchor = byId<HTMLElement>('address-form').getBoundingClientRect();
   extAsk.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - 368))}px`;
   extAsk.hidden = false;
+  growFrom(extAsk, anchor);
   syncOverlay();
   extAskAdd.focus();
 }
@@ -1312,6 +1317,7 @@ function duplicateHints(tabs: TabSummary[]): Map<number, string> {
 }
 
 let bookmarkShownFor = '';
+let panelFresh = false;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 function enter(element: HTMLElement): void {
@@ -1354,6 +1360,31 @@ function roll(target: HTMLElement, value: string): void {
     if (animate) requestAnimationFrame(() => requestAnimationFrame(() => strip.style.setProperty('--digit', char)));
   }
   target.replaceChildren(make('span', 'roll-text', value), visual);
+}
+
+function growFrom(pop: HTMLElement, anchor: DOMRect): void {
+  const box = pop.getBoundingClientRect();
+  const wide = anchor.width > 120;
+  const x = Math.min(Math.max((wide ? anchor.left + 24 : anchor.left + anchor.width / 2) - box.left, 12), box.width - 12);
+  pop.style.transformOrigin = `${Math.round(x)}px 0px`;
+}
+
+function stagger(rows: Iterable<Element>, limit = 10): void {
+  if (reducedMotion.matches) return;
+  let index = 0;
+  for (const row of rows) {
+    if (index >= limit) break;
+    const element = row as HTMLElement;
+    element.style.animationDelay = `${index * 16}ms`;
+    element.classList.remove('is-staggered');
+    void element.offsetWidth;
+    element.classList.add('is-staggered');
+    element.addEventListener('animationend', () => {
+      element.classList.remove('is-staggered');
+      element.style.animationDelay = '';
+    }, { once: true });
+    index++;
+  }
 }
 
 function replay(element: Element, name: string): void {
@@ -1563,6 +1594,7 @@ function openShields(): void {
   const rect = shields.getBoundingClientRect();
   shieldsPop.style.left = `${Math.max(8, Math.min(rect.right - 320, window.innerWidth - 328))}px`;
   shieldsPop.hidden = false;
+  growFrom(shieldsPop, rect);
   syncOverlay();
   shieldsSwitch.focus();
 }
@@ -1581,6 +1613,7 @@ function openPassword(): void {
   const rect = keyButton.getBoundingClientRect();
   pwPop.style.left = `${Math.max(8, Math.min(rect.right - 300, window.innerWidth - 308))}px`;
   pwPop.hidden = false;
+  growFrom(pwPop, rect);
   syncOverlay();
   pwSave.focus();
 }
@@ -1969,6 +2002,7 @@ function openDownloadPop(auto: boolean): void {
   const rect = dlButton.getBoundingClientRect();
   dlPop.style.left = `${Math.max(8, Math.min(rect.right - 340, window.innerWidth - 348))}px`;
   dlPop.hidden = false;
+  growFrom(dlPop, rect);
   dlButton.setAttribute('aria-expanded', 'true');
   renderDownloadPop(state.downloads);
   bolt.downloadsSeen();
@@ -2051,6 +2085,10 @@ function renderEntries(kind: 'history' | 'bookmarks', entries: ListEntry[], quer
     });
     row.append(text, remove);
     panelList.append(row);
+  }
+  if (panelFresh) {
+    panelFresh = false;
+    stagger(panelList.children, 12);
   }
 }
 
@@ -2257,6 +2295,7 @@ function openPanel(kind: PanelKind): void {
   closeSuggest();
   closeDownloadPop();
   panel = kind;
+  panelFresh = true;
   panelTitle.textContent = kind === 'history' ? S.history : kind === 'bookmarks' ? S.bookmarks : kind === 'passwords' ? S.passwords : S.downloads;
   panelSearch.hidden = kind === 'downloads';
   markPanel();
@@ -2320,6 +2359,10 @@ function setMenuOpen(open: boolean): void {
   menuToggle.setAttribute('aria-expanded', String(open));
   if (open) placeMenu();
   appMenu.hidden = !open;
+  if (open) {
+    growFrom(appMenu, menuToggle.getBoundingClientRect());
+    stagger(appMenu.querySelectorAll('.menu-action, .menu-zoom'), 14);
+  }
   syncOverlay();
   if (open) menuTab.focus();
 }
