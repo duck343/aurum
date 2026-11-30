@@ -6,7 +6,7 @@ import { importSources, parseNetscape, readChromium, toNetscape } from './bookma
 import os from 'node:os';
 import path from 'node:path';
 import { PAGE_CHANNEL } from '../shared/page';
-import { CHANNEL, GROUP_COLORS, SHIELD_KEYS, type DownloadAction, type ExtensionInstallAsk, type GroupColor, type ListEntry, type MediaTab, type PanelKind, type SettingsState, type ShieldKey, type ShellState, type SuggestionItem, type TabGroup, type TabInfo } from '../shared/types';
+import { CHANNEL, GROUP_COLORS, SHIELD_KEYS, type DownloadAction, type ExtensionInstallAsk, type GroupColor, type ListEntry, type MediaTab, type NoticeAction, type PanelKind, type SettingsState, type ShieldKey, type ShellState, type SuggestionItem, type TabGroup, type TabInfo } from '../shared/types';
 import { DOWNLOAD_ACTIONS } from './downloads';
 import { SLEEP_CHOICES, type Hub, type HubWindow, type WindowSnapshot } from './hub';
 import { isReaderUrl } from './reader';
@@ -1416,6 +1416,7 @@ export class Shell implements HubWindow {
     else if (name === 'new-window') this.hub.openWindow();
     else if (name === 'private') this.openPrivateWindow();
     else if (name === 'private-tab') this.openPrivateTab();
+    else if (name === 'undo-close') this.undoClose();
     else if (name === 'screenshot') void this.screenshot(false);
     else if (name === 'screenshot-full') void this.screenshot(true);
     else if (name === 'split') this.splitWith(null);
@@ -1441,8 +1442,24 @@ export class Shell implements HubWindow {
   private closeIdle(): void {
     const now = Date.now();
     const idle = this.tabs.filter((tab) => tab !== this.current && tab !== this.partner() && !tab.pinned && !tab.summary().audible && now - Math.max(tab.lastActive, tab.hiddenAt) > IDLE_MS);
-    for (const tab of idle) this.closeTab(tab);
-    this.notice(M().closedIdle(idle.length));
+    this.closeMany(idle, M().closedIdle(idle.length));
+  }
+
+  private undoCount = 0;
+
+  private closeMany(tabs: Tab[], text: string): void {
+    const before = this.hub.closed.length;
+    for (const tab of tabs) this.closeTab(tab);
+    this.undoCount = Math.max(0, this.hub.closed.length - before);
+    this.notice(text, this.undoCount > 0 ? 'undo-close' : undefined);
+  }
+
+  private undoClose(): void {
+    const count = this.undoCount;
+    this.undoCount = 0;
+    const snapshots = this.hub.closed.splice(Math.max(0, this.hub.closed.length - count), count);
+    for (const snapshot of snapshots) this.createTab(snapshot, { activate: false });
+    this.push();
   }
 
   private groupSite(): void {
@@ -1461,8 +1478,8 @@ export class Shell implements HubWindow {
     this.saveSoon();
   }
 
-  private notice(text: string): void {
-    if (this.uiReady && !this.ui.webContents.isDestroyed()) this.ui.webContents.send(CHANNEL.notice, text);
+  private notice(text: string, action?: NoticeAction): void {
+    if (this.uiReady && !this.ui.webContents.isDestroyed()) this.ui.webContents.send(CHANNEL.notice, text, action);
   }
 
   private async screenshot(full: boolean): Promise<void> {
@@ -1541,8 +1558,7 @@ export class Shell implements HubWindow {
         seen.set(url, tab);
       }
     }
-    for (const tab of drop) this.closeTab(tab);
-    this.notice(M().deduped(drop.length));
+    this.closeMany(drop, M().deduped(drop.length));
   }
 
   private mediaTabs(): MediaTab[] {
@@ -1847,7 +1863,8 @@ export class Shell implements HubWindow {
         toggleMute: () => tab.toggleMuted(),
         close: () => this.closeTab(tab),
         closeOthers: () => {
-          for (const other of this.tabs.filter((item) => item !== tab && !item.pinned)) this.closeTab(other);
+          const others = this.tabs.filter((item) => item !== tab && !item.pinned);
+          this.closeMany(others, M().closedTabs(others.length));
         },
         reopen: () => this.reopenClosed(),
         canReopen: this.hub.closed.length > 0,
@@ -1871,8 +1888,8 @@ export class Shell implements HubWindow {
         copy: () => this.copyAddress(tab, false),
         canCopy: /^https?:/i.test(tab.pageUrl),
         closeBelow: () => {
-          const index = this.tabs.indexOf(tab);
-          for (const other of this.tabs.slice(index + 1).filter((item) => !item.pinned)) this.closeTab(other);
+          const below = this.tabs.slice(this.tabs.indexOf(tab) + 1).filter((item) => !item.pinned);
+          this.closeMany(below, M().closedTabs(below.length));
         },
         hasBelow: this.tabs.slice(this.tabs.indexOf(tab) + 1).some((item) => !item.pinned),
       });

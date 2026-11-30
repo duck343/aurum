@@ -60,7 +60,6 @@ const chosenLanguage = readJson<{ language?: string }>('settings.json', {}).lang
 const forcedLanguage = option('bolt-lang') ?? chosenLanguage;
 if (forcedLanguage === 'de' || forcedLanguage === 'en') app.commandLine.appendSwitch('lang', forcedLanguage === 'de' ? 'de-DE' : 'en-US');
 app.commandLine.appendSwitch('enable-features', 'ParallelDownloading');
-app.commandLine.appendSwitch('disable-blink-features', 'FedCm');
 app.commandLine.appendSwitch('disable-gpu-rasterization');
 if (option('bolt-perf') !== null || process.argv.includes('--bolt-test-offscreen')) {
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');

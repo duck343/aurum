@@ -82,8 +82,8 @@ const api: BoltApi = {
     ipcRenderer.on(CHANNEL.switcher, (_event, switcher: Switcher | null) => listener(switcher));
   },
   onNotice: (listener) => {
-    ipcRenderer.on(CHANNEL.notice, (_event, text) => {
-      if (typeof text === 'string') listener(text);
+    ipcRenderer.on(CHANNEL.notice, (_event, text, action) => {
+      if (typeof text === 'string') listener(text, action === 'undo-close' ? action : undefined);
     });
   },
   onState: (listener) => {

@@ -118,6 +118,17 @@ export function isIdentityProvider(url: string): boolean {
   }
 }
 
+export const FEDCM_HIDE_SCRIPT = '(()=>{try{delete window.IdentityCredential;delete window.IdentityProvider}catch(e){}})();\n';
+
+export function isGoogleOwned(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return host === 'google.com' || host.endsWith('.google.com') || host === 'youtube.com' || host.endsWith('.youtube.com');
+  } catch {
+    return false;
+  }
+}
+
 const SESSION_SEED = randomBytes(4).readUInt32LE(0);
 
 export function fingerprintScript(site: string): string {

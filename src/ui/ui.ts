@@ -1,5 +1,6 @@
+import type { NoticeAction } from '../shared/types';
 import type { BoltApi, DownloadAction, ExtensionActionState, ExtensionItem, MenuCommand, DownloadState, FindResult, ListEntry, MediaTab, PanelKind, PasswordEntry, ShellState, SuggestionItem, Switcher, TabGroup, TabSummary } from '../shared/types';
-import { SHIELD_KEYS, type ShieldKey } from '../shared/types';
+import type { ShieldKey } from '../shared/types';
 import { calculate } from '../shared/calc';
 import { ENGINES, QUICK_ENGINES, findEngine, keywordSearch } from '../shared/engines';
 import { LANG, LOCALE, S, keyName } from './strings';
@@ -156,7 +157,11 @@ shieldsReset.textContent = S.shieldsReset;
 shieldsReset.title = S.shieldsResetHint;
 shieldsReset.addEventListener('click', () => bolt.shieldReset());
 const shieldRows = new Map<ShieldKey, HTMLButtonElement>();
-byId<HTMLDivElement>('shields-rows').replaceChildren(...SHIELD_KEYS.map((key) => {
+const SHIELD_GROUPS: Array<[string, ShieldKey[]]> = [
+  [S.shieldsGroupBlock, ['ads', 'banners', 'popups', 'scripts']],
+  [S.shieldsGroupPrivacy, ['cookies', 'params', 'https', 'fingerprint']],
+];
+const shieldRowOf = (key: ShieldKey): HTMLButtonElement => {
   const row = make('button', 'pref');
   row.type = 'button';
   row.dataset.key = key;
@@ -168,6 +173,15 @@ byId<HTMLDivElement>('shields-rows').replaceChildren(...SHIELD_KEYS.map((key) =>
   row.addEventListener('click', () => bolt.setShield(key, row.getAttribute('aria-checked') !== 'true'));
   shieldRows.set(key, row);
   return row;
+};
+byId<HTMLDivElement>('shields-rows').replaceChildren(...SHIELD_GROUPS.map(([name, keys]) => {
+  const group = make('div', 'pref-group');
+  group.setAttribute('role', 'group');
+  const heading = make('span', 'pref-group-name', name);
+  heading.id = `pref-group-${keys[0]}`;
+  group.setAttribute('aria-labelledby', heading.id);
+  group.append(heading, ...keys.map(shieldRowOf));
+  return group;
 }));
 let blockedShown = -1;
 async function fillBlocked(): Promise<void> {
@@ -257,7 +271,6 @@ const pwLater = byId<HTMLButtonElement>('pw-later');
 const pwNever = byId<HTMLButtonElement>('pw-never');
 const openPasswords = byId<HTMLButtonElement>('open-passwords');
 let shownOffer = 0;
-let noticeTimer = 0;
 const scrim = byId<HTMLDivElement>('scrim');
 const suggestBox = byId<HTMLDivElement>('suggest');
 const panelBox = byId<HTMLElement>('panel');
@@ -326,6 +339,8 @@ interface TabDrag {
   root: HTMLElement;
   active: boolean;
   drop: TabDrop | null;
+  ghost?: HTMLElement;
+  offsetY?: number;
 }
 let tabDrag: TabDrag | null = null;
 let dragJustEnded = false;
@@ -380,11 +395,24 @@ function moveTabDrag(event: PointerEvent): void {
     tabDrag.active = true;
     tabDrag.root.classList.add('is-dragging');
     body.classList.add('is-tab-dragging');
+    const rect = tabDrag.root.getBoundingClientRect();
+    const ghost = tabDrag.root.cloneNode(true) as HTMLElement;
+    ghost.classList.remove('is-dragging', 'is-entering');
+    ghost.classList.add('tab-ghost');
+    ghost.removeAttribute('data-tab');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.width = `${rect.width}px`;
+    ghost.style.left = `${rect.left}px`;
+    ghost.style.top = `${rect.top}px`;
+    tabDrag.ghost = ghost;
+    tabDrag.offsetY = tabDrag.y - rect.top;
+    body.append(ghost);
     try {
       tabDrag.root.setPointerCapture(tabDrag.pointer);
     } catch {}
   }
   event.preventDefault();
+  if (tabDrag.ghost) tabDrag.ghost.style.top = `${event.clientY - (tabDrag.offsetY ?? 0)}px`;
   showTabDrop(planTabDrop(event.clientX, event.clientY));
 }
 
@@ -394,6 +422,7 @@ function endTabDrag(event: PointerEvent | null, commit: boolean): void {
   if (drag.active) {
     const drop = commit && event ? planTabDrop(event.clientX, event.clientY) : null;
     showTabDrop(null);
+    drag.ghost?.remove();
     drag.root.classList.remove('is-dragging');
     body.classList.remove('is-tab-dragging');
     if (drop) bolt.moveTab(drag.id, drop.beforeId, drop.group);
@@ -554,6 +583,7 @@ function openPalette(mode: 'all' | 'tabs'): void {
   paletteInput.value = '';
   paletteInput.placeholder = mode === 'tabs' ? S.paletteTabs : S.paletteAll;
   palette.hidden = false;
+  scrim.classList.add('is-dim');
   syncOverlay();
   renderPalette();
   paletteInput.focus();
@@ -561,6 +591,7 @@ function openPalette(mode: 'all' | 'tabs'): void {
 function closePalette(): void {
   if (palette.hidden) return;
   palette.hidden = true;
+  scrim.classList.remove('is-dim');
   syncOverlay();
 }
 function runPalette(index: number): void {
@@ -685,19 +716,32 @@ input.setAttribute('aria-label', S.addressLabel);
 findInput.placeholder = S.findPlaceholder;
 findInput.setAttribute('aria-label', S.findPlaceholder);
 
-function notify(text: string): void {
-  window.clearTimeout(noticeTimer);
-  notice.classList.remove('is-leaving');
-  notice.replaceChildren(icon('check'), make('span', '', text));
-  notice.hidden = true;
-  void notice.offsetWidth;
+function dismissToast(toast: HTMLElement): void {
+  if (toast.classList.contains('is-leaving')) return;
+  toast.classList.add('is-leaving');
+  window.setTimeout(() => {
+    toast.remove();
+    if (!notice.childElementCount) notice.hidden = true;
+  }, 200);
+}
+
+function notify(text: string, action?: NoticeAction): void {
+  const toast = make('span', 'toast');
+  toast.append(icon('check'), make('span', '', text));
+  if (action === 'undo-close') {
+    const undo = make('button', 'toast-action', S.undo);
+    undo.type = 'button';
+    undo.addEventListener('click', () => {
+      bolt.command('undo-close');
+      dismissToast(toast);
+    });
+    toast.append(undo);
+  }
+  notice.append(toast);
   notice.hidden = false;
-  noticeTimer = window.setTimeout(() => {
-    notice.classList.add('is-leaving');
-    noticeTimer = window.setTimeout(() => {
-      notice.hidden = true;
-    }, 220);
-  }, 2600);
+  const live = Array.from(notice.children).filter((child) => !child.classList.contains('is-leaving'));
+  for (const old of live.slice(0, Math.max(0, live.length - 3))) dismissToast(old as HTMLElement);
+  window.setTimeout(() => dismissToast(toast), action ? 6000 : 2600);
 }
 
 function setPeek(on: boolean): void {
@@ -1267,6 +1311,57 @@ function duplicateHints(tabs: TabSummary[]): Map<number, string> {
   return hints;
 }
 
+let bookmarkShownFor = '';
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function enter(element: HTMLElement): void {
+  if (reducedMotion.matches) return;
+  element.classList.add('is-entering');
+  element.addEventListener('animationend', () => element.classList.remove('is-entering'), { once: true });
+}
+
+function leave(element: HTMLElement): void {
+  if (reducedMotion.matches || !element.isConnected || element.classList.contains('pin')) {
+    element.remove();
+    return;
+  }
+  element.style.height = `${element.offsetHeight}px`;
+  element.classList.remove('is-entering', 'is-active');
+  element.classList.add('is-leaving');
+  const done = () => element.remove();
+  element.addEventListener('animationend', done, { once: true });
+  window.setTimeout(done, 260);
+}
+
+function roll(target: HTMLElement, value: string): void {
+  if (target.dataset.value === value) return;
+  const animate = !!target.dataset.value && !reducedMotion.matches;
+  target.dataset.value = value;
+  const visual = make('span', 'roll-visual');
+  visual.setAttribute('aria-hidden', 'true');
+  for (const char of value) {
+    if (!/\d/.test(char)) {
+      const sep = make('span', 'roll-sep');
+      sep.dataset.char = char;
+      visual.append(sep);
+      continue;
+    }
+    const cell = make('span', 'roll-cell');
+    const strip = make('span', 'roll-strip');
+    strip.style.setProperty('--digit', animate ? '0' : char);
+    cell.append(strip);
+    visual.append(cell);
+    if (animate) requestAnimationFrame(() => requestAnimationFrame(() => strip.style.setProperty('--digit', char)));
+  }
+  target.replaceChildren(make('span', 'roll-text', value), visual);
+}
+
+function replay(element: Element, name: string): void {
+  element.classList.remove(name);
+  void (element as HTMLElement).offsetWidth;
+  element.classList.add(name);
+}
+
 function renderTabs(next: ShellState): void {
   const hints = duplicateHints(next.tabs);
   const seen = new Set<number>();
@@ -1280,6 +1375,7 @@ function renderTabs(next: ShellState): void {
       node?.root.remove();
       node = createTabNode(tab);
       tabNodes.set(tab.id, node);
+      if (state) enter(node.root);
     }
     const name = tab.internal === 'settings' ? S.settings : tab.internal === 'start' ? S.startTab : tab.title || tab.host || S.newTab;
     const active = tab.id === next.activeId;
@@ -1334,7 +1430,7 @@ function renderTabs(next: ShellState): void {
   }
   for (const [id, node] of tabNodes) {
     if (seen.has(id)) continue;
-    node.root.remove();
+    leave(node.root);
     tabNodes.delete(id);
   }
   for (const [id, node] of groupNodes) {
@@ -1353,7 +1449,8 @@ function renderTabs(next: ShellState): void {
   lastGroup?.classList.add('group-end');
   const place = (container: HTMLElement, nodes: HTMLElement[]) => {
     nodes.forEach((element, index) => {
-      if (container.children[index] !== element) container.insertBefore(element, container.children[index] ?? null);
+      const live = Array.from(container.children).filter((child) => !child.classList.contains('is-leaving'));
+      if (live[index] !== element) container.insertBefore(element, live[index] ?? null);
     });
   };
   place(pins, pinnedNodes);
@@ -1409,6 +1506,8 @@ ${S.translateNote}`;
   if (menuReaderText) menuReaderText.textContent = active.reader === 'on' ? S.readerLeave : S.menuReader;
   const canBookmark = kind === 'secure' || kind === 'insecure';
   bookmark.hidden = !canBookmark;
+  if (active.bookmarked && !bookmark.classList.contains('is-on') && bookmarkShownFor === active.url) replay(bookmark, 'is-pop');
+  bookmarkShownFor = active.url;
   bookmark.classList.toggle('is-on', active.bookmarked);
   label(bookmark, active.bookmarked ? S.bookmarkRemove : S.bookmarkAdd, 'Strg+D');
 }
@@ -1435,7 +1534,7 @@ function renderShields(): void {
   shieldsState.textContent = active.shields ? S.shieldsStateOn : S.shieldsStateOff;
   const counted = active.shields && active.blocked > 0;
   shieldsTotal.hidden = !counted;
-  shieldsTotal.textContent = counted ? active.blocked.toLocaleString(LOCALE) : '';
+  roll(shieldsTotal, counted ? active.blocked.toLocaleString(LOCALE) : '');
   shieldsNote.textContent = !active.shields ? S.shieldsOffNote : active.blocked === 0 ? S.shieldsCountNone : active.blocked === 1 ? S.shieldsCountOneLabel : S.shieldsCountMany;
   shieldsPrefs.hidden = !active.shields;
   for (const [key, row] of shieldRows) row.setAttribute('aria-checked', String(active.shieldPrefs[key]));
@@ -2133,9 +2232,19 @@ async function loadPanel(): Promise<void> {
   const query = panelSearch.value.trim();
   const seq = ++panelSeq;
   let entries: ListEntry[] = [];
+  const skeleton = window.setTimeout(() => {
+    if (seq !== panelSeq || panel !== kind) return;
+    panelEmpty.hidden = true;
+    panelList.replaceChildren(...Array.from({ length: 7 }, () => {
+      const row = make('div', 'skeleton-row');
+      row.append(make('span', 'skeleton-icon'), make('span', 'skeleton-line'));
+      return row;
+    }));
+  }, 120);
   try {
     entries = await bolt.list(kind, query);
   } catch {}
+  window.clearTimeout(skeleton);
   if (seq === panelSeq && panel === kind) renderEntries(kind, entries, query);
 }
 
@@ -2518,9 +2627,12 @@ bolt.onFind((result: FindResult | null) => {
   }
   if (findForm.hidden) return;
   findCount.textContent = !findInput.value ? '' : result.matches === 0 ? S.findNone : S.findCount(result.current, result.matches);
+  const missed = !!findInput.value && result.matches === 0;
+  if (missed && !findForm.classList.contains('is-miss')) replay(findForm, 'is-miss');
+  else if (!missed) findForm.classList.remove('is-miss');
 });
 bolt.onPanel(openPanel);
-bolt.onNotice((text) => notify(text));
+bolt.onNotice((text, action) => notify(text, action));
 bolt.onSwitcher(renderSwitcher);
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape' || event.defaultPrevented) return;

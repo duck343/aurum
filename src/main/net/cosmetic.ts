@@ -2,7 +2,7 @@ import { ipcMain, type Session, type WebFrameMain } from 'electron';
 import { PAGE_CHANNEL, type PagePayload } from '../../shared/page';
 import { layersOf, type Dispatcher } from './dispatcher';
 import type { ShieldService } from './engine';
-import { CHROME_SCRIPT, COOKIE_SCRIPT, GPC_SCRIPT, MEDIA_SCRIPT, fingerprintScript, isIdentityProvider, permissionScript } from './policy';
+import { CHROME_SCRIPT, COOKIE_SCRIPT, FEDCM_HIDE_SCRIPT, GPC_SCRIPT, MEDIA_SCRIPT, fingerprintScript, isGoogleOwned, isIdentityProvider, permissionScript } from './policy';
 
 const MAX_ENTRIES = 300;
 const MAX_NAMES = 2500;
@@ -120,7 +120,7 @@ ${found.injectedScript}
     if (!url) return null;
     const top = this.topUrl(frame, url);
     const prefs = dispatcher.prefsForUrl(top);
-    const chrome = CHROME_SCRIPT + permissionScript(this.undecided?.(url) ?? []) + (this.mediaAllowed?.(url) ? '' : MEDIA_SCRIPT);
+    const chrome = CHROME_SCRIPT + (isGoogleOwned(top) ? '' : FEDCM_HIDE_SCRIPT) + permissionScript(this.undecided?.(url) ?? []) + (this.mediaAllowed?.(url) ? '' : MEDIA_SCRIPT);
     if (!prefs.on) return { script: chrome + GPC_SCRIPT, css: '', generic: false, procedural: [] };
     const guard = (prefs.fingerprint ? fingerprintScript(dispatcher.siteOf(top)) : '') + GPC_SCRIPT + (prefs.cookies && frame !== frame.top && dispatcher.thirdParty(url, top) && !isIdentityProvider(url) ? COOKIE_SCRIPT : '');
     const layers = layersOf(prefs);

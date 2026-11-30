@@ -157,6 +157,9 @@ export const EN: typeof DE = {
   shieldsStateOn: 'Protection is on',
   shieldsStateOff: 'Protection is off',
   shieldsPrefTitle: 'On this site',
+  shieldsGroupBlock: 'Blocking',
+  undo: 'Undo',
+  shieldsGroupPrivacy: 'Privacy',
   shieldsPrefs: {
     ads: 'Block ads and trackers',
     banners: 'Hide cookie banners',

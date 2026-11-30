@@ -360,6 +360,37 @@ button.row:focus-visible {
   color: var(--muted);
 }
 
+.button.is-busy {
+  position: relative;
+  color: transparent;
+  pointer-events: none;
+}
+
+.button.is-busy::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 14px;
+  height: 14px;
+  margin: auto;
+  border: 2px solid var(--muted);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: button-spin 0.7s linear infinite;
+}
+
+@keyframes button-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button.is-busy::after {
+    animation-duration: 2s;
+  }
+}
+
 .buttons {
   flex: none;
   display: flex;

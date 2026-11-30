@@ -320,7 +320,7 @@ export interface BoltApi {
   extensionStore(): void;
   onExtensionUpdate(listener: () => void): void;
   onSwitcher(listener: (switcher: Switcher | null) => void): void;
-  onNotice(listener: (text: string) => void): void;
+  onNotice(listener: (text: string, action?: NoticeAction) => void): void;
   onState(listener: (state: ShellState) => void): void;
   onFocusAddress(listener: () => void): void;
   onFind(listener: (result: FindResult | null) => void): void;
@@ -330,7 +330,9 @@ export interface BoltApi {
   onGroupEdit(listener: (id: string) => void): void;
 }
 
-export type MenuCommand = 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'find' | 'print' | 'save' | 'devtools' | 'private' | 'reopen' | 'palette' | 'new-window' | 'reader' | 'translate' | 'screenshot' | 'screenshot-full' | 'split' | 'unsplit' | 'dedupe' | 'pip' | 'close-idle' | 'group-site' | 'theme-dark' | 'theme-light' | 'theme-system' | 'copy-url' | 'copy-markdown' | 'downloads-folder' | 'welcome' | 'private-tab';
+export type NoticeAction = 'undo-close';
+
+export type MenuCommand = 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'find' | 'print' | 'save' | 'devtools' | 'private' | 'reopen' | 'palette' | 'new-window' | 'reader' | 'translate' | 'screenshot' | 'screenshot-full' | 'split' | 'unsplit' | 'dedupe' | 'pip' | 'close-idle' | 'group-site' | 'theme-dark' | 'theme-light' | 'theme-system' | 'copy-url' | 'copy-markdown' | 'downloads-folder' | 'welcome' | 'private-tab' | 'undo-close';
 
 export const CHANNEL = {
   navigate: 'ui:navigate',

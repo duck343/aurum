@@ -155,6 +155,9 @@ export const DE = {
   shieldsStateOn: 'Schutz ist aktiv',
   shieldsStateOff: 'Schutz ist aus',
   shieldsPrefTitle: 'Auf dieser Seite',
+  shieldsGroupBlock: 'Blockieren',
+  undo: 'Rückgängig',
+  shieldsGroupPrivacy: 'Privatsphäre',
   shieldsPrefs: {
     ads: 'Werbung und Tracker blockieren',
     banners: 'Cookie-Banner ausblenden',

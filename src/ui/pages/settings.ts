@@ -58,7 +58,18 @@ function set(key: SettingsKey, value: string | boolean | number): void {
 }
 
 function act(name: SettingsAction, arg?: string): Promise<boolean> {
-  return api ? api.act(name, arg).catch(() => false) : Promise.resolve(false);
+  if (!api) return Promise.resolve(false);
+  const active = document.activeElement;
+  const button = active instanceof HTMLButtonElement && active.classList.contains('button') ? active : null;
+  const timer = button ? window.setTimeout(() => {
+    button.classList.add('is-busy');
+    button.setAttribute('aria-busy', 'true');
+  }, 150) : 0;
+  return api.act(name, arg).catch(() => false).finally(() => {
+    window.clearTimeout(timer);
+    button?.classList.remove('is-busy');
+    button?.removeAttribute('aria-busy');
+  });
 }
 
 function flash(button: HTMLButtonElement, text: string): void {
