@@ -2209,10 +2209,23 @@ function setMenuOpen(open: boolean): void {
     closeDownloadPop();
   }
   menuToggle.setAttribute('aria-expanded', String(open));
+  if (open) placeMenu();
   appMenu.hidden = !open;
   syncOverlay();
   if (open) menuTab.focus();
 }
+
+function placeMenu(): void {
+  const rect = menuToggle.getBoundingClientRect();
+  const width = appMenu.offsetWidth || 300;
+  const left = rect.right - width >= 8 ? rect.right - width : Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+  appMenu.style.left = `${Math.round(left)}px`;
+  appMenu.style.top = `${Math.round(rect.bottom + 6)}px`;
+}
+
+window.addEventListener('resize', () => {
+  if (!appMenu.hidden) placeMenu();
+});
 
 menuToggle.addEventListener('click', () => {
   setMenuOpen(appMenu.hidden === true);

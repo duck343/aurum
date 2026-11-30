@@ -81,6 +81,44 @@ try {
   check('Pfeil hoch springt zum letzten Eintrag', await ui.evaluate(() => document.activeElement?.id === 'open-settings'));
   await ui.keyboard.press('Escape');
 
+  const anchored = () =>
+    ui.evaluate(() => {
+      const button = document.getElementById('menu-toggle').getBoundingClientRect();
+      const menu = document.getElementById('app-menu').getBoundingClientRect();
+      const edge = Math.abs(menu.right - button.right) <= 1 || Math.abs(menu.left - button.left) <= 1;
+      return { button: [button.left, button.right, button.bottom], menu: [menu.left, menu.right, menu.top], width: innerWidth, ok: edge && menu.top >= button.bottom && menu.top - button.bottom <= 10 && menu.left >= 0 && menu.right <= innerWidth };
+    });
+  for (const width of [1280, 900, 640]) {
+    await app.evaluate(({ BaseWindow }, w) => BaseWindow.getAllWindows()[0].setContentSize(w, 800), width);
+    await sleep(300);
+    await ui.click('#menu-toggle');
+    await sleep(200);
+    const placed = await anchored();
+    check(`Menue sitzt bei ${width} px unter dem Knopf`, placed.ok, JSON.stringify(placed));
+    await ui.keyboard.press('Escape');
+  }
+  await ui.evaluate(() => { document.getElementById('bar').style.paddingRight = '520px'; });
+  await ui.click('#menu-toggle');
+  await sleep(200);
+  let placed = await anchored();
+  check('Menue folgt dem Knopf, wenn er weit links steht und kein Platz links ist', placed.ok && placed.button[1] < placed.width - 400 && Math.abs(placed.menu[0] - placed.button[0]) <= 1, JSON.stringify(placed));
+  await ui.keyboard.press('Escape');
+  await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1280, 800));
+  await ui.evaluate(() => { document.getElementById('bar').style.paddingRight = '560px'; });
+  await sleep(300);
+  await ui.click('#menu-toggle');
+  await sleep(200);
+  placed = await anchored();
+  check('Menue folgt dem Knopf, wenn er weit links steht', placed.ok && placed.button[1] < placed.width - 500 && Math.abs(placed.menu[1] - placed.button[1]) <= 1, JSON.stringify(placed));
+  await ui.evaluate(() => { document.getElementById('bar').style.paddingRight = ''; });
+  await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1100, 800));
+  await sleep(400);
+  placed = await anchored();
+  check('Offenes Menue rueckt bei Fenstergroesse nach', placed.ok, JSON.stringify(placed));
+  await ui.keyboard.press('Escape');
+  await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1280, 800));
+  await sleep(300);
+
   await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark'; });
   const page = app.windows().find((p) => p.url() === site);
   await page.click('p');

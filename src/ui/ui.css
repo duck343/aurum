@@ -744,7 +744,7 @@ svg {
 }
 
 .pop.app-menu {
-  inset: 44px 150px auto auto;
+  inset: 44px auto auto auto;
   width: 300px;
   display: grid;
   gap: 2px;
