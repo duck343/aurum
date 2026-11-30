@@ -2,6 +2,7 @@ import { Menu, app, protocol, session, type WebContents } from 'electron';
 import { existsSync, readdirSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { AgentPages } from './agent-pages';
 import { DataStore } from './data';
 import { startDrm } from './drm';
 import { FaviconCache } from './favicons';
@@ -218,6 +219,7 @@ if (!app.requestSingleInstanceLock()) {
     let painted = false;
     hub = new Hub(pageSession, shieldRules, !isPrivate && !app.isPackaged && process.argv.includes('--bolt-mcp-test'));
     if (privateSession !== pageSession) hub.downloads.watch(privateSession, true);
+    if (!isPrivate) hub.agent = new AgentPages(pageSession, dispatcher);
     const offscreen = !app.isPackaged && process.argv.includes('--bolt-test-offscreen');
     const common = {
       uiSession,

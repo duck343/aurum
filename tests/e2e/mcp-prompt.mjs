@@ -51,7 +51,7 @@ try {
     const btn = document.getElementById('mcp-prompt-copy')?.getBoundingClientRect();
     return !!box && !!btn && btn.width <= 40 && btn.right <= box.right && box.right - btn.right < 20 && btn.top - box.top < 12;
   }));
-  check('Prompt nennt alle acht Werkzeuge', ['aurum_tabs', 'aurum_open', 'aurum_read', 'aurum_act', 'aurum_screenshot', 'aurum_tab', 'aurum_windows', 'aurum_window'].every((name) => prompt?.includes(name)));
+  check('Prompt nennt alle zehn Werkzeuge', ['aurum_fetch', 'aurum_eval', 'aurum_tabs', 'aurum_open', 'aurum_read', 'aurum_act', 'aurum_screenshot', 'aurum_tab', 'aurum_windows', 'aurum_window'].every((name) => prompt?.includes(name)));
   check('Prompt nennt Regeln zu Kaeufen und Passwoertern', /Passw/.test(prompt ?? '') && /frag/i.test(prompt ?? ''));
   check('Serverpfad im Prompt existiert', server.endsWith('aurum-mcp.mjs') && existsSync(server), server);
   await page.evaluate(() => document.getElementById('werkzeuge').scrollIntoView({ block: 'start' }));

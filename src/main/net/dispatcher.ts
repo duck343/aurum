@@ -76,6 +76,7 @@ export class Dispatcher {
   private readonly httpAllowed = new Set<string>();
   private readonly documentsAllowed = new Set<string>();
   private readonly gestures = new Map<number, number>();
+  private readonly light = new Set<number>();
   private readonly debounceRules;
   readonly hints = new ClientHints();
 
@@ -106,6 +107,10 @@ export class Dispatcher {
       const id = details.webContentsId;
       const main = type === 'mainFrame';
       this.stats.requests++;
+      if (id !== undefined && this.light.has(id) && (type === 'image' || type === 'media' || type === 'font')) {
+        callback({ cancel: true });
+        return;
+      }
       const own = main ? this.rules.forUrl(url) : null;
       if (own) {
         if (own.on && own.params) {
@@ -286,6 +291,11 @@ export class Dispatcher {
     this.prefs.set(webContentsId, this.rules.forUrl(url));
     this.blockedHosts.delete(webContentsId);
     this.gestures.delete(webContentsId);
+  }
+
+  lighten(webContentsId: number, on: boolean): void {
+    if (on) this.light.add(webContentsId);
+    else this.light.delete(webContentsId);
   }
 
   forget(webContentsId: number): void {

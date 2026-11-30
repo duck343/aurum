@@ -1,0 +1,244 @@
+import { WebContentsView, type Session, type WebContents } from 'electron';
+import path from 'node:path';
+
+const WORLD = 1002;
+const MAX_URLS = 50;
+const MAX_PARALLEL = 8;
+const MAX_VALUE = 200000;
+
+export const agentContents = new Set<number>();
+
+export interface AgentDispatcher {
+  lighten(webContentsId: number, on: boolean): void;
+  forget(webContentsId: number): void;
+}
+
+export interface FetchOptions {
+  extract: 'text' | 'links' | 'html' | 'none';
+  evaluate: string | null;
+  waitText: string | null;
+  light: boolean;
+  timeoutMs: number;
+  maxChars: number;
+  parallel: number;
+}
+
+export interface FetchResult {
+  url: string;
+  final?: string;
+  title?: string;
+  status?: number;
+  ms: number;
+  text?: string;
+  length?: number;
+  links?: Array<{ text: string; href: string }>;
+  html?: string;
+  value?: unknown;
+  error?: string;
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function extractScript(extract: FetchOptions['extract'], maxChars: number): string {
+  return `(() => {
+    const out = { title: document.title, url: location.href };
+    if (${JSON.stringify(extract)} === 'text') {
+      const raw = (document.body ? document.body.innerText : '') || '';
+      const text = raw.replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();
+      out.text = text.slice(0, ${maxChars});
+      out.length = text.length;
+    } else if (${JSON.stringify(extract)} === 'links') {
+      const seen = new Set();
+      out.links = [];
+      for (const a of document.querySelectorAll('a[href]')) {
+        const href = a.href;
+        if (!/^https?:/i.test(href) || seen.has(href)) continue;
+        seen.add(href);
+        out.links.push({ text: String(a.innerText || a.getAttribute('aria-label') || a.title || '').replace(/\\s+/g, ' ').trim().slice(0, 120), href });
+        if (out.links.length >= 500) break;
+      }
+    } else if (${JSON.stringify(extract)} === 'html') {
+      const html = document.documentElement.outerHTML;
+      out.html = html.slice(0, ${maxChars});
+      out.length = html.length;
+    }
+    return out;
+  })()`;
+}
+
+function evaluateScript(expression: string): string {
+  return `(async () => {
+    const value = await (async () => (${expression}))();
+    const seen = new WeakSet();
+    const json = JSON.stringify(value === undefined ? null : value, (key, item) => {
+      if (item instanceof Element) return item.outerHTML.slice(0, 2000);
+      if (item instanceof NodeList || item instanceof HTMLCollection) return Array.from(item);
+      if (typeof item === 'object' && item !== null) {
+        if (seen.has(item)) return '[circular]';
+        seen.add(item);
+      }
+      return item;
+    });
+    return json === undefined ? 'null' : json;
+  })()`;
+}
+
+function allowedUrl(input: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(/^[a-z][a-z0-9+.-]*:/i.test(input) ? input : `https://${input}`);
+  } catch {
+    throw new Error(`Keine gueltige Adresse: ${input}`);
+  }
+  if (!/^https?:$/.test(parsed.protocol)) throw new Error(`Nur http- und https-Adressen: ${input}`);
+  return parsed.href;
+}
+
+export class AgentPages {
+  private running = 0;
+
+  constructor(
+    private readonly session: Session,
+    private readonly dispatcher: AgentDispatcher,
+  ) {}
+
+  get active(): number {
+    return this.running;
+  }
+
+  async fetch(urls: string[], options: FetchOptions): Promise<FetchResult[]> {
+    if (urls.length === 0) throw new Error('urls fehlt');
+    if (urls.length > MAX_URLS) throw new Error(`Hoechstens ${MAX_URLS} Adressen pro Aufruf`);
+    const results: FetchResult[] = new Array(urls.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < urls.length) {
+        const index = next++;
+        results[index] = await this.one(urls[index], options);
+      }
+    };
+    const parallel = Math.max(1, Math.min(options.parallel, MAX_PARALLEL, urls.length));
+    await Promise.all(Array.from({ length: parallel }, worker));
+    return results;
+  }
+
+  private async one(input: string, options: FetchOptions): Promise<FetchResult> {
+    const started = Date.now();
+    let url: string;
+    try {
+      url = allowedUrl(input.trim());
+    } catch (error) {
+      return { url: input, ms: 0, error: (error as Error).message };
+    }
+    const view = new WebContentsView({
+      webPreferences: {
+        session: this.session,
+        preload: path.join(__dirname, '..', 'preload', 'page.js'),
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        nodeIntegrationInSubFrames: true,
+        webviewTag: false,
+        safeDialogs: true,
+        spellcheck: false,
+        backgroundThrottling: false,
+        autoplayPolicy: 'document-user-activation-required',
+      },
+    });
+    const wc = view.webContents;
+    const id = wc.id;
+    agentContents.add(id);
+    this.running++;
+    let status: number | undefined;
+    let failure: string | undefined;
+    try {
+      wc.setAudioMuted(true);
+      wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+      wc.on('will-prevent-unload', (event) => event.preventDefault());
+      wc.on('did-navigate', (_event, _url, code) => {
+        status = code;
+      });
+      wc.on('did-fail-load', (_event, code, description, _url, main) => {
+        if (main && code !== -3) failure = `${description} (${code})`;
+      });
+      this.dispatcher.lighten(id, options.light);
+      view.setBounds({ x: 0, y: 0, width: 1280, height: 900 });
+      const deadline = started + options.timeoutMs;
+      const loaded = wc.loadURL(url).then(
+        () => true,
+        () => true,
+      );
+      await Promise.race([loaded, sleep(options.timeoutMs)]);
+      if (failure) return { url, final: wc.getURL() || url, status, ms: Date.now() - started, error: failure };
+      const found = await this.settle(wc, options.waitText, deadline);
+      const out: FetchResult = { url, ms: 0, status };
+      if (!found) out.error = `Text "${options.waitText}" nicht erschienen`;
+      const page = (await Promise.race([
+        wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: extractScript(options.extract, options.maxChars) }], true),
+        sleep(Math.max(2000, deadline - Date.now())).then(() => null),
+      ])) as Record<string, unknown> | null;
+      if (!page) return { url, final: wc.getURL(), status, ms: Date.now() - started, error: 'Zeitlimit beim Auslesen' };
+      out.final = String(page.url ?? wc.getURL());
+      out.title = String(page.title ?? '');
+      if (typeof page.text === 'string') out.text = page.text;
+      if (typeof page.html === 'string') out.html = page.html;
+      if (typeof page.length === 'number') out.length = page.length;
+      if (Array.isArray(page.links)) out.links = page.links as FetchResult['links'];
+      if (options.evaluate) {
+        try {
+          const json = (await Promise.race([
+            wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: evaluateScript(options.evaluate) }], true),
+            sleep(Math.max(3000, deadline - Date.now())).then(() => {
+              throw new Error('Zeitlimit beim Ausfuehren');
+            }),
+          ])) as string;
+          out.value = json.length > MAX_VALUE ? `${json.slice(0, MAX_VALUE)} [gekuerzt]` : JSON.parse(json);
+        } catch (error) {
+          out.error = `eval: ${error instanceof Error ? error.message : String(error)}`;
+        }
+      }
+      if (wc.getURL().startsWith('app://bolt/pages/')) out.error = out.error ?? 'Seite wurde von Aurum blockiert oder ist nicht erreichbar';
+      out.ms = Date.now() - started;
+      return out;
+    } catch (error) {
+      return { url, ms: Date.now() - started, error: error instanceof Error ? error.message : String(error) };
+    } finally {
+      this.running--;
+      agentContents.delete(id);
+      this.dispatcher.lighten(id, false);
+      this.dispatcher.forget(id);
+      if (!wc.isDestroyed()) wc.close({ waitForBeforeUnload: false });
+    }
+  }
+
+  private async settle(wc: WebContents, waitText: string | null, deadline: number): Promise<boolean> {
+    const remaining = () => deadline - Date.now();
+    if (!wc.isDestroyed() && wc.isLoading() && remaining() > 0) {
+      await Promise.race([new Promise<void>((resolve) => wc.once('did-stop-loading', () => resolve())), sleep(remaining())]);
+    }
+    const probe = waitText
+      ? `(document.body ? document.body.innerText : '').toLowerCase().includes(${JSON.stringify(waitText.toLowerCase())})`
+      : `(document.body ? document.body.innerText.length : 0)`;
+    let last = -1;
+    let steady = 0;
+    const calm = Date.now() + 3000;
+    while (!wc.isDestroyed() && remaining() > 0 && (waitText || Date.now() < calm)) {
+      let value: unknown;
+      try {
+        value = await wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: probe }], false);
+      } catch {
+        value = null;
+      }
+      if (waitText) {
+        if (value === true) return true;
+      } else {
+        const size = typeof value === 'number' ? value : -1;
+        if (size > 0 && size === last && ++steady >= 2) return true;
+        if (size !== last) steady = 0;
+        last = size;
+      }
+      await sleep(waitText ? 250 : 200);
+    }
+    return !waitText;
+  }
+}

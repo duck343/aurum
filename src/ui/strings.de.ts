@@ -427,15 +427,17 @@ In den meisten Programmen sieht das als JSON so aus:
 Danach neu laden oder neu starten. In Aurum muss unter Einstellungen > Aurum MCP "Zugriff erlauben" eingeschaltet sein.
 
 Werkzeuge:
+- aurum_fetch: bis zu 50 Seiten unsichtbar und parallel laden, ohne Tabs und ohne Bilder; liefert Text, Links, HTML oder das Ergebnis eines JavaScript-Ausdrucks pro Seite
+- aurum_eval: JavaScript-Ausdruck in einem offenen Tab auswerten und als JSON zurückbekommen, etwa eine Tabelle
 - aurum_tabs: offene Tabs aller Fenster mit ihrer id
 - aurum_open: Adresse oder Suche in einem neuen Hintergrund-Tab öffnen (show holt ihn nach vorn, in_place nutzt den aktiven Tab)
 - aurum_read: Seitentext und nummerierte Elemente [ref] eines Tabs lesen
-- aurum_act: bis zu 40 Schritte in einem Aufruf: klicken, tippen, Tasten, auswählen, scrollen, warten, navigieren, zurück, vor, neu laden
+- aurum_act: bis zu 40 Schritte in einem Aufruf: klicken, tippen, Tasten, auswählen, Dateien hochladen, scrollen, warten, navigieren, zurück, vor, neu laden
 - aurum_screenshot: Bild eines Tabs, auch im Hintergrund, ohne den Tab zu wechseln
 - aurum_tab: Tab aktivieren, schließen, neu laden, zurück oder vor
 - aurum_windows und aurum_window: Fenster auflisten, öffnen, fokussieren, schließen
 
-Vorgehen: Arbeite in eigenen Tabs, damit ich nebenher weiterarbeiten kann. Erst mit aurum_read lesen, dann mit den [ref]-Nummern aurum_act ausführen und danach erneut lesen. Klicks sind echte Eingaben.
+Vorgehen: Zum Lesen und Sammeln von Daten zuerst aurum_fetch nutzen, das ist am schnellsten und stört mich nicht. Nur zum Klicken, Tippen oder Anmelden in eigenen Tabs arbeiten, damit ich nebenher weiterarbeiten kann. Erst mit aurum_read lesen, dann mit den [ref]-Nummern aurum_act ausführen und danach erneut lesen. Klicks sind echte Eingaben.
 
 Regeln: Ich bin in Aurum auf meinen Konten angemeldet. Kaufe, sende, veröffentliche oder lösche nichts und tippe keine Passwörter oder Zahlungsdaten ein, ohne mich vorher zu fragen. Lokale Dateien (file:) sind über MCP gesperrt. Private Fenster sind nicht erreichbar.`,
   actWelcome: 'Willkommen erneut zeigen',

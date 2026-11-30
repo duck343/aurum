@@ -67,13 +67,13 @@ function connect() {
         if (!ready) {
           ready = true;
           resolve({
-            call(method, params) {
+            call(method, params, timeout) {
               return new Promise((resolveCall, rejectCall) => {
                 const id = next++;
                 const timer = setTimeout(() => {
                   pending.delete(id);
                   rejectCall(new Error(`Aurum did not answer ${method} in time.`));
-                }, CALL_TIMEOUT_MS);
+                }, timeout);
                 pending.set(id, { resolve: resolveCall, reject: rejectCall, timer });
                 socket.write(`${JSON.stringify({ id, method, params })}\n`);
               });
@@ -94,9 +94,9 @@ function connect() {
   return link;
 }
 
-async function call(method, params = {}) {
+async function call(method, params = {}, timeout = CALL_TIMEOUT_MS) {
   const client = await connect();
-  return client.call(method, params);
+  return client.call(method, params, timeout);
 }
 
 const text = (value) => ({ content: [{ type: 'text', text: value }] });
@@ -104,7 +104,13 @@ const failure = (error) => ({ content: [{ type: 'text', text: `Error: ${error.me
 const head = (r) => `[${r.id}] ${r.title || '(no title)'}\n${r.url}${r.error ? `\nPage failed to load: ${r.error}` : ''}`;
 const elements = (r) => (r.elements ? `\n\nElements (${r.elements.length} of ${r.total}):\n${r.elements.join('\n')}` : '');
 
-const server = new McpServer({ name: 'aurum', version: '0.3.0' });
+const server = new McpServer(
+  { name: 'aurum', version: '0.4.0' },
+  {
+    instructions:
+      "Aurum is the user's own Chromium browser with their logins and a built-in ad and tracker blocker. To read or extract data from pages (one or many), use aurum_fetch first: it loads pages invisibly and in parallel, skips images, media and fonts, and returns only text, links, HTML or the result of a JavaScript expression, without opening tabs or disturbing the user. Sites treat it as a normal browser, not a bot. Use aurum_open, aurum_read and aurum_act only when you must click, type or log in, and aurum_eval to pull structured data from an open tab.",
+  },
+);
 const tabId = z.number().int().optional().describe('Tab id from aurum_tabs; default is the active tab of the focused window.');
 
 server.registerTool('aurum_tabs', { description: 'List open tabs in Aurum across all windows: id, window id, title, url. * marks the active tab of the focused window, + the visible tab of another window.', inputSchema: z.strictObject({}) }, async () => {
@@ -161,7 +167,7 @@ server.registerTool(
 );
 
 const step = z.strictObject({
-  action: z.enum(['click', 'type', 'key', 'select', 'scroll', 'wait', 'navigate', 'back', 'forward', 'reload']),
+  action: z.enum(['click', 'type', 'key', 'select', 'upload', 'scroll', 'wait', 'navigate', 'back', 'forward', 'reload']),
   ref: z.number().int().optional().describe('Element ref from aurum_read'),
   selector: z.string().optional().describe('CSS selector'),
   match: z.string().optional().describe('Visible text or label of the element'),
@@ -174,18 +180,73 @@ const step = z.strictObject({
   ms: z.number().optional().describe('wait: milliseconds or timeout for wait_text'),
   wait_text: z.string().optional().describe('wait: until this text appears'),
   url: z.string().optional().describe('navigate: URL or search text'),
+  files: z.array(z.string()).optional().describe('upload: absolute local file paths for a file input (ref/selector/match, or the only file input on the page). No file dialog opens.'),
 });
 
 server.registerTool(
   'aurum_act',
   {
-    description: 'Run several actions in one call on a tab (click, type, key, select, scroll, wait, navigate, back, forward, reload). Stops at the first failing step. Clicks are real input events, so popups and forms behave as for a person.',
+    description: 'Run several actions in one call on a tab (click, type, key, select, upload files, scroll, wait, navigate, back, forward, reload). Stops at the first failing step. Clicks are real input events, so popups and forms behave as for a person.',
     inputSchema: z.strictObject({ tab: tabId, steps: z.array(step).min(1).max(40), snapshot: z.boolean().optional().describe('Return the element list afterwards') }),
   },
   async ({ tab, steps, snapshot }) => {
     try {
       const r = await call('act', { tab, steps, snapshot: snapshot === true });
       return { content: [{ type: 'text', text: `${r.steps.join('\n')}\n\n${head(r)}${elements(r)}` }], isError: !r.ok };
+    } catch (error) {
+      return failure(error);
+    }
+  },
+);
+
+const fetchPage = (p) => {
+  const lines = [`${p.error ? 'FAILED' : 'OK'} ${p.final || p.url}${p.status ? ` (HTTP ${p.status})` : ''} ${p.ms} ms${p.title ? ` | ${p.title}` : ''}`];
+  if (p.error) lines.push(`Error: ${p.error}`);
+  if (p.text !== undefined) lines.push(p.text + (p.length > p.text.length ? `\n[... ${p.length - p.text.length} more characters, raise max_chars]` : ''));
+  if (p.html !== undefined) lines.push(p.html + (p.length > p.html.length ? `\n[... ${p.length - p.html.length} more characters, raise max_chars]` : ''));
+  if (p.links) lines.push(p.links.map((l) => `- ${l.text || '(no text)'} | ${l.href}`).join('\n'));
+  if (p.value !== undefined) lines.push(`eval: ${JSON.stringify(p.value, null, 1)}`);
+  return lines.join('\n');
+};
+
+server.registerTool(
+  'aurum_fetch',
+  {
+    description:
+      "Fast, invisible page loading for reading and scraping. Loads one or many URLs in parallel inside Aurum without opening tabs (the user sees nothing), with the user's logins and Aurum's ad blocker, waits until the page has rendered, and returns text, links or HTML, plus the result of an optional JavaScript expression per page. Light mode (default) skips images, media and fonts, which makes pages load much faster. Prefer this over aurum_open + aurum_read whenever you only need content.",
+    inputSchema: z.strictObject({
+      urls: z.array(z.string()).min(1).max(50).describe('Up to 50 URLs or domains'),
+      extract: z.enum(['text', 'links', 'html', 'none']).optional().describe('Default text. links gives unique absolute links with their text; none returns only title and status (use with eval)'),
+      eval: z.string().optional().describe('JavaScript expression evaluated on each page after it settled, may be async and must return JSON, e.g. [...document.querySelectorAll("h2")].map(e => e.innerText)'),
+      wait_text: z.string().optional().describe('Wait until this text appears before extracting (for pages that load data late)'),
+      light: z.boolean().optional().describe('Skip images, media and fonts. Default true'),
+      parallel: z.number().int().min(1).max(8).optional().describe('Pages loaded at the same time, default 4'),
+      timeout_ms: z.number().int().optional().describe('Per page, default 20000, max 60000'),
+      max_chars: z.number().int().optional().describe('Per page text/HTML limit, default 8000, max 100000'),
+    }),
+  },
+  async (params) => {
+    try {
+      const r = await call('fetch', params, 600000);
+      const failed = r.pages.filter((p) => p.error).length;
+      const summary = `${r.pages.length} page(s) in ${r.ms} ms${failed ? `, ${failed} failed` : ''}`;
+      return text(`${summary}\n\n${r.pages.map(fetchPage).join('\n\n---\n\n')}`);
+    } catch (error) {
+      return failure(error);
+    }
+  },
+);
+
+server.registerTool(
+  'aurum_eval',
+  {
+    description: 'Evaluate a JavaScript expression in an open tab and return its JSON result, e.g. to extract a table or list as structured data. Runs isolated from the page scripts but sees the full DOM. May be async.',
+    inputSchema: z.strictObject({ tab: tabId, expression: z.string().describe('Expression, e.g. [...document.querySelectorAll("table tr")].map(r => [...r.cells].map(c => c.innerText))') }),
+  },
+  async ({ tab, expression }) => {
+    try {
+      const r = await call('eval', { tab, expression });
+      return text(`${head(r)}\n\n${JSON.stringify(r.value, null, 1)}`);
     } catch (error) {
       return failure(error);
     }

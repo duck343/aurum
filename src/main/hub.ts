@@ -2,6 +2,7 @@ import { app, type BaseWindow, type Session, type WebContents } from 'electron';
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { LanguageChoice, SettingsState, TabGroup, ThemeChoice } from '../shared/types';
+import type { AgentPages } from './agent-pages';
 import { automationHandlers } from './automation';
 import { ControlServer, type ControlStatus } from './control';
 import { defaultStatus, openDefaultsPage, registerSelf } from './default-browser';
@@ -104,6 +105,7 @@ export class Hub {
   private defaultTimer: NodeJS.Timeout | null = null;
   create: ((init: NewWindow) => HubWindow) | null = null;
   extensions: Extensions | null = null;
+  agent: AgentPages | null = null;
   private saveTimer: NodeJS.Timeout | null = null;
 
   constructor(pageSession: Session, readonly shields: ShieldRules, mcpForced: boolean) {
@@ -131,6 +133,7 @@ export class Hub {
           return this.windows.map((window) => ({ id: window.win.id, title: window.win.getTitle(), focused: window === focused, private: window.isPrivate, tabs: window.tabList(), current: window.currentTab(), bounds: window.win.getBounds() }));
         },
         windowOf: (tab) => this.ownerOf(tab)?.win.id ?? null,
+        agent: () => this.agent,
         openWindow: (url) => {
           const made = this.openWindow({ startUrl: url });
           if (!made) throw new Error('Fenster konnte nicht geoeffnet werden');

@@ -1,4 +1,5 @@
 import type { Session, WebContents } from 'electron';
+import { agentContents } from './agent-pages';
 import { isIdentityProvider } from './net/policy';
 import type { SitePermissions } from './site-permissions';
 
@@ -7,6 +8,10 @@ const STORAGE_ACCESS = new Set(['storage-access', 'top-level-storage-access']);
 
 export function lockDownPages(session: Session, onMediaKeys?: (contents: WebContents) => void, sites?: SitePermissions): void {
   session.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    if (agentContents.has(webContents.id)) {
+      callback(false);
+      return;
+    }
     if (STORAGE_ACCESS.has(permission)) {
       const from = (details as { requestingUrl?: string }).requestingUrl ?? '';
       callback(isIdentityProvider(from));

@@ -72,7 +72,7 @@ try {
   client = new Client({ name: 'bolt-test', version: '1.0.0' });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(root, 'dist', 'mcp', 'aurum-mcp.mjs')], env: { ...process.env, AURUM_MCP_FILE: mcpFile }, cwd: root }));
   const tools = (await client.listTools()).tools.map((t) => t.name).sort();
-  check('Acht Werkzeuge angeboten', tools.join(',') === 'aurum_act,aurum_open,aurum_read,aurum_screenshot,aurum_tab,aurum_tabs,aurum_window,aurum_windows', tools.join(','));
+  check('Zehn Werkzeuge angeboten', tools.join(',') === 'aurum_act,aurum_eval,aurum_fetch,aurum_open,aurum_read,aurum_screenshot,aurum_tab,aurum_tabs,aurum_window,aurum_windows', tools.join(','));
 
   const timed = async (name, args) => {
     const t0 = performance.now();

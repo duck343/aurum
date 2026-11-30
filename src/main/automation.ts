@@ -1,4 +1,8 @@
 import type { NativeImage, WebContents } from 'electron';
+import { randomUUID } from 'node:crypto';
+import { statSync } from 'node:fs';
+import path from 'node:path';
+import type { AgentPages, FetchOptions } from './agent-pages';
 import type { ControlHandler } from './control';
 import { ERROR_URL, resolveInput } from './navigation';
 
@@ -90,6 +94,55 @@ function resolveScript(target: Target): string {
   })()`;
 }
 
+function markScript(target: Target, mark: string): string {
+  return `(() => {
+    let e = null;
+    const t = ${JSON.stringify(target)};
+    if (t.selector) { try { e = document.querySelector(t.selector); } catch (x) { return { error: 'Ungueltiger Selektor' }; } }
+    if (!e && t.ref && window.__bolt) { const w = window.__bolt.refs.get(t.ref); e = w ? w.deref() : null; }
+    if (!e && t.match) {
+      const needle = t.match.toLowerCase();
+      e = Array.from(document.querySelectorAll('input[type=file]')).find((x) => ((x.labels && x.labels[0] && x.labels[0].innerText) || x.getAttribute('aria-label') || x.name || '').toLowerCase().includes(needle)) || null;
+    }
+    if (!e) e = document.querySelectorAll('input[type=file]').length === 1 ? document.querySelector('input[type=file]') : null;
+    if (e && e.tagName !== 'INPUT') { const inner = e.querySelector('input[type=file]'); if (inner) e = inner; }
+    if (!e || e.tagName !== 'INPUT' || e.type !== 'file') return { error: 'Kein Datei-Feld gefunden' };
+    e.setAttribute('data-aurum-upload', ${JSON.stringify(mark)});
+    return { multiple: e.multiple, name: (e.name || e.id || '').slice(0, 60) };
+  })()`;
+}
+
+async function uploadFiles(wc: WebContents, target: Target, files: string[]): Promise<string> {
+  if (files.length === 0) throw new Error('files fehlt');
+  const resolved = files.map((file) => {
+    if (!path.isAbsolute(file)) throw new Error(`Pfad muss absolut sein: ${file}`);
+    let info;
+    try {
+      info = statSync(file);
+    } catch {
+      throw new Error(`Datei nicht gefunden: ${file}`);
+    }
+    if (!info.isFile()) throw new Error(`Keine Datei: ${file}`);
+    return path.resolve(file);
+  });
+  const mark = randomUUID();
+  const found = await run<{ error?: string; multiple?: boolean; name?: string }>(wc, markScript(target, mark));
+  if (found.error) throw new Error(found.error);
+  if (resolved.length > 1 && !found.multiple) throw new Error('Das Feld nimmt nur eine Datei');
+  const tool = wc.debugger;
+  const owned = !tool.isAttached();
+  if (owned) tool.attach('1.3');
+  try {
+    const { result } = (await tool.sendCommand('Runtime.evaluate', { expression: `document.querySelector('[data-aurum-upload="${mark}"]')` })) as { result: { objectId?: string } };
+    if (!result.objectId) throw new Error('Datei-Feld verschwunden');
+    await tool.sendCommand('DOM.setFileInputFiles', { files: resolved, objectId: result.objectId });
+  } finally {
+    if (owned && tool.isAttached()) tool.detach();
+    await run(wc, `document.querySelector('[data-aurum-upload="${mark}"]')?.removeAttribute('data-aurum-upload')`).catch(() => {});
+  }
+  return `${resolved.length} Datei(en) in "${found.name ?? ''}" gesetzt`;
+}
+
 function selectScript(target: Target, value: string): string {
   return `(() => {
     const found = ${resolveScript(target)};
@@ -172,6 +225,7 @@ export interface AutomationHost {
   openPrivate(url: string | null): number | null;
   focusWindow(id: number): boolean;
   closeWindow(id: number): boolean;
+  agent(): AgentPages | null;
 }
 
 interface Step {
@@ -188,6 +242,7 @@ interface Step {
   wait_text?: unknown;
   url?: unknown;
   value?: unknown;
+  files?: unknown;
 }
 
 function targetOf(step: Step): Target {
@@ -264,6 +319,16 @@ export function automationHandlers(host: AutomationHost): Record<string, Control
         const result = await run<{ error?: string; name?: string }>(wc, selectScript(targetOf(raw), String(raw.value ?? '')));
         if (result.error) throw new Error(result.error);
         return `gewaehlt "${result.name}"`;
+      }
+      case 'upload': {
+        const files = Array.isArray(raw.files) ? raw.files.filter((file): file is string => typeof file === 'string') : [];
+        const target: Target = {};
+        if (typeof raw.ref === 'number') target.ref = raw.ref;
+        if (typeof raw.selector === 'string') target.selector = raw.selector;
+        if (typeof raw.match === 'string') target.match = raw.match;
+        const done = await uploadFiles(wc, target, files);
+        await settle(wc, 8000);
+        return done;
       }
       case 'scroll': {
         const dy = typeof raw.dy === 'number' ? raw.dy : 600;
@@ -405,6 +470,33 @@ export function automationHandlers(host: AutomationHost): Record<string, Control
         return { closed: id };
       }
       throw new Error(`Unbekannte Fensteraktion ${String(action)}`);
+    },
+    fetch: async (params) => {
+      const agent = host.agent();
+      if (!agent) throw new Error('Unsichtbare Seiten sind in diesem Fenster nicht verfuegbar');
+      const urls = (Array.isArray(params.urls) ? params.urls : typeof params.url === 'string' ? [params.url] : []).filter((item): item is string => typeof item === 'string' && item.trim() !== '');
+      const extract = params.extract === 'links' || params.extract === 'html' || params.extract === 'none' ? params.extract : 'text';
+      const options: FetchOptions = {
+        extract,
+        evaluate: typeof params.eval === 'string' && params.eval.trim() ? params.eval : null,
+        waitText: typeof params.wait_text === 'string' && params.wait_text.trim() ? params.wait_text : null,
+        light: params.light !== false,
+        timeoutMs: Math.max(3000, Math.min(typeof params.timeout_ms === 'number' ? params.timeout_ms : 20000, 60000)),
+        maxChars: Math.max(200, Math.min(typeof params.max_chars === 'number' ? params.max_chars : 8000, 100000)),
+        parallel: typeof params.parallel === 'number' ? params.parallel : 4,
+      };
+      const started = Date.now();
+      const pages = await agent.fetch(urls, options);
+      return { ms: Date.now() - started, pages };
+    },
+    eval: async (params) => {
+      const tab = pick(params.tab);
+      const wc = contents(tab);
+      if (wc.isLoading()) await settle(wc);
+      if (typeof params.expression !== 'string' || !params.expression.trim()) throw new Error('expression fehlt');
+      const code = `(async () => { const value = await (async () => (${params.expression}))(); const json = JSON.stringify(value === undefined ? null : value, (k, v) => (v instanceof Element ? v.outerHTML.slice(0, 2000) : v instanceof NodeList || v instanceof HTMLCollection ? Array.from(v) : v)); return json === undefined ? 'null' : json; })()`;
+      const json = await Promise.race([run<string>(wc, code), sleep(20000).then((): string => { throw new Error('Ausdruck lief laenger als 20 s'); })]);
+      return { ...brief(tab), value: json.length > 200000 ? `${json.slice(0, 200000)} [gekuerzt]` : JSON.parse(json) };
     },
     tab: async (params) => {
       const tab = pick(params.tab);
