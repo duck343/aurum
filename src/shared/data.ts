@@ -1,0 +1,92 @@
+export interface OpenResult {
+  fts: boolean;
+  version: number;
+}
+
+export interface Suggestion {
+  url: string;
+  title: string;
+  kind: 'history' | 'bookmark';
+  score: number;
+}
+
+export interface BookmarkEntry {
+  url: string;
+  title: string;
+  addedAt: number;
+  folder: string;
+}
+
+export interface BookmarkImport {
+  url: string;
+  title: string;
+  folder: string;
+  addedAt?: number;
+}
+
+export interface HistoryEntry {
+  url: string;
+  title: string;
+  lastVisit: number;
+  visitCount: number;
+}
+
+export interface TopEntry {
+  url: string;
+  title: string;
+}
+
+export interface BulkVisitItem {
+  url: string;
+  title: string;
+  typed?: boolean;
+  at: number;
+}
+
+export interface DataArgs {
+  open: { file: string };
+  visit: { url: string; title: string; typed: boolean; at: number };
+  bulkVisit: { items: BulkVisitItem[] };
+  title: { url: string; title: string };
+  suggest: { text: string; limit: number };
+  bookmarkAdd: { url: string; title: string; folder?: string };
+  bookmarkImport: { items: BookmarkImport[] };
+  bookmarkMove: { url: string; folder: string };
+  bookmarkRemove: { url: string };
+  bookmarkHas: { url: string };
+  bookmarkList: Record<string, never>;
+  historyList: { query?: string; limit: number; before?: number };
+  historyRemove: { url: string };
+  historyClear: { since?: number };
+  top: { limit: number };
+  close: Record<string, never>;
+}
+
+export interface DataResults {
+  open: OpenResult;
+  visit: null;
+  bulkVisit: number;
+  title: null;
+  suggest: Suggestion[];
+  bookmarkAdd: null;
+  bookmarkImport: number;
+  bookmarkMove: null;
+  bookmarkRemove: null;
+  bookmarkHas: boolean;
+  bookmarkList: BookmarkEntry[];
+  historyList: HistoryEntry[];
+  historyRemove: null;
+  historyClear: null;
+  top: TopEntry[];
+  close: null;
+}
+
+export type DataOp = keyof DataArgs;
+
+export interface DataRequest {
+  id: number;
+  op: DataOp;
+  args: unknown;
+}
+
+export type DataReply = { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string };

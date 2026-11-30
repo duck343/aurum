@@ -1,0 +1,23 @@
+export interface PagePayload {
+  script: string;
+  css: string;
+  generic: boolean;
+  procedural: string[];
+}
+
+export const PAGE_CHANNEL = {
+  cosmetic: 'page:cosmetic',
+  classes: 'page:classes',
+  gesture: 'page:gesture',
+  credentials: 'page:credentials',
+  fill: 'page:fill',
+  logins: 'page:logins',
+  login: 'page:login',
+  background: 'page:background',
+  settingsGet: 'settings:get',
+  settingsSet: 'settings:set',
+  settingsAct: 'settings:act',
+  settingsChanged: 'settings:changed',
+  startSuggest: 'start:suggest',
+  startHide: 'start:hide',
+} as const;

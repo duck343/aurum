@@ -9,7 +9,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-adblock = { version = "=0.13.6", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "resource-assembler"] }
+adblock = { version = "=0.13.6", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "resource-assembler", "css-validation"] }
 napi = { version = "3", default-features = false, features = ["napi8"] }
 napi-derive = "3"
 serde = { version = "1", features = ["derive"] }

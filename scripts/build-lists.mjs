@@ -154,6 +154,7 @@ results.forEach((result, i) => {
   }
 });
 const braveResourcesJson = await cached(RESOURCES_URL, join(outDir, 'brave-resources.json'));
+JSON.parse(await cached('https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/debounce.json', join(outDir, 'debounce.json')));
 const t1 = performance.now();
 
 const native = require(join(root, 'native', 'shield', 'shield.node'));

@@ -194,6 +194,13 @@ pub fn assemble_redirect_resources(web_accessible_dir: String, redirects_path: S
 }
 
 #[napi]
+pub fn site(url: String) -> String {
+    adblock::url_parser::parse_url(&url)
+        .map(|parsed| parsed.domain().to_string())
+        .unwrap_or_default()
+}
+
+#[napi]
 pub fn version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }

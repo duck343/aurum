@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Lesemodus</title>
+<link rel="icon" href="assets/logo-small.png">
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="reader.css">
+</head>
+<body class="reader-body">
+<header class="reader-bar" id="reader-bar">
+  <button class="reader-btn reader-back" id="reader-back" type="button"></button>
+  <div class="reader-tools" role="group" id="reader-tools">
+    <button class="reader-btn" id="reader-smaller" type="button"></button>
+    <button class="reader-btn" id="reader-larger" type="button"></button>
+    <button class="reader-btn" id="reader-face" type="button" aria-pressed="false"></button>
+    <button class="reader-btn" id="reader-width" type="button" aria-pressed="false"></button>
+  </div>
+</header>
+<main class="reader" id="reader">
+  <p class="reader-site" id="reader-site"></p>
+  <h1 class="reader-title" id="reader-title"></h1>
+  <p class="reader-meta" id="reader-meta"></p>
+  <article class="reader-text" id="reader-text"></article>
+</main>
+<script src="reader.js"></script>
+</body>
+</html>

@@ -1,0 +1,285 @@
+import { Menu, app, protocol, session, type WebContents } from 'electron';
+import { existsSync, readdirSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { DataStore } from './data';
+import { startDrm } from './drm';
+import { FaviconCache } from './favicons';
+import { ENGINES } from '../shared/engines';
+import { isOpenable, resolveInput } from './navigation';
+import { Cosmetics } from './net/cosmetic';
+import { Dispatcher } from './net/dispatcher';
+import { UA_DATA_SCRIPT, acceptLanguage, type UaData } from './net/hints';
+import { ShieldService } from './net/engine';
+import { lockDownPages, lockDownUi } from './permissions';
+import { isPrivate, openPrivateWindow, removeOwnProfileOnQuit, sweepPrivate } from './private';
+import { registerAppProtocol } from './protocol';
+import { shareMcpServer } from './store-mode';
+import { reader } from './reader';
+import { SitePermissions } from './site-permissions';
+import { readJson } from './store';
+import type { Extensions as ExtensionService, ExtensionHost } from './extensions';
+import { Hub, type HubWindow, type NewWindow } from './hub';
+import { Shell, hasRestorable, type DataPort } from './window';
+
+const CHROME_MAJOR = process.versions.chrome.split('.')[0];
+const USER_AGENT = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${CHROME_MAJOR}.0.0.0 Safari/537.36`;
+
+function option(name: string): string | null {
+  const hit = process.argv.find((arg) => arg.startsWith(`--${name}=`));
+  return hit ? hit.slice(name.length + 3) : null;
+}
+
+const EXTENSIONS_DEFER_MS = 1200;
+
+function extensionsInstalled(): boolean {
+  const saved = readJson<{ unpacked?: unknown[] }>('extensions.json', {});
+  if (Array.isArray(saved.unpacked) && saved.unpacked.length > 0) return true;
+  try {
+    return readdirSync(path.join(app.getPath('userData'), 'Extensions')).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+function urlFromArgs(argv: string[]): string | null {
+  for (const arg of argv.slice(1)) {
+    if (arg.startsWith('-') || arg === '.') continue;
+    if (isOpenable(arg)) return resolveInput(arg);
+    if (/^[a-z]:[\\/]/i.test(arg) && /\.(html?|pdf|svg|txt|xml|json|mhtml?)$/i.test(arg) && existsSync(arg)) return resolveInput(arg);
+  }
+  return null;
+}
+
+if (app.isPackaged && !process.env.NODE_ENV) process.env.NODE_ENV = 'production';
+if (!app.commandLine.hasSwitch('user-data-dir')) {
+  app.setPath('userData', path.join(app.getPath('appData'), app.isPackaged ? 'Bolt' : 'Bolt-dev'));
+}
+const chosenLanguage = readJson<{ language?: string }>('settings.json', {}).language;
+const forcedLanguage = option('bolt-lang') ?? chosenLanguage;
+if (forcedLanguage === 'de' || forcedLanguage === 'en') app.commandLine.appendSwitch('lang', forcedLanguage === 'de' ? 'de-DE' : 'en-US');
+app.commandLine.appendSwitch('enable-features', 'ParallelDownloading');
+app.commandLine.appendSwitch('disable-gpu-rasterization');
+if (option('bolt-perf') !== null || process.argv.includes('--bolt-test-offscreen')) {
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+}
+if (!app.isPackaged && process.argv.includes('--bolt-test-offscreen')) app.commandLine.appendSwitch('mute-audio');
+app.userAgentFallback = USER_AGENT;
+app.enableSandbox();
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: 'bolt-res', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, bypassCSP: true } },
+]);
+
+let hub: Hub | null = null;
+let store: DataStore | null = null;
+
+function dataPort(source: DataStore): DataPort {
+  return {
+    visit: (url, title, typed) => (isPrivate ? Promise.resolve() : source.visit(url, title, typed)),
+    setTitle: (url, title) => (isPrivate ? Promise.resolve() : source.setTitle(url, title)),
+    suggest: async (text) => (await source.suggest(text, 6)).map(({ url, title, kind }) => ({ url, title, kind })),
+    isBookmarked: (url) => source.bookmarkHas(url),
+    setBookmarked: (url, title, on) => (on ? source.bookmarkAdd(url, title) : source.bookmarkRemove(url)),
+    list: async (kind, query) => {
+      if (kind === 'history') {
+        const rows = await source.historyList({ query: query || undefined, limit: 200 });
+        return rows.map((row) => ({ url: row.url, title: row.title, time: row.lastVisit }));
+      }
+      const needle = query.toLowerCase();
+      const rows = await source.bookmarkList();
+      return rows
+        .filter((row) => !needle || row.url.toLowerCase().includes(needle) || row.title.toLowerCase().includes(needle) || row.folder.toLowerCase().includes(needle))
+        .map((row) => ({ url: row.url, title: row.title, time: row.addedAt, folder: row.folder }));
+    },
+    remove: (kind, url) => (kind === 'history' ? source.historyRemove(url) : source.bookmarkRemove(url)),
+    clearHistory: (since) => source.historyClear(since),
+    bookmarkEntries: () => source.bookmarkList(),
+    importBookmarks: (items) => source.bookmarkImport(items),
+  };
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, argv) => {
+    const target = hub?.focused();
+    if (!target) return;
+    target.focus();
+    const url = urlFromArgs(argv);
+    if (url) target.open(url);
+  });
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('will-attach-webview', (event) => event.preventDefault());
+  });
+  app.on('window-all-closed', () => {
+    const closing = store ? store.close().catch(() => {}) : Promise.resolve();
+    const limit = new Promise<void>((resolve) => setTimeout(resolve, 1500));
+    void Promise.race([closing, limit]).finally(() => app.quit());
+  });
+
+  void app.whenReady().then(() => {
+    const readyAt = Date.now();
+    Menu.setApplicationMenu(null);
+    const created = process.getCreationTime() ?? readyAt;
+    const uiSession = session.fromPartition('bolt-ui');
+    const pageSession = isPrivate ? session.fromPartition('bolt-private') : session.defaultSession;
+    if (isPrivate) removeOwnProfileOnQuit();
+    else setTimeout(sweepPrivate, 5000).unref();
+    const favicons = new FaviconCache(pageSession);
+    app.on('web-contents-created', (_event, contents) => {
+      if (contents.session !== pageSession) return;
+      contents.on('page-favicon-updated', (_iconEvent, icons) => {
+        const found = icons.find((icon) => icon.startsWith('https://'));
+        if (found) favicons.remember(contents.getURL(), found);
+      });
+    });
+    registerAppProtocol(uiSession, 'ui');
+    const engineHosts = new Set(ENGINES.map((engine) => new URL(engine.url.replace('%s', 'x')).hostname));
+    registerAppProtocol(pageSession, 'pages', {
+      'pages/reader.json': async (url) => reader.get(url.searchParams.get('id')),
+      'pages/top.json': async () => {
+        if (!store) return [];
+        const seen = new Set<string>();
+        const tiles: Array<{ url: string; title: string; icon?: string | null }> = [];
+        for (const row of await store.top(40)) {
+          let host = '';
+          try {
+            const url = new URL(row.url);
+            if (url.protocol !== 'https:' && url.protocol !== 'http:') continue;
+            host = url.hostname.replace(/^www\./, '');
+            if (engineHosts.has(url.hostname)) continue;
+          } catch {
+            continue;
+          }
+          if (seen.has(host) || hub?.hiddenTiles.has(host)) continue;
+          seen.add(host);
+          tiles.push({ url: row.url, title: row.title });
+          if (tiles.length >= 8) break;
+        }
+        await favicons.ensure(tiles.map((tile) => tile.url));
+        for (const tile of tiles) tile.icon = favicons.icon(tile.url);
+        return tiles;
+      },
+    });
+    lockDownUi(uiSession);
+    setTimeout(() => void shareMcpServer().catch(() => {}), 3000).unref();
+    const drm = startDrm();
+    const drmRetry = new Set<WebContents>();
+    const sites = new SitePermissions(() => hub?.pushAll());
+    lockDownPages(pageSession, (contents) => {
+      if (drm.isReady() || drmRetry.has(contents)) return;
+      drmRetry.add(contents);
+      if (drmRetry.size === 1) {
+        void drm.settled.then(() => {
+          for (const waiting of drmRetry) if (!waiting.isDestroyed()) waiting.reload();
+          drmRetry.clear();
+        });
+      }
+    }, sites);
+    pageSession.setUserAgent(USER_AGENT, acceptLanguage([...new Set([app.getLocale(), ...app.getPreferredSystemLanguages()])]));
+
+    store = new DataStore(path.join(app.getPath('userData'), 'bolt.db'));
+    const testing = process.argv.includes('--bolt-test-offscreen') || option('bolt-perf') !== null;
+    const shield = new ShieldService(!testing && !isPrivate);
+    let cosmetics: Cosmetics | null = null;
+    const dispatcher = new Dispatcher(pageSession, shield, {
+      onBlocked: (id) => {
+        for (const window of hub?.windows ?? []) window.noteBlocked(id);
+      },
+      onRange: (url) => hub?.downloads.noteRange(url),
+      onDocument: (url) => cosmetics?.prepare(url),
+    }, path.join(__dirname, '..', 'shield', 'debounce.json'));
+    cosmetics = new Cosmetics(pageSession, shield, dispatcher);
+    cosmetics.undecided = (url) => sites.undecided(url);
+    cosmetics.mediaAllowed = (url) => sites.forSite(url).some((entry) => (entry.kind === 'camera' || entry.kind === 'microphone') && entry.decision === 'allow');
+    if (!app.isPackaged) (globalThis as Record<string, unknown>).boltDebug = { shield, dispatcher, cosmetics, reader };
+    const perfFile = option('bolt-perf');
+    let painted = false;
+    hub = new Hub(pageSession, !isPrivate && !app.isPackaged && process.argv.includes('--bolt-mcp-test'));
+    const offscreen = !app.isPackaged && process.argv.includes('--bolt-test-offscreen');
+    const common = {
+      uiSession,
+      pageSession,
+      gate: shield.ready.then(() => undefined),
+      dispatcher,
+      shieldActive: () => shield.active,
+      hub,
+      private: isPrivate,
+      openPrivate: (settings: Record<string, unknown>, url?: string) => openPrivateWindow(settings, url),
+      sites,
+      data: dataPort(store),
+      offscreen,
+      inactive: perfFile !== null,
+    };
+    const makeWindow = (init: NewWindow, onPaint: (epochMs: number) => void = () => {}): HubWindow => {
+      const made = new Shell({ ...common, restore: init.restore, startUrl: init.startUrl, adopt: init.adopt, place: offscreen ? undefined : init.place, onPaint });
+      if (!app.isPackaged) made.win.setIcon(path.join(__dirname, '..', 'ui', 'pages', 'assets', 'icon.png'));
+      return made;
+    };
+    hub.create = (init) => makeWindow(init);
+    const startExtensions = () => {
+      if (!hub || hub.extensions) return;
+      const owner = (windowId?: number) => hub!.windows.find((window) => window.win.id === windowId) ?? hub!.focused();
+      const { Extensions } = require(path.join(__dirname, 'extensions.js')) as { Extensions: new (session: Electron.Session, ui: Electron.Session, host: ExtensionHost, offscreen: boolean) => ExtensionService };
+      hub.extensions = new Extensions(pageSession, uiSession, {
+        createTab: async (url, active, windowId) => {
+          const target = owner(windowId) ?? hub!.openWindow({ startUrl: null });
+          if (!target) throw new Error('no window');
+          return target.openForExtension(url, active);
+        },
+        selectTab: (contents) => hub!.windows.find((window) => window.ownsContents(contents))?.selectContents(contents),
+        removeTab: (contents) => hub!.windows.find((window) => window.ownsContents(contents))?.closeContents(contents),
+        createWindow: async (url) => {
+          const made = hub!.openWindow({ startUrl: url || null });
+          if (!made) throw new Error('no window');
+          made.focus();
+          return made.win;
+        },
+        removeWindow: (win) => hub!.windows.find((window) => window.win === win)?.win.close(),
+        askInstall: (ask) => hub!.focused()?.askExtension(ask) ?? Promise.resolve(false),
+        changed: () => hub!.pushAll(),
+      }, offscreen);
+      for (const window of hub.windows) window.attachExtensions();
+      hub.pushAll();
+    };
+    const extensionsWanted = !isPrivate && !process.argv.includes('--bolt-no-extensions');
+    if (extensionsWanted && extensionsInstalled()) startExtensions();
+    else if (extensionsWanted) setTimeout(startExtensions, EXTENSIONS_DEFER_MS).unref();
+    if (!app.isPackaged) Object.assign((globalThis as Record<string, unknown>).boltDebug as object, { hub });
+    const savedWindows = hub.readSession();
+    const shell = makeWindow({ restore: savedWindows[0] ?? null, startUrl: urlFromArgs(process.argv) }, (epochMs) => {
+      if (painted || !perfFile) return;
+      painted = true;
+      const windowAt = windowCreatedAt;
+      const updated = process.argv.includes('--bolt-perf-update') ? shield.update(true) : Promise.resolve(null);
+      const drmLimit = new Promise<{ ok: boolean; ms: number; detail: string }>((resolve) => setTimeout(() => resolve({ ok: false, ms: 8000, detail: 'timeout' }), 8000));
+      void Promise.all([Promise.race([drm.settled, drmLimit]), updated]).then(([drmResult, updateResult]) =>
+        writeFile(perfFile, JSON.stringify({
+          packaged: app.isPackaged,
+          electron: process.versions.electron,
+          readyMs: Math.round(readyAt - created),
+          windowMs: Math.round(windowAt - created),
+          firstPaintMs: Math.round(epochMs - created),
+          drm: { ok: drmResult.ok, ms: drmResult.ms },
+          shield: { active: shield.active, from: shield.loadedFrom, loadMs: shield.loadMs, requests: dispatcher.stats.requests, blocked: dispatcher.stats.blocked },
+          update: updateResult,
+        })),
+      ).finally(() => {
+        if (process.argv.includes('--bolt-exit-after-paint')) app.quit();
+      });
+    }) as Shell;
+    const windowCreatedAt = Date.now();
+    for (const saved of savedWindows.slice(1)) {
+      if (hasRestorable(saved, hub.restore)) makeWindow({ restore: saved, startUrl: null });
+    }
+    shell.ui.webContents.once('did-finish-load', () => {
+      void shell.ui.webContents
+        .executeJavaScript(UA_DATA_SCRIPT)
+        .then((data: (UaData & { languages: string[] }) | null) => {
+          if (data?.brands?.length && data.fullVersionList?.length) dispatcher.hints.set(data);
+        })
+        .catch(() => {});
+    });
+  });
+}

@@ -7,3 +7,9 @@ native/shield/*.node
 tests/spikes/out/
 tests/spikes/profile-*/
 .cache/
+
+tests/e2e/out/
+tests/perf/out/
+installer/target/
+graphify-out/
+tests/perf/tmp-memory/

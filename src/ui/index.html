@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Aurum</title>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<aside class="side" id="side">
+  <div class="side-head">
+    <button class="tool" id="collapse" type="button"></button>
+  </div>
+  <div class="pins" id="pins"></div>
+  <button class="new-tab" id="new-tab" type="button"></button>
+  <div class="tabs" id="tabs" role="tablist" aria-orientation="vertical"></div>
+</aside>
+<header class="bar" id="bar">
+  <button class="tool" id="back" type="button" disabled></button>
+  <button class="tool" id="forward" type="button" disabled></button>
+  <button class="tool" id="reload" type="button"></button>
+  <form class="address" id="address-form">
+    <span class="security" id="security" hidden><span class="security-icon" id="security-icon"></span><span class="security-label" id="security-label" hidden></span></span>
+    <div class="address-field">
+      <div class="address-display" id="address-display" aria-hidden="true"><span class="address-host" id="address-host"></span><span class="address-rest" id="address-rest"></span></div>
+      <input class="address-input" id="address" type="text" inputmode="url" spellcheck="false" autocomplete="off" autocapitalize="off" role="combobox" aria-expanded="false" aria-controls="suggest">
+    </div>
+    <button class="chip" id="zoom" type="button" hidden></button>
+    <button class="tool tool-small reader-toggle" id="translate" type="button" aria-pressed="false" hidden></button>
+    <button class="tool tool-small reader-toggle" id="reader" type="button" aria-pressed="false" hidden></button>
+    <button class="tool tool-small" id="bookmark" type="button" hidden></button>
+  </form>
+  <span class="notice" id="notice" role="status" hidden></span>
+  <span class="remote" id="remote" role="status" hidden></span>
+  <button class="tool" id="key" type="button" hidden></button>
+  <button class="shield" id="shields" type="button" hidden><span class="shield-count" id="shields-count"></span></button>
+  <span class="private-badge" id="private-badge" hidden></span>
+  <button class="tool" id="ext-button" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="ext-pop" hidden></button>
+  <button class="tool media-button" id="media-button" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="media-pop" hidden></button>
+  <button class="tool dl-button" id="downloads-button" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="dl-pop" hidden></button>
+  <button class="tool" id="menu-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="app-menu"></button>
+  <div class="progress" id="progress"></div>
+</header>
+<form class="find" id="find-form" hidden>
+  <input class="find-input" id="find" type="text" spellcheck="false" autocomplete="off">
+  <span class="find-count" id="find-count"></span>
+  <button class="tool tool-small" id="find-prev" type="button"></button>
+  <button class="tool tool-small" id="find-next" type="button"></button>
+  <button class="tool tool-small" id="find-close" type="button"></button>
+</form>
+<div class="split-bar" id="split-bar" hidden></div>
+<div class="scrim" id="scrim" hidden></div>
+<div class="pop app-menu" id="app-menu" role="menu" aria-labelledby="menu-toggle" hidden>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="menu-tab" type="button"></button>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="menu-window" type="button"></button>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="menu-private" type="button"></button>
+  <div class="menu-rule" role="separator"></div>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="open-bookmarks" type="button"></button>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="open-history" type="button"></button>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="open-downloads" type="button"></button>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="open-passwords" type="button"></button>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="open-extensions" type="button"></button>
+  <div class="menu-rule" role="separator"></div>
+  <div class="menu-zoom" role="group" id="menu-zoom">
+    <span class="menu-zoom-label" id="menu-zoom-label"></span>
+    <button class="menu-step" role="menuitem" tabindex="-1" id="menu-zoom-out" type="button"></button>
+    <button class="menu-zoom-value" role="menuitem" tabindex="-1" id="menu-zoom-value" type="button"></button>
+    <button class="menu-step" role="menuitem" tabindex="-1" id="menu-zoom-in" type="button"></button>
+  </div>
+  <div class="menu-rule" role="separator"></div>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="menu-find" type="button"></button>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="menu-print" type="button"></button>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="menu-save" type="button"></button>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="menu-screenshot" type="button"></button>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="menu-reader" type="button"></button>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="menu-split" type="button"></button>
+  <div class="menu-rule" role="separator"></div>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="menu-devtools" type="button"></button>
+  <button class="menu-action" role="menuitem" tabindex="-1" id="open-settings" type="button"></button>
+</div>
+<div class="suggest" id="suggest" role="listbox" hidden></div>
+<section class="pop palette" id="palette" role="dialog" aria-labelledby="palette-input" hidden>
+  <input class="palette-input" id="palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+  <div class="palette-list" id="palette-list" role="listbox"></div>
+</section>
+<section class="pop shields-pop" id="shields-pop" hidden>
+  <header class="shields-head">
+    <span class="shields-mark" id="shields-mark"></span>
+    <div class="shields-id">
+      <h2 class="pop-title" id="shields-host"></h2>
+      <p class="shields-state" id="shields-state"></p>
+    </div>
+  </header>
+  <button class="switch" id="shields-switch" type="button" role="switch"><span class="switch-text" id="shields-text"></span><span class="switch-track"><span class="switch-knob"></span></span></button>
+  <div class="shields-stat">
+    <strong class="shields-total" id="shields-total" hidden></strong>
+    <p class="pop-note" id="shields-note"></p>
+  </div>
+  <ul class="shields-list" id="shields-list"></ul>
+  <div class="pop-popups" id="shields-popups" hidden>
+    <span id="shields-popups-text"></span>
+    <button class="pop-action" id="shields-popup-open" type="button"></button>
+  </div>
+  <div class="pop-perms" id="shields-perms" hidden>
+    <ul class="perm-list" id="shields-perm-list"></ul>
+    <button class="pop-action" id="shields-perm-reset" type="button"></button>
+  </div>
+  <button class="shields-more" id="shields-settings" type="button"></button>
+</section>
+<section class="pop dl-pop" id="dl-pop" role="dialog" aria-labelledby="dl-pop-title" hidden>
+  <h2 class="pop-title dl-pop-title" id="dl-pop-title"></h2>
+  <div class="dl-pop-list" id="dl-pop-list"></div>
+  <div class="dl-pop-foot">
+    <button class="dl-pop-all" id="dl-pop-all" type="button"></button>
+    <button class="tool tool-small" id="dl-pop-clear" type="button"></button>
+  </div>
+</section>
+<section class="pop media-pop" id="media-pop" role="dialog" aria-labelledby="media-title" hidden>
+  <h2 class="pop-title" id="media-title"></h2>
+  <div class="media-list" id="media-list"></div>
+</section>
+<section class="pop ext-pop" id="ext-pop" role="dialog" aria-labelledby="ext-title" hidden>
+  <h2 class="pop-title" id="ext-title"></h2>
+  <div class="ext-list" id="ext-list"></div>
+  <div class="dl-pop-foot">
+    <button class="dl-pop-all" id="ext-manage" type="button"></button>
+    <button class="tool tool-small" id="ext-store" type="button"></button>
+  </div>
+</section>
+<section class="pop ext-ask" id="ext-ask" role="dialog" aria-labelledby="ext-ask-title" aria-describedby="ext-ask-can" hidden>
+  <header class="ext-ask-head">
+    <img class="ext-ask-icon" id="ext-ask-icon" alt="">
+    <h2 class="pop-title" id="ext-ask-title"></h2>
+  </header>
+  <p class="ext-ask-can" id="ext-ask-can"></p>
+  <ul class="ext-ask-list" id="ext-ask-list"></ul>
+  <p class="pop-note ext-ask-limited" id="ext-ask-limited" hidden></p>
+  <div class="perm-actions">
+    <button class="pop-action" id="ext-ask-cancel" type="button"></button>
+    <button class="pw-primary ext-ask-add" id="ext-ask-add" type="button"></button>
+  </div>
+</section>
+<section class="switcher" id="switcher" role="listbox" aria-labelledby="switcher-title" hidden>
+  <h2 class="switcher-title" id="switcher-title"></h2>
+  <div class="switcher-list" id="switcher-list"></div>
+</section>
+<section class="pop perm" id="perm-pop" role="dialog" aria-labelledby="perm-title" hidden>
+  <h2 class="pop-title" id="perm-title"></h2>
+  <p class="pop-note" id="perm-note"></p>
+  <div class="perm-actions">
+    <button class="pop-action" id="perm-block" type="button"></button>
+    <button class="pw-primary" id="perm-allow" type="button"></button>
+  </div>
+</section>
+<section class="pop pw" id="pw-pop" role="dialog" aria-labelledby="pw-title" hidden>
+  <header class="pw-head">
+    <span class="pw-badge" id="pw-badge"></span>
+    <div class="pw-heading">
+      <h2 class="pop-title" id="pw-title"></h2>
+      <p class="pw-site" id="pw-site"></p>
+    </div>
+    <button class="tool tool-small" id="pw-later" type="button"></button>
+  </header>
+  <dl class="pw-fields">
+    <div class="pw-field"><dt id="pw-user-label"></dt><dd id="pw-user"></dd></div>
+    <div class="pw-field"><dt id="pw-pass-label"></dt><dd class="pw-dots" id="pw-dots"></dd></div>
+  </dl>
+  <div class="pw-actions">
+    <button class="pw-primary" id="pw-save" type="button"></button>
+    <button class="pop-action" id="pw-never" type="button"></button>
+  </div>
+</section>
+<section class="panel" id="panel" hidden>
+  <div class="panel-grip" id="panel-grip" role="separator" aria-orientation="vertical" tabindex="0"></div>
+  <header class="panel-head">
+    <h2 class="panel-title" id="panel-title"></h2>
+    <button class="tool tool-small" id="panel-folder" type="button" hidden></button>
+    <button class="tool tool-small" id="panel-clear" type="button" hidden></button>
+    <button class="tool tool-small" id="panel-close" type="button"></button>
+  </header>
+  <input class="panel-search" id="panel-search" type="text" spellcheck="false" autocomplete="off">
+  <div class="panel-list" id="panel-list"></div>
+  <p class="panel-empty" id="panel-empty" hidden></p>
+</section>
+<script src="ui.js"></script>
+</body>
+</html>

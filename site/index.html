@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurum</title>
+<meta name="description" content="Aurum, der Browser ohne Ballast. Für Windows.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<link rel="preload" as="image" href="assets/aura-2400.webp" imagesrcset="assets/aura-1200.webp 1200w, assets/aura-2400.webp 2400w" imagesizes="100vw">
+<style>
+:root {
+  --bg: #0c1018;
+  --text: #f4f1ea;
+  --muted: #9aa3b2;
+  --gold: #f2b545;
+  --gold-light: #ffe2a3;
+  --gold-deep: #b9801f;
+  --ink: #120d04;
+  --font: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--text);
+  font: 400 15px/1.55 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 1.5px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+
+.hero {
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: image-set(url("assets/aura-1200.webp") 1x, url("assets/aura-2400.webp") 2x) center bottom / cover no-repeat;
+}
+
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(42rem 26rem at 50% 38%, rgb(242 181 69 / 0.16), transparent 70%);
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(1080px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 24px 0;
+}
+
+.mark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.mark img {
+  width: 22px;
+  height: 22px;
+}
+
+.nav-link {
+  color: var(--muted);
+  font-size: 13px;
+  transition: color 0.2s ease;
+}
+
+.nav-link:hover {
+  color: var(--gold-light);
+}
+
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px 22vh;
+  text-align: center;
+}
+
+.duck {
+  width: 72px;
+  height: 72px;
+  filter: drop-shadow(0 0 28px rgb(242 181 69 / 0.55)) drop-shadow(0 0 80px rgb(242 181 69 / 0.25));
+}
+
+h1 {
+  margin: 28px 0 0;
+  background: linear-gradient(180deg, var(--gold-light) 0%, var(--gold) 52%, var(--gold-deep) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(56px, 10vw, 112px);
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  filter: drop-shadow(0 0 36px rgb(242 181 69 / 0.28));
+}
+
+.tagline {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.get {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  margin-top: 32px;
+  padding: 0 16px 0 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffd27a, var(--gold) 60%, #dc9c2c);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: 0 0 0 1px rgb(255 226 163 / 0.35) inset, 0 0 24px rgb(242 181 69 / 0.35), 0 8px 28px rgb(0 0 0 / 0.4);
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.get:hover {
+  box-shadow: 0 0 0 1px rgb(255 226 163 / 0.45) inset, 0 0 40px rgb(242 181 69 / 0.55), 0 8px 28px rgb(0 0 0 / 0.4);
+}
+
+.get:active {
+  transform: translateY(1px);
+}
+
+.get svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.meta {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+
+.shot {
+  width: min(1080px, calc(100% - 48px));
+  margin: -12vh auto 0;
+  position: relative;
+}
+
+.shot::before {
+  content: "";
+  position: absolute;
+  inset: 10% 8% -4%;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(242 181 69 / 0.22), transparent);
+  filter: blur(40px);
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 30px 90px rgb(0 0 0 / 0.6);
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 40px 32px;
+  width: min(1080px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 120px 0 100px;
+  list-style: none;
+}
+
+.features li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.features svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 2px;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 8px rgb(242 181 69 / 0.45));
+}
+
+.features strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.features span {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.rule {
+  width: min(1080px, calc(100% - 48px));
+  height: 1px;
+  margin: 0 auto;
+  border: 0;
+  background: linear-gradient(90deg, transparent, rgb(242 181 69 / 0.45), transparent);
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  width: min(1080px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 36px 0 48px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+footer p {
+  margin: 0;
+  max-width: 60ch;
+}
+
+.hash {
+  font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  font-size: 11px;
+  opacity: 0.7;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .features {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 80px 0 64px;
+  }
+  .center {
+    padding-bottom: 16vh;
+  }
+  .shot {
+    margin-top: -6vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <nav>
+    <a class="mark" href="#"><img src="assets/aurum.png" alt="" width="22" height="22">Aurum</a>
+    <a class="nav-link" href="#mehr">Mehr</a>
+  </nav>
+  <div class="center">
+    <img class="duck" src="assets/aurum-256.png" alt="" width="72" height="72">
+    <h1>Aurum</h1>
+    <p class="tagline">Der Browser ohne Ballast.</p>
+    <a class="get" href="https://github.com/duck343/aurum/releases/latest/download/Aurum-Setup.exe">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/></svg>
+      Herunterladen
+    </a>
+    <p class="meta">Windows 11 ARM, Version 0.1.0</p>
+  </div>
+</header>
+
+<main>
+  <figure class="shot">
+    <img src="assets/aurum-start.webp" width="1600" height="1001" alt="Aurum mit vertikalen Tabs und der Startseite" loading="lazy">
+  </figure>
+
+  <ul class="features" id="mehr">
+    <li>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 16 4.7v4.8c0 3.6-2.5 6.2-6 7.5-3.5-1.3-6-3.9-6-7.5V4.7z"/></svg>
+      <div><strong>Schutz eingebaut</strong><span>Keine Werbung, keine Tracker.</span></div>
+    </li>
+    <li>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7h3.2a2 2 0 1 1 3.9 0h3.4v3.2a2 2 0 1 1 0 3.9v2.4H3.5z"/></svg>
+      <div><strong>Chrome-Erweiterungen</strong><span>Direkt aus dem Web Store.</span></div>
+    </li>
+    <li>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="6.5" cy="13.5" r="3.5"/><path d="m9 11 7-7M13.5 6.5l2 2"/></svg>
+      <div><strong>Passwörter</strong><span>Verschlüsselt auf deinem Gerät.</span></div>
+    </li>
+    <li>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13"/></svg>
+      <div><strong>Tabs an der Seite</strong><span>Gruppen und geteilte Ansicht.</span></div>
+    </li>
+    <li>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="m6 8.5 2.5 1.5L6 11.5M10.5 11.5H14"/></svg>
+      <div><strong>Strg+K</strong><span>Befehle, Tabs und Rechner.</span></div>
+    </li>
+    <li>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 2.5v3M12.5 2.5v3M5 5.5h10v3.5a5 5 0 0 1-10 0zM10 14v3.5"/></svg>
+      <div><strong>Aurum MCP</strong><span>Für Agenten, wenn du willst.</span></div>
+    </li>
+  </ul>
+
+  <hr class="rule">
+</main>
+
+<footer>
+  <p>Nicht signiert. Wenn Windows warnt: Weitere Informationen, dann Trotzdem ausführen.</p>
+  <p class="hash">SHA-256 5ac3c929a3d9189fc7247553c7d42d48a9cc6170573d69d9f8f51bb6d4798428</p>
+</footer>
+</body>
+</html>

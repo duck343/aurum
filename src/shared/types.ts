@@ -1,0 +1,378 @@
+export type Security = 'secure' | 'insecure' | 'file' | 'internal' | 'error' | 'extension';
+
+export interface TabSummary {
+  id: number;
+  title: string;
+  host: string;
+  favicon: string | null;
+  loading: boolean;
+  pinned: boolean;
+  audible: boolean;
+  muted: boolean;
+  internal: 'settings' | 'start' | null;
+  group: string | null;
+  sleeping: boolean;
+  url: string;
+}
+
+export interface MediaTab {
+  id: number;
+  title: string;
+  host: string;
+  playing: boolean;
+  muted: boolean;
+}
+
+export interface TabInfo {
+  memoryMB: number | null;
+  sleeping: boolean;
+}
+
+export interface Switcher {
+  ids: number[];
+  index: number;
+}
+
+export type MediaAction = 'toggle' | 'mute' | 'pip' | 'show';
+
+export const GROUP_COLORS = ['blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange', 'grey'] as const;
+export type GroupColor = (typeof GROUP_COLORS)[number];
+
+export interface TabGroup {
+  id: string;
+  name: string;
+  color: GroupColor;
+  collapsed: boolean;
+}
+
+export type GroupAction = 'rename' | 'color' | 'toggle' | 'ungroup' | 'close' | 'menu' | 'new' | 'add';
+
+export interface ActiveTab {
+  id: number;
+  url: string;
+  displayUrl: string;
+  host: string;
+  title: string;
+  loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  security: Security;
+  bookmarked: boolean;
+  zoom: number;
+  blocked: number;
+  popups: number;
+  shields: boolean;
+  shieldable: boolean;
+  reader: 'off' | 'available' | 'on';
+  translate: 'off' | 'available' | 'on';
+  pageLang: string | null;
+}
+
+export type DownloadPhase = 'progress' | 'paused' | 'interrupted' | 'done' | 'failed' | 'cancelled';
+export type DownloadAction = 'open' | 'show' | 'cancel' | 'remove' | 'pause' | 'resume' | 'retry';
+
+export interface DownloadState {
+  id: number;
+  name: string;
+  phase: DownloadPhase;
+  received: number;
+  total: number;
+  openable: boolean;
+  speed: number;
+  missing: boolean;
+  retryable: boolean;
+  time: number;
+}
+
+export interface PasswordOffer {
+  id: number;
+  origin: string;
+  username: string;
+  update: boolean;
+}
+
+export interface PasswordEntry {
+  id: string;
+  origin: string;
+  username: string;
+  used: number;
+}
+
+export type PermissionKind = 'camera' | 'microphone' | 'location' | 'notifications';
+
+export interface PermissionAsk {
+  id: number;
+  origin: string;
+  kinds: PermissionKind[];
+}
+
+export interface SitePermission {
+  kind: PermissionKind;
+  decision: 'allow' | 'block';
+}
+
+export interface ExtensionItem {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  icon: string;
+  pinned: boolean;
+  options: boolean;
+  action: boolean;
+  unpacked: boolean;
+}
+
+export interface ExtensionInstallAsk {
+  id: string;
+  name: string;
+  icon: string;
+  allSites: boolean;
+  sites: string[];
+  moreSites: number;
+  apis: string[];
+  limited: boolean;
+}
+
+export interface ExtensionAction {
+  id: string;
+  title?: string;
+  text?: string;
+  color?: string;
+  popup?: string;
+  iconModified?: number;
+  tabs: Record<string, { title?: string; text?: string; color?: string; popup?: string; iconModified?: number }>;
+}
+
+export interface ExtensionActionState {
+  activeTabId?: number;
+  actions: ExtensionAction[];
+}
+
+export interface ShellState {
+  private: boolean;
+  extensions: ExtensionItem[] | null;
+  extensionTab: number;
+  extensionAsk: ExtensionInstallAsk | null;
+  permission: PermissionAsk | null;
+  sitePermissions: SitePermission[];
+  password: PasswordOffer | null;
+  engine: string;
+  mcp: 'off' | 'waiting' | 'connected';
+  tabs: TabSummary[];
+  groups: TabGroup[];
+  windows: number;
+  activeId: number;
+  active: ActiveTab;
+  split: number[] | null;
+  splitBar: { x: number; width: number } | null;
+  media: MediaTab[];
+  compact: boolean;
+  collapsed: boolean;
+  downloads: DownloadState[];
+  downloadsUnseen: boolean;
+  welcome: boolean;
+}
+
+export interface FindResult {
+  matches: number;
+  current: number;
+}
+
+export interface SuggestionItem {
+  url: string;
+  title: string;
+  kind: 'history' | 'bookmark' | 'search' | 'calc';
+}
+
+export interface ListEntry {
+  url: string;
+  title: string;
+  time: number;
+  folder?: string;
+}
+
+export type PanelKind = 'history' | 'bookmarks' | 'downloads' | 'passwords';
+
+export type ThemeChoice = 'system' | 'light' | 'dark';
+
+export type LanguageChoice = 'system' | 'de' | 'en';
+
+export interface SettingsState {
+  engine: string;
+  theme: ThemeChoice;
+  restore: boolean;
+  sleep: boolean;
+  sleepMinutes: number;
+  mcp: 'off' | 'waiting' | 'connected';
+  passwordsAvailable: boolean;
+  passwordOffer: boolean;
+  passwordFill: boolean;
+  passwords: PasswordEntry[];
+  never: string[];
+  shieldsOff: string[];
+  version: string;
+  chromium: string;
+  electron: string;
+  memoryMB: number;
+  processes: number;
+  tabs: number;
+  sleepingTabs: number;
+  profileDir: string;
+  cacheMB: number | null;
+  defaultBrowser: 'yes' | 'no' | 'unregistered' | 'unknown';
+  defaultWaiting: boolean;
+  language: LanguageChoice;
+  languageRestart: boolean;
+  importSources: Array<{ id: string; name: string }>;
+  ioNote: { scope: 'bookmarks' | 'passwords'; text: string } | null;
+  downloadsDir: string;
+  extensions: ExtensionItem[] | null;
+  mcpServer: string;
+}
+
+export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill';
+
+export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text';
+
+export interface SettingsApi {
+  get(): Promise<SettingsState | null>;
+  set(key: SettingsKey, value: string | boolean | number): Promise<void>;
+  act(name: SettingsAction, arg?: string): Promise<boolean>;
+  onChange(listener: (state: SettingsState) => void): void;
+}
+
+export interface BoltApi {
+  navigate(input: string): void;
+  back(): void;
+  forward(): void;
+  reload(): void;
+  stop(): void;
+  focusPage(): void;
+  ready(): void;
+  reportPaint(ms: number): void;
+  newTab(): void;
+  closeTab(id: number): void;
+  activateTab(id: number): void;
+  moveTab(id: number, beforeId: number | null, group?: string | null): void;
+  tabMenu(id: number): void;
+  toggleMute(id: number): void;
+  setCollapsed(collapsed: boolean): void;
+  setOverlay(open: boolean): void;
+  toggleBookmark(): void;
+  resetZoom(): void;
+  command(name: MenuCommand): void;
+  setShields(on: boolean): void;
+  openBlockedPopup(): void;
+  openSettings(): void;
+  welcomeGet(): Promise<SettingsState | null>;
+  welcomeSet(key: 'theme' | 'engine', value: string): Promise<void>;
+  welcomeAct(name: 'make-default' | 'bookmarks-import', arg?: string): Promise<boolean>;
+  welcomeDone(): void;
+  passwordAnswer(id: number, choice: 'save' | 'never' | 'dismiss'): void;
+  permissionAnswer(id: number, choice: 'allow' | 'block' | 'dismiss'): void;
+  permissionReset(): void;
+  groupAction(action: GroupAction, id: string, value?: string): void;
+  passwordList(): Promise<PasswordEntry[]>;
+  passwordCopy(id: string): Promise<boolean>;
+  passwordDelete(id: string): Promise<void>;
+  passwordGenerate(): Promise<boolean>;
+  searchWith(id: string, text: string): void;
+  find(text: string, forward: boolean, next: boolean): void;
+  stopFind(): void;
+  suggest(text: string): Promise<SuggestionItem[]>;
+  list(kind: 'history' | 'bookmarks', query: string): Promise<ListEntry[]>;
+  removeEntry(kind: 'history' | 'bookmarks', url: string): Promise<void>;
+  openUrl(url: string, newTab: boolean): void;
+  downloadAction(id: number, action: DownloadAction): void;
+  downloadsSeen(): void;
+  copyText(text: string): void;
+  tabInfo(id: number): Promise<TabInfo | null>;
+  mediaAction(id: number, action: MediaAction): void;
+  preconnect(url: string): void;
+  setDock(width: number): void;
+  extensionState(): Promise<ExtensionActionState | null>;
+  extensionActivate(id: string, tabId: number, anchor: { x: number; y: number; width: number; height: number }): void;
+  extensionMenu(id: string): void;
+  extensionPin(id: string, on: boolean): void;
+  extensionAnswer(id: string, allow: boolean): void;
+  extensionsManage(): void;
+  extensionStore(): void;
+  onExtensionUpdate(listener: () => void): void;
+  onSwitcher(listener: (switcher: Switcher | null) => void): void;
+  onNotice(listener: (text: string) => void): void;
+  onState(listener: (state: ShellState) => void): void;
+  onFocusAddress(listener: () => void): void;
+  onFind(listener: (result: FindResult | null) => void): void;
+  onPanel(listener: (kind: PanelKind) => void): void;
+  onFindOpen(listener: () => void): void;
+  onPalette(listener: (mode: 'all' | 'tabs') => void): void;
+  onGroupEdit(listener: (id: string) => void): void;
+}
+
+export type MenuCommand = 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'find' | 'print' | 'save' | 'devtools' | 'private' | 'reopen' | 'palette' | 'new-window' | 'reader' | 'translate' | 'screenshot' | 'screenshot-full' | 'split' | 'unsplit' | 'dedupe' | 'pip' | 'close-idle' | 'group-site' | 'theme-dark' | 'theme-light' | 'theme-system' | 'copy-url' | 'copy-markdown' | 'downloads-folder' | 'welcome';
+
+export const CHANNEL = {
+  navigate: 'ui:navigate',
+  back: 'ui:back',
+  forward: 'ui:forward',
+  reload: 'ui:reload',
+  stop: 'ui:stop',
+  focusPage: 'ui:focus-page',
+  ready: 'ui:ready',
+  paint: 'ui:paint',
+  newTab: 'ui:new-tab',
+  closeTab: 'ui:close-tab',
+  activateTab: 'ui:activate-tab',
+  moveTab: 'ui:move-tab',
+  tabMenu: 'ui:tab-menu',
+  toggleMute: 'ui:toggle-mute',
+  collapsed: 'ui:collapsed',
+  overlay: 'ui:overlay',
+  toggleBookmark: 'ui:toggle-bookmark',
+  resetZoom: 'ui:reset-zoom',
+  command: 'ui:command',
+  shields: 'ui:shields',
+  openPopup: 'ui:open-popup',
+  openSettings: 'ui:open-settings',
+  welcomeGet: 'ui:welcome-get',
+  welcomeSet: 'ui:welcome-set',
+  welcomeAct: 'ui:welcome-act',
+  welcomeDone: 'ui:welcome-done',
+  passwordAnswer: 'ui:password-answer',
+  permissionAnswer: 'ui:permission-answer',
+  permissionReset: 'ui:permission-reset',
+  groupAction: 'ui:group-action',
+  passwordList: 'ui:password-list',
+  passwordCopy: 'ui:password-copy',
+  passwordDelete: 'ui:password-delete',
+  passwordGenerate: 'ui:password-generate',
+  searchWith: 'ui:search-with',
+  find: 'ui:find',
+  stopFind: 'ui:stop-find',
+  suggest: 'ui:suggest',
+  list: 'ui:list',
+  removeEntry: 'ui:remove-entry',
+  openUrl: 'ui:open-url',
+  downloadAction: 'ui:download-action',
+  downloadsSeen: 'ui:downloads-seen',
+  copyText: 'ui:copy-text',
+  tabInfo: 'ui:tab-info',
+  mediaAction: 'ui:media-action',
+  preconnect: 'ui:preconnect',
+  dock: 'ui:dock',
+  extensionMenu: 'ui:extension-menu',
+  extensionPin: 'ui:extension-pin',
+  extensionAnswer: 'ui:extension-answer',
+  extensionsManage: 'ui:extensions-manage',
+  extensionStore: 'ui:extension-store',
+  switcher: 'shell:switcher',
+  notice: 'shell:notice',
+  state: 'shell:state',
+  focusAddress: 'shell:focus-address',
+  findResult: 'shell:find-result',
+  panel: 'shell:panel',
+  findOpen: 'shell:find-open',
+  palette: 'shell:palette',
+  groupEdit: 'shell:group-edit',
+} as const;
