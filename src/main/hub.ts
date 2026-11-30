@@ -44,7 +44,8 @@ export interface HubWindow {
   currentTab(): Tab;
   showTab(tab: Tab): void;
   closeTabFromHost(tab: Tab): void;
-  openFromHost(url: string, newTab: boolean): Promise<Tab>;
+  openFromHost(url: string, newTab: boolean, activate?: boolean): Promise<Tab>;
+  captureTab(tab: Tab): Promise<Electron.NativeImage>;
   snapshot(): WindowSnapshot | null;
   push(): void;
   noteBlocked(webContentsId: number): void;
@@ -114,7 +115,12 @@ export class Hub {
         list: () => this.windows.flatMap((window) => window.tabList()),
         current: () => this.focused()!.currentTab(),
         byId: (id) => this.windows.flatMap((window) => window.tabList()).find((tab) => tab.id === id) ?? null,
-        open: (url, newTab) => this.focused()!.openFromHost(url, newTab),
+        open: (url, newTab, activate) => this.focused()!.openFromHost(url, newTab, activate),
+        capture: (tab) => {
+          const owner = this.ownerOf(tab);
+          if (!owner) throw new Error('Tab nicht gefunden');
+          return owner.captureTab(tab);
+        },
         activate: (tab) => {
           const owner = this.ownerOf(tab);
           owner?.showTab(tab);

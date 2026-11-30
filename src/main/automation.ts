@@ -1,4 +1,4 @@
-import type { WebContents } from 'electron';
+import type { NativeImage, WebContents } from 'electron';
 import type { ControlHandler } from './control';
 import { ERROR_URL, resolveInput } from './navigation';
 
@@ -70,10 +70,15 @@ function resolveScript(target: Target): string {
       e = all.find((x) => nameOf(x).toLowerCase() === needle) || all.find((x) => nameOf(x).toLowerCase().includes(needle)) || null;
       if (!e) {
         let best = null;
+        let bestLength = Infinity;
         for (const x of document.body.querySelectorAll('*')) {
-          if (x.children.length > 3 || !visible(x)) continue;
-          const tx = clean(x.innerText).toLowerCase();
-          if (tx.includes(needle) && (!best || tx.length < clean(best.innerText).length)) best = x;
+          if (x.children.length > 3) continue;
+          const raw = x.textContent;
+          if (!raw || raw.length >= bestLength || raw.length > 4000) continue;
+          const tx = clean(raw).toLowerCase();
+          if (!tx.includes(needle) || !visible(x)) continue;
+          best = x;
+          bestLength = raw.length;
         }
         e = best;
       }
@@ -157,7 +162,8 @@ export interface AutomationHost {
   list(): Tab[];
   current(): Tab;
   byId(id: number): Tab | null;
-  open(url: string, newTab: boolean): Promise<Tab>;
+  open(url: string, newTab: boolean, activate: boolean): Promise<Tab>;
+  capture(tab: Tab): Promise<NativeImage>;
   activate(tab: Tab): void;
   close(tab: Tab): void;
   windows(): Array<{ id: number; title: string; focused: boolean; private: boolean; tabs: Tab[]; current: Tab; bounds: { x: number; y: number; width: number; height: number } }>;
@@ -301,13 +307,9 @@ export function automationHandlers(host: AutomationHost): Record<string, Control
   };
 
   const shot = async (tab: Tab, params: Record<string, unknown>) => {
-    if (tab !== host.current()) {
-      host.activate(tab);
-      await sleep(250);
-    }
     const wc = contents(tab);
     if (wc.isLoading()) await settle(wc);
-    let image = await wc.capturePage();
+    let image = await host.capture(tab);
     const width = Math.max(320, Math.min(typeof params.max_width === 'number' ? params.max_width : 1280, 2560));
     if (image.getSize().width > width) image = image.resize({ width, quality: 'good' });
     return { id: tab.id, mime: 'image/jpeg', data: image.toJPEG(78).toString('base64'), ...image.getSize() };
@@ -322,7 +324,7 @@ export function automationHandlers(host: AutomationHost): Record<string, Control
     open: async (params) => {
       if (typeof params.input !== 'string' || !params.input.trim()) throw new Error('input fehlt');
       const target = allowed(resolveInput(params.input));
-      const tab = params.new_window === true ? host.openWindow(target) : await host.open(target, params.new_tab === true);
+      const tab = params.new_window === true ? host.openWindow(target) : params.in_place === true ? await host.open(target, false, true) : await host.open(target, true, params.show === true);
       await settle(contents(tab));
       return brief(tab);
     },

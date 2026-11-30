@@ -33,17 +33,30 @@ export function run(command, args, cwd = root, env = process.env) {
   execFileSync(command, args, { cwd, stdio: 'inherit', env });
 }
 
+function copyWithRetry(from, to) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      copyFileSync(from, to);
+      return;
+    } catch (error) {
+      if (error.code !== 'EBUSY' && error.code !== 'EPERM') throw error;
+      if (attempt >= 20) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+    }
+  }
+}
+
 export function buildApp(arch) {
   const target = ARCHES[arch];
   if (!existsSync(join(target.electronDist, 'electron.exe'))) throw new Error(`missing Electron for ${arch}: ${target.electronDist}`);
   if (!existsSync(target.shield)) throw new Error(`missing shield module for ${arch}: ${target.shield}`);
   run(process.execPath, ['scripts/build.mjs', '--prod']);
   const bundled = join(root, 'dist', 'native', 'shield.node');
-  copyFileSync(target.shield, bundled);
+  copyWithRetry(target.shield, bundled);
   try {
     run(process.execPath, [join(root, 'node_modules', 'electron-builder', 'cli.js'), '--win', target.builderFlag, '--dir', `-c.electronDist=${target.electronDist}`]);
   } finally {
-    copyFileSync(ARCHES.arm64.shield, bundled);
+    copyWithRetry(ARCHES.arm64.shield, bundled);
   }
   if (!existsSync(join(target.appDir, 'Aurum.exe'))) throw new Error(`missing ${target.appDir}`);
 }

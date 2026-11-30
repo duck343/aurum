@@ -4,7 +4,7 @@ import type { BlockedHost } from '../../shared/types';
 import type { ShieldRules, SiteShield } from '../shield-rules';
 import { LAYER_COOKIES, LAYER_MAIN, type ShieldService } from './engine';
 import { ClientHints } from './hints';
-import { debounce, loadDebounce, upgradable } from './policy';
+import { debounce, isIdentityProvider, loadDebounce, upgradable } from './policy';
 
 const TYPES: Record<string, string> = {
   mainFrame: 'document',
@@ -195,7 +195,7 @@ export class Dispatcher {
       this.hints.apply(details.url, main || id === undefined ? undefined : this.tops.get(id), headers);
       const top = !main && id !== undefined ? this.tops.get(id) : undefined;
       const prefs = top ? this.prefsFor(id, top) : null;
-      if (top && prefs?.on && prefs.cookies && this.thirdParty(details.url, top)) {
+      if (top && prefs?.on && prefs.cookies && this.thirdParty(details.url, top) && !isIdentityProvider(details.url)) {
         const cookie = headerKey(headers, 'cookie');
         if (cookie) {
           delete headers[cookie];
@@ -226,7 +226,7 @@ export class Dispatcher {
         return;
       }
       let headers: Record<string, string[]> | null = null;
-      if (!main && top && prefs.cookies && details.responseHeaders && this.thirdParty(details.url, top)) {
+      if (!main && top && prefs.cookies && details.responseHeaders && this.thirdParty(details.url, top) && !isIdentityProvider(details.url)) {
         const keys = Object.keys(details.responseHeaders).filter((key) => key.toLowerCase() === 'set-cookie');
         if (keys.length) {
           headers = { ...details.responseHeaders };

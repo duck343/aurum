@@ -88,7 +88,7 @@ try {
   check('Lokale Dateien sind per MCP gesperrt', local.isError && textOf(local).includes('gesperrt'), textOf(local));
   const dead = textOf(await timed('aurum_open', { url: 'http://127.0.0.1:1/' }));
   check('Nicht erreichbare Seite wird als Fehler gemeldet', dead.includes('Page failed to load'), dead);
-  const opened = await timed('aurum_open', { url: page });
+  const opened = await timed('aurum_open', { url: page, in_place: true });
   check('aurum_open laedt die Seite', textOf(opened).includes('Formular'), textOf(opened));
   check('Anzeige "MCP verbunden" sichtbar', await waitFor(async () => (await ui.isVisible('#remote')) && (await ui.textContent('#remote')) === 'MCP verbunden', 3000));
 
@@ -136,6 +136,21 @@ try {
   const newTab = textOf(await timed('aurum_open', { url: `${page}neu`, new_tab: true }));
   const newId = Number(/\[(\d+)\]/.exec(newTab)?.[1]);
   check('aurum_open new_tab oeffnet einen weiteren Tab', newTab.includes('Neues Fenster') && newId > 0, newTab);
+  const activeOf = (list) => Number(/^\* \[(\d+)\]/m.exec(list)?.[1]);
+  const before = activeOf(tabsList);
+  const afterOpen = textOf(await timed('aurum_tabs', {}));
+  check('aurum_open laesst den Tab des Nutzers vorne', activeOf(afterOpen) === before && before !== newId, afterOpen);
+  const background = await timed('aurum_screenshot', { tab: newId, max_width: 640 });
+  const bgImage = background.content.find((c) => c.type === 'image');
+  const afterShot = textOf(await timed('aurum_tabs', {}));
+  check('aurum_screenshot eines Hintergrund-Tabs liefert ein Bild', bgImage && bgImage.data.length > 2000, textOf(background));
+  check('aurum_screenshot wechselt nicht den Tab', activeOf(afterShot) === before, afterShot);
+  if (bgImage) writeFileSync(join(outDir, 'mcp-screenshot-hintergrund.jpg'), Buffer.from(bgImage.data, 'base64'));
+  const shown = textOf(await timed('aurum_open', { url: `${page}zwei`, show: true }));
+  const shownId = Number(/\[(\d+)\]/.exec(shown)?.[1]);
+  check('aurum_open show holt den Tab nach vorn', activeOf(textOf(await timed('aurum_tabs', {}))) === shownId, shown);
+  await timed('aurum_tab', { tab: shownId, action: 'close' });
+  await timed('aurum_tab', { tab: before, action: 'activate' });
   for (const action of ['reload', 'back', 'forward', 'activate']) {
     const r = await timed('aurum_tab', { tab: newId, action });
     check(`aurum_tab ${action}`, !r.isError, textOf(r));

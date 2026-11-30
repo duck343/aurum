@@ -119,16 +119,18 @@ server.registerTool('aurum_tabs', { description: 'List open tabs in Aurum across
 server.registerTool(
   'aurum_open',
   {
-    description: 'Open a URL or search text in Aurum and wait until it has loaded. Search uses the user\'s default engine; prefixes like "@ddg term" pick another engine.',
+    description: 'Open a URL or search text in Aurum and wait until it has loaded. By default it opens a new background tab, so the user can keep working in their own tab; use the returned tab id with the other tools. Search uses the user\'s default engine; prefixes like "@ddg term" pick another engine.',
     inputSchema: z.strictObject({
       url: z.string().describe('URL, domain or search text'),
-      new_tab: z.boolean().optional().describe('Open in a new tab of the focused window instead of the active tab'),
+      show: z.boolean().optional().describe('Bring the new tab to the front. Only when the user wants to see it.'),
+      in_place: z.boolean().optional().describe("Load it in the user's active tab instead of a new tab. Only when the user asks for that."),
+      new_tab: z.boolean().optional().describe('Kept for older prompts; new tabs are the default.'),
       new_window: z.boolean().optional().describe('Open in a new browser window'),
     }),
   },
-  async ({ url, new_tab, new_window }) => {
+  async ({ url, show, in_place, new_window }) => {
     try {
-      const r = await call('open', { input: url, new_tab: new_tab === true, new_window: new_window === true });
+      const r = await call('open', { input: url, show: show === true, in_place: in_place === true, new_window: new_window === true });
       return text(`${head(r)}\nwindow ${r.window}`);
     } catch (error) {
       return failure(error);
@@ -192,7 +194,7 @@ server.registerTool(
 
 server.registerTool(
   'aurum_screenshot',
-  { description: 'JPEG screenshot of a tab (makes it the active tab).', inputSchema: z.strictObject({ tab: tabId, max_width: z.number().int().optional().describe('Width limit in pixels, default 1280') }) },
+  { description: 'JPEG screenshot of a tab. Works for background tabs too and does not switch the visible tab.', inputSchema: z.strictObject({ tab: tabId, max_width: z.number().int().optional().describe('Width limit in pixels, default 1280') }) },
   async ({ tab, max_width }) => {
     try {
       const r = await call('screenshot', { tab, max_width });

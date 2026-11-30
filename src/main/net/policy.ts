@@ -107,6 +107,17 @@ export const MEDIA_SCRIPT = "(()=>{try{const M=window.MediaDevices&&MediaDevices
 
 export const COOKIE_SCRIPT = "(()=>{try{Object.defineProperty(Document.prototype,'cookie',{configurable:true,enumerable:true,get(){return ''},set(v){}})}catch(e){}try{Object.defineProperty(window,'cookieStore',{configurable:true,get(){return undefined}})}catch(e){}})();\n";
 
+const IDENTITY_HOSTS = new Set(['accounts.google.com', 'appleid.apple.com', 'login.microsoftonline.com', 'login.live.com', 'www.facebook.com']);
+
+export function isIdentityProvider(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && IDENTITY_HOSTS.has(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 const SESSION_SEED = randomBytes(4).readUInt32LE(0);
 
 export function fingerprintScript(site: string): string {

@@ -67,6 +67,7 @@ export type OpenDisposition = 'foreground' | 'background';
 export interface TabHost {
   onChange(tab: Tab): void;
   onOpen(url: string, disposition: OpenDisposition, opener: Tab): void;
+  onOpenView(view: WebContentsView, url: string, disposition: OpenDisposition, opener: Tab): void;
   onShortcut(input: Input): boolean;
   onFullscreen(tab: Tab, active: boolean): void;
   onContextMenu(tab: Tab, params: ContextMenuParams): void;
@@ -83,6 +84,7 @@ export interface TabHost {
   internalBackground(): string;
   onFocus(tab: Tab): void;
   onView(contents: WebContents): void;
+  onPageClosed(tab: Tab, view: WebContentsView): void;
   zoomFor(url: string): number | null;
   onZoom(url: string, factor: number): void;
 }
@@ -134,6 +136,8 @@ export class Tab {
   private typed = false;
   private background = BLANK;
   private origin = '';
+  private seed: WebContentsView | null = null;
+  opener: Tab | null = null;
 
   constructor(
     private readonly session: Session,
@@ -151,17 +155,24 @@ export class Tab {
     this.pending = entries.length > 1 ? { entries, index: Math.min(Math.max(init.index ?? entries.length - 1, 0), entries.length - 1) } : null;
   }
 
+  adoptView(view: WebContentsView): void {
+    if (!this.view) this.seed = view;
+  }
+
   rehost(host: TabHost): void {
     this.host = host;
   }
 
   get contents(): WebContents | null {
-    return this.view && !this.view.webContents.isDestroyed() ? this.view.webContents : null;
+    const wc = this.view?.webContents;
+    return wc && !wc.isDestroyed() ? wc : null;
   }
 
   ensureView(): WebContentsView {
     if (this.view) return this.view;
-    const view = new WebContentsView({
+    const seeded = this.seed;
+    this.seed = null;
+    const view = seeded ?? new WebContentsView({
       webPreferences: {
         session: this.session,
         preload: path.join(__dirname, '..', 'preload', 'page.js'),
@@ -180,10 +191,21 @@ export class Tab {
     this.background = this.url.startsWith('app://') ? this.host.internalBackground() : BLANK;
     view.setBackgroundColor(this.background);
     this.attach(view.webContents);
+    const id = view.webContents.id;
+    view.webContents.once('destroyed', () => {
+      if (this.view !== view) return;
+      this.view = null;
+      this.loading = false;
+      this.documentReady = false;
+      this.host.onGone(id);
+      this.host.onPageClosed(this, view);
+    });
     this.host.onView(view.webContents);
     const pending = this.pending;
     this.pending = null;
-    if (pending) {
+    if (seeded) {
+      this.loading = true;
+    } else if (pending) {
       void this.gate.then(() => view.webContents.navigationHistory.restore(pending)).catch(() => this.load(this.url));
     } else {
       void this.load(this.url);
@@ -309,15 +331,23 @@ export class Tab {
       if (event.url.startsWith('app:')) event.preventDefault();
     });
     wc.setWindowOpenHandler(({ url, disposition }) => {
-      if (!isOpenable(url) && !(url.startsWith('chrome-extension://') && wc.getURL().startsWith('chrome-extension://'))) return { action: 'deny' };
+      if (!isOpenable(url) && url !== 'about:blank' && !(url.startsWith('chrome-extension://') && wc.getURL().startsWith('chrome-extension://'))) return { action: 'deny' };
       if (disposition !== 'background-tab' && !this.host.popupAllowed(this, url)) {
         this.popups++;
         this.lastPopup = url;
         this.host.onPopupBlocked(this);
         return { action: 'deny' };
       }
-      this.host.onOpen(url, disposition === 'background-tab' ? 'background' : 'foreground', this);
-      return { action: 'deny' };
+      const how = disposition === 'background-tab' ? 'background' : 'foreground';
+      return {
+        action: 'allow',
+        outlivesOpener: true,
+        createWindow: (options) => {
+          const view = new WebContentsView(options as Electron.WebContentsViewConstructorOptions);
+          this.host.onOpenView(view, url, how, this);
+          return view.webContents;
+        },
+      };
     });
     wc.on('before-mouse-event', (_event, mouse) => {
       if (mouse.type !== 'mouseDown') return;

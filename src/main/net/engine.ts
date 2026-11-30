@@ -149,7 +149,9 @@ export class ShieldService {
         if (meta.crate !== ENGINE_CRATE || meta.layout !== ENGINE_LAYOUT) return false;
       }
       const [mainData, cookieData] = await Promise.all([readFile(path.join(directory, 'engine.dat')), readFile(path.join(directory, 'cookies.dat'))]);
-      const [main, cookies] = await Promise.all([this.native.Shield.loadAsync(mainData, this.resources), this.native.Shield.loadAsync(cookieData, this.resources)]);
+      const main = await this.native.Shield.loadAsync(mainData, this.resources);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const cookies = await this.native.Shield.loadAsync(cookieData, this.resources);
       this.main = main;
       this.cookies = cookies;
       this.generation++;

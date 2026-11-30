@@ -278,9 +278,9 @@ export class Shell implements HubWindow {
     this.closeTab(tab);
   }
 
-  async openFromHost(url: string, newTab: boolean): Promise<Tab> {
+  async openFromHost(url: string, newTab: boolean, activate = true): Promise<Tab> {
     await this.options.gate;
-    if (newTab) return this.createTab({ url }, { activate: true });
+    if (newTab) return this.createTab({ url }, { activate, after: activate ? undefined : this.current });
     const tab = this.current;
     await tab.load(url);
     return tab;
@@ -391,9 +391,11 @@ export class Shell implements HubWindow {
     this.activate(target);
   }
 
-  private makeTab(init: Partial<TabSnapshot> & { url: string }): Tab {
+  private makeTab(init: Partial<TabSnapshot> & { url: string }, seed?: WebContentsView): Tab {
     const privateTab = !!init.private && this.options.privateSession !== this.options.pageSession;
-    return new Tab(privateTab ? this.options.privateSession : this.options.pageSession, this.tabHost(privateTab), this.options.gate, init, privateTab);
+    const tab = new Tab(privateTab ? this.options.privateSession : this.options.pageSession, this.tabHost(privateTab), this.options.gate, init, privateTab);
+    if (seed) tab.adoptView(seed);
+    return tab;
   }
 
   private tabHost(privateTab = false): TabHost {
@@ -407,6 +409,10 @@ export class Shell implements HubWindow {
       },
       onOpen: (url, disposition, opener) => {
         this.createTab({ url, private: keep }, { activate: disposition === 'foreground', after: opener });
+      },
+      onOpenView: (view, url, disposition, opener) => {
+        const tab = this.createTab({ url: url && url !== 'about:blank' ? url : START_URL, private: keep }, { activate: disposition === 'foreground', after: opener, seed: view });
+        tab.opener = opener;
       },
       onShortcut: (input) => this.shortcut(input),
       onFullscreen: (tab, active) => {
@@ -462,11 +468,22 @@ export class Shell implements HubWindow {
       },
       zoomFor: (url) => this.hub.zoomFor(url),
       onZoom: (url, factor) => this.hub.setZoom(url, factor),
+      onPageClosed: (tab, view) => {
+        setImmediate(() => {
+          if (this.win.isDestroyed()) return;
+          try {
+            this.win.contentView.removeChildView(view);
+          } catch {}
+          if (!this.tabs.includes(tab)) return;
+          if (tab === this.current && tab.opener && this.tabs.includes(tab.opener)) this.activate(tab.opener);
+          this.closeTab(tab);
+        });
+      },
     };
   }
 
-  private createTab(init: Partial<TabSnapshot> & { url: string }, how: { activate: boolean; after?: Tab }): Tab {
-    const tab = this.makeTab(init);
+  private createTab(init: Partial<TabSnapshot> & { url: string }, how: { activate: boolean; after?: Tab; seed?: WebContentsView }): Tab {
+    const tab = this.makeTab(init, how.seed);
     const anchor = how.after ? this.tabs.indexOf(how.after) : -1;
     const firstUnpinned = this.tabs.findIndex((item) => !item.pinned);
     const floor = firstUnpinned < 0 ? this.tabs.length : firstUnpinned;
@@ -797,6 +814,31 @@ export class Shell implements HubWindow {
       return;
     }
     view.setBounds({ x: left, y: top, width: area, height: tall });
+  }
+
+  private singleBounds(): { x: number; y: number; width: number; height: number } {
+    const [width = 0, height = 0] = this.win.getContentSize();
+    const left = this.sidebarCollapsed ? SIDEBAR_COLLAPSED : SIDEBAR_WIDTH;
+    const top = TOOLBAR_HEIGHT + 1;
+    const area = Math.max(0, width - left - Math.min(this.dock, Math.max(0, width - left - 240)));
+    return { x: left, y: top, width: Math.max(320, area), height: Math.max(240, height - top - BOTTOM_INSET) };
+  }
+
+  async captureTab(tab: Tab): Promise<Electron.NativeImage> {
+    const view = tab.ensureView();
+    if (this.panes().includes(tab)) return view.webContents.capturePage();
+    const root = this.win.contentView;
+    view.setBounds(this.singleBounds());
+    root.addChildView(view, 0);
+    view.setVisible(true);
+    try {
+      return await Promise.race([
+        view.webContents.capturePage(undefined, { stayHidden: true }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('capture timeout')), 8000)),
+      ]);
+    } finally {
+      if (!this.panes().includes(tab) && !view.webContents.isDestroyed()) root.removeChildView(view);
+    }
   }
 
   private get narrow(): boolean {

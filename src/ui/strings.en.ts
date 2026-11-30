@@ -427,14 +427,14 @@ Then reload or restart. In Aurum, Settings > Aurum MCP > "Allow access" must be 
 
 Tools:
 - aurum_tabs: open tabs of all windows with their id
-- aurum_open: open an address or search, in the active tab, a new tab or a new window
+- aurum_open: open an address or search in a new background tab (show brings it to the front, in_place uses the active tab)
 - aurum_read: read the page text and numbered elements [ref] of a tab
 - aurum_act: up to 40 steps in one call: click, type, keys, select, scroll, wait, navigate, back, forward, reload
-- aurum_screenshot: image of a tab
+- aurum_screenshot: image of a tab, also in the background, without switching tabs
 - aurum_tab: activate, close, reload, go back or forward in a tab
 - aurum_windows and aurum_window: list, open, focus and close windows
 
-Approach: read with aurum_read first, then use the [ref] numbers in aurum_act, then read again. Clicks are real input events.
+Approach: work in your own tabs so I can keep working alongside. Read with aurum_read first, then use the [ref] numbers in aurum_act, then read again. Clicks are real input events.
 
 Rules: I am signed in to my accounts in Aurum. Do not buy, send, publish or delete anything, and do not type passwords or payment details, without asking me first. Local files (file:) are blocked through MCP. Private windows are not reachable.`,
   actWelcome: 'Show welcome again',
