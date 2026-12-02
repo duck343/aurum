@@ -1063,6 +1063,9 @@ export class Shell implements HubWindow {
       passwordOffer: this.hub.vault.offerEnabled,
       passwordFill: this.hub.vault.fillEnabled,
       passwords: this.hub.vault.list(),
+      autofill: this.hub.autofill.enabled,
+      addresses: this.hub.autofill.addresses(),
+      cards: this.hub.autofill.cards(),
       never: this.hub.vault.neverList(),
       shieldsOff: [...this.hub.shields.off].sort(),
       shieldDefaults: { ...this.hub.shields.defaults },
@@ -1108,6 +1111,8 @@ export class Shell implements HubWindow {
       this.hub.language = value;
     } else if (key === 'restore' && typeof value === 'boolean') {
       this.hub.restore = value;
+    } else if (key === 'autofill' && typeof value === 'boolean') {
+      this.hub.autofill.setEnabled(value);
     } else if (key === 'downloadAsk' && typeof value === 'boolean') {
       this.hub.downloadAsk = value;
     } else if (key === 'downloadDir' && typeof value === 'string') {
@@ -1170,6 +1175,19 @@ export class Shell implements HubWindow {
         return (await shell.openPath(app.getPath('userData'))) === '';
       case 'open-downloads':
         return (await shell.openPath(this.hub.downloadsDir())) === '';
+      case 'address-save':
+      case 'card-save': {
+        let parsed: unknown = null;
+        try {
+          parsed = JSON.parse(text);
+        } catch {}
+        if (!(name === 'card-save' ? this.hub.autofill.saveCard(parsed) : this.hub.autofill.saveAddress(parsed))) return false;
+        break;
+      }
+      case 'address-remove':
+      case 'card-remove':
+        if (!this.hub.autofill.remove(text)) return false;
+        break;
       case 'download-dir': {
         const picked = await dialog.showOpenDialog(this.win, { properties: ['openDirectory', 'createDirectory'], title: M().downloadFolder, defaultPath: this.hub.downloadsDir() });
         const dir = picked.filePaths[0];

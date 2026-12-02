@@ -3,6 +3,7 @@ import { existsSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { LanguageChoice, SettingsState, TabGroup, ThemeChoice, UpdateState } from '../shared/types';
 import type { AgentPages } from './agent-pages';
+import { Autofill } from './autofill';
 import { automationHandlers } from './automation';
 import { ControlServer, type ControlStatus } from './control';
 import { defaultStatus, openDefaultsPage, registerSelf } from './default-browser';
@@ -86,6 +87,7 @@ export class Hub {
   readonly windows: HubWindow[] = [];
   readonly downloads: Downloads;
   readonly vault: PasswordVault;
+  readonly autofill: Autofill;
   readonly control: ControlServer;
   readonly closed: TabSnapshot[] = [];
   private readonly zoom = new Map<string, number>(Object.entries(readJson<Record<string, number>>(ZOOM_FILE, {})).filter(([, value]) => typeof value === 'number' && value >= 0.25 && value <= 5));
@@ -121,6 +123,7 @@ export class Hub {
     shields.onChange(() => this.pushAll());
     this.downloads = new Downloads(pageSession, () => this.pushAll(), () => ({ dir: this.downloadsDir(), ask: this.downloadAsk }));
     this.vault = new PasswordVault(pageSession, () => this.pushAll());
+    this.autofill = new Autofill(pageSession, () => this.mcpStatus !== 'connected');
     this.control = new ControlServer(
       automationHandlers({
         list: () => this.windows.flatMap((window) => window.tabList()),

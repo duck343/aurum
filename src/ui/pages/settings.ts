@@ -22,6 +22,8 @@ const ICONS = {
   check: '<path d="m3.5 8.25 3 3 6-6.5"/>',
   trash: '<path d="M2.75 4.5h10.5M6.25 4.5V2.75h3.5V4.5M4.25 4.5l.65 8.75h6.2l.65-8.75"/>',
   bolt: '<path d="M9.2 1 3 9h4l-1 6 6.4-8.2H8.3z"/>',
+  card: '<rect x="1.75" y="3.5" width="12.5" height="9" rx="1.25"/><path d="M1.75 6.5h12.5M4.25 10h2.5"/>',
+  edit: '<path d="M10.6 2.9 13.1 5.4 5.6 12.9 2.75 13.25 3.1 10.4z"/><path d="m9.2 4.3 2.5 2.5"/>',
   bookmark: '<path d="M4.25 2.5h7.5v11L8 10.75 4.25 13.5z"/>',
   puzzle: '<path d="M2.75 5.75h2.6a1.6 1.6 0 1 1 3.15 0h2.75v2.6a1.6 1.6 0 1 1 0 3.15v2H2.75z"/>',
 } as const;
@@ -351,6 +353,158 @@ function passwords(): void {
   pwExportRow.append(textBox(S.pwExportTitle, S.pwExportHint), pwExport);
   options.append(pwImportRow, pwExportRow, ioNote('passwords'));
   section('passwoerter', S.passwords, 'key', S.passwordLocked, options, make('div', 'subhead', S.pwSavedTitle), saved, neverHead, never);
+}
+
+function autofill(): void {
+  interface FieldSpec {
+    key: string;
+    label: string;
+    wide?: boolean;
+    numeric?: boolean;
+  }
+  const options = card(switchRow('autofill', S.afOnTitle, S.afOnHint, 'autofill', (next) => next.autofill));
+
+  const editor = (id: string, specs: FieldSpec[], action: SettingsAction, invalid: string) => {
+    const form = make('form', 'card form');
+    form.id = id;
+    form.hidden = true;
+    form.noValidate = true;
+    const inputs = new Map<string, HTMLInputElement>();
+    for (const spec of specs) {
+      const field = make('label', spec.wide ? 'form-field is-wide' : 'form-field');
+      const input = make('input', 'text-input');
+      input.type = 'text';
+      input.name = spec.key;
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      if (spec.numeric) input.inputMode = 'numeric';
+      field.append(make('span', '', spec.label), input);
+      inputs.set(spec.key, input);
+      form.append(field);
+    }
+    const error = make('p', 'form-error');
+    error.setAttribute('role', 'alert');
+    const actions = make('div', 'form-actions');
+    const cancel = make('button', 'button', S.afCancel);
+    cancel.type = 'button';
+    const save = make('button', 'button', S.afSave);
+    save.type = 'submit';
+    actions.append(cancel, save);
+    form.append(error, actions);
+    let current = '';
+    const close = () => {
+      form.hidden = true;
+      error.textContent = '';
+    };
+    cancel.addEventListener('click', close);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const payload: Record<string, string> = { id: current };
+      for (const [key, input] of inputs) payload[key] = input.value;
+      if (await act(action, JSON.stringify(payload))) close();
+      else error.textContent = invalid;
+    });
+    const open = (entryId: string, values: Record<string, string>, hints: Record<string, string> = {}) => {
+      current = entryId;
+      error.textContent = '';
+      for (const [key, input] of inputs) {
+        input.value = values[key] ?? '';
+        input.placeholder = hints[key] ?? '';
+      }
+      form.hidden = false;
+      inputs.values().next().value?.focus();
+      form.scrollIntoView({ block: 'nearest' });
+    };
+    return { form, open };
+  };
+  const tools = (edit: () => void, remove: () => void): HTMLButtonElement[] => {
+    const editButton = make('button', 'icon-button');
+    editButton.type = 'button';
+    editButton.title = S.afEdit;
+    editButton.setAttribute('aria-label', S.afEdit);
+    editButton.dataset.action = 'edit';
+    editButton.append(icon('edit'));
+    editButton.addEventListener('click', edit);
+    const removeButton = make('button', 'icon-button');
+    removeButton.type = 'button';
+    removeButton.title = S.afDelete;
+    removeButton.setAttribute('aria-label', S.afDelete);
+    removeButton.dataset.action = 'remove';
+    removeButton.append(icon('trash'));
+    removeButton.addEventListener('click', remove);
+    return [editButton, removeButton];
+  };
+  const adder = (id: string, text: string, run: () => void): HTMLDivElement => {
+    const row = make('div', 'row');
+    const button = make('button', 'button', text);
+    button.type = 'button';
+    button.id = id;
+    button.addEventListener('click', run);
+    row.append(make('div', 'row-text'), button);
+    return row;
+  };
+
+  const addressEditor = editor(
+    'address-form',
+    [
+      { key: 'name', label: S.afName, wide: true },
+      { key: 'company', label: S.afCompany, wide: true },
+      { key: 'street', label: S.afStreet, wide: true },
+      { key: 'postal', label: S.afPostal },
+      { key: 'city', label: S.afCity },
+      { key: 'country', label: S.afCountry },
+      { key: 'phone', label: S.afPhone },
+      { key: 'email', label: S.afEmail, wide: true },
+    ],
+    'address-save',
+    S.afInvalidAddress,
+  );
+  const cardEditor = editor(
+    'card-form',
+    [
+      { key: 'holder', label: S.afHolder, wide: true },
+      { key: 'number', label: S.afNumber, wide: true, numeric: true },
+      { key: 'month', label: S.afMonth, numeric: true },
+      { key: 'year', label: S.afYear, numeric: true },
+    ],
+    'card-save',
+    S.afInvalidCard,
+  );
+  const addressList = card();
+  addressList.id = 'address-list';
+  const cardList = card();
+  cardList.id = 'card-list';
+  let addressKey = '';
+  let cardKey = '';
+  updaters.push((next) => {
+    const nextAddresses = JSON.stringify([next.passwordsAvailable, next.addresses]);
+    if (nextAddresses !== addressKey) {
+      addressKey = nextAddresses;
+      const rows = next.addresses.map((entry) => {
+        const row = make('div', 'row is-tight');
+        const title = entry.name || entry.company || entry.street;
+        const detail = [entry.street, [entry.postal, entry.city].filter(Boolean).join(' '), entry.country].filter(Boolean).join(', ');
+        const { id, ...values } = entry;
+        row.append(make('span', 'badge', title.charAt(0)), textBox(title, detail || entry.email || ' '), ...tools(() => addressEditor.open(id, values), () => void act('address-remove', id)));
+        return row;
+      });
+      addressList.replaceChildren(...(next.passwordsAvailable ? (rows.length ? rows : [make('div', 'empty', S.afNoAddresses)]) : [make('div', 'empty', S.afUnavailable)]), adder('address-add', S.afAddAddress, () => addressEditor.open('', {})));
+    }
+    const nextCards = JSON.stringify([next.passwordsAvailable, next.cards]);
+    if (nextCards !== cardKey) {
+      cardKey = nextCards;
+      const rows = next.cards.map((entry) => {
+        const row = make('div', 'row is-tight');
+        const expires = `${String(entry.month).padStart(2, '0')}/${entry.year}`;
+        const badge = make('span', 'badge');
+        badge.append(icon('card'));
+        row.append(badge, textBox(S.afCardEnds(entry.last4), [entry.holder, expires].filter(Boolean).join(', ')), ...tools(() => cardEditor.open(entry.id, { holder: entry.holder, month: String(entry.month).padStart(2, '0'), year: String(entry.year) }, { number: S.afNumberKeep(entry.last4) }), () => void act('card-remove', entry.id)));
+        return row;
+      });
+      cardList.replaceChildren(...(next.passwordsAvailable ? (rows.length ? rows : [make('div', 'empty', S.afNoCards)]) : [make('div', 'empty', S.afUnavailable)]), adder('card-add', S.afAddCard, () => cardEditor.open('', {})));
+    }
+  });
+  section('autofill', S.setAutofill, 'card', S.afNote, options, make('div', 'subhead', S.afAddresses), addressList, addressEditor.form, make('div', 'subhead', S.afCards), cardList, cardEditor.form, make('p', 'section-note is-after', S.afCardLimit));
 }
 
 function ioNote(scope: 'bookmarks' | 'passwords'): HTMLParagraphElement {
@@ -718,6 +872,7 @@ general();
 search();
 shield();
 passwords();
+autofill();
 bookmarks();
 data();
 extensions();

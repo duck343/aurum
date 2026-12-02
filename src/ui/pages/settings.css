@@ -399,6 +399,69 @@ button.row:focus-visible {
   gap: 6px;
 }
 
+.form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 14px;
+  padding: 16px 18px;
+}
+
+.form[hidden] {
+  display: none;
+}
+
+.form-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.form-field.is-wide,
+.form-actions,
+.form-error {
+  grid-column: 1 / -1;
+}
+
+.form-field span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.text-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+  transition: background-color 0.12s ease;
+}
+
+.text-input:focus-visible {
+  background: var(--press);
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.form-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+
+.form-error:empty {
+  display: none;
+}
+
 .icon-button {
   width: 30px;
   height: 30px;

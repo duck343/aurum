@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webFrame } from 'electron';
 import { PAGE_CHANNEL, type PagePayload } from '../shared/page';
 import type { SettingsApi, SettingsState } from '../shared/types';
 import { S } from '../ui/strings';
+import { startAutofill } from './autofill';
 
 const BATCH_MS = 60;
 const MAX_BATCH = 1500;
@@ -317,6 +318,13 @@ const MENU_CSS = `
   font-size: 10px;
   letter-spacing: 0.14em;
 }
+.sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #454c59;
+  font-size: 11.5px;
+}
 @keyframes enter {
   from {
     opacity: 0;
@@ -332,6 +340,7 @@ const MENU_CSS = `
   }
   .head,
   .dots,
+  .sub,
   .name.none {
     color: #a9b1be;
   }
@@ -748,6 +757,7 @@ const extensionPage = location.protocol === 'chrome-extension:';
 
 if (process.isMainFrame && !extensionPage) {
   startPasswords();
+  startAutofill(MENU_CSS);
   startBackground();
   if (location.href.startsWith('app://aurum/pages/settings.html')) exposeSettings();
   if (location.href.startsWith('app://aurum/pages/start.html')) exposeStart();

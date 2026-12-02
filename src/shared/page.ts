@@ -13,6 +13,8 @@ export const PAGE_CHANNEL = {
   fill: 'page:fill',
   logins: 'page:logins',
   login: 'page:login',
+  autofillList: 'page:autofill-list',
+  autofillGet: 'page:autofill-get',
   background: 'page:background',
   settingsGet: 'settings:get',
   settingsSet: 'settings:set',
