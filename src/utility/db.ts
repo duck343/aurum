@@ -472,6 +472,12 @@ const handlers: Handlers = {
     need().st.bookmarkMove.run(a.folder.slice(0, 300), a.url);
     return null;
   },
+  bookmarkEdit: (a) => {
+    const { st: s } = need();
+    s.bookmarkUpdateTitle.run(a.title.slice(0, 500), a.url);
+    s.bookmarkMove.run(a.folder.slice(0, 300), a.url);
+    return null;
+  },
   bookmarkRemove: (a) => {
     need().st.bookmarkRemove.run(a.url);
     return null;

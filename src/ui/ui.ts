@@ -69,6 +69,7 @@ const ICONS = {
   puzzle: '<path d="M2.75 5.75h2.6a1.6 1.6 0 1 1 3.15 0h2.75v2.6a1.6 1.6 0 1 1 0 3.15v2H2.75z"/>',
   pin: '<path d="M6 2.5h4l-.6 4 2.35 2.25H4.25L6.6 6.5z"/><path d="M8 8.75v4.75"/>',
   more: '<path d="M3.6 8h.01M8 8h.01M12.4 8h.01" stroke-width="2.4"/>',
+  edit: '<path d="M10.6 2.9 13.1 5.4 5.6 12.9 2.75 13.25 3.1 10.4z"/><path d="m9.2 4.3 2.5 2.5"/>',
 } as const;
 
 type IconName = keyof typeof ICONS;
@@ -2047,6 +2048,7 @@ function renderEntries(kind: 'history' | 'bookmarks', entries: ListEntry[], quer
   let lastDay = '';
   const foldered = kind === 'bookmarks' && entries.some((entry) => entry.folder);
   let lastFolder: string | null = null;
+  const folders = [...new Set(entries.map((entry) => entry.folder ?? '').filter(Boolean))];
   for (const entry of entries) {
     if (foldered && (entry.folder ?? '') !== lastFolder) {
       lastFolder = entry.folder ?? '';
@@ -2074,6 +2076,7 @@ function renderEntries(kind: 'history' | 'bookmarks', entries: ListEntry[], quer
       void loadPanel();
     });
     const go = (inNewTab: boolean) => {
+      if (row.classList.contains('is-editing')) return;
       closePanel();
       aurum.openUrl(entry.url, inNewTab);
     };
@@ -2084,13 +2087,90 @@ function renderEntries(kind: 'history' | 'bookmarks', entries: ListEntry[], quer
     row.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') go(event.ctrlKey);
     });
-    row.append(text, remove);
+    row.append(text);
+    if (kind === 'bookmarks') {
+      const edit = make('button', 'tool tool-small row-edit-button');
+      edit.type = 'button';
+      edit.append(icon('edit'));
+      label(edit, S.bookmarkEdit);
+      edit.addEventListener('click', (event) => {
+        event.stopPropagation();
+        editBookmark(row, entry, folders);
+      });
+      row.append(edit);
+    }
+    row.append(remove);
     panelList.append(row);
   }
   if (panelFresh) {
     panelFresh = false;
     stagger(panelList.children, 12);
   }
+}
+
+function editBookmark(row: HTMLElement, entry: ListEntry, folders: string[]): void {
+  if (row.classList.contains('is-editing')) return;
+  const kept = [...row.children];
+  const form = make('form', 'row-edit');
+  const fields = make('div', 'row-fields');
+  const name = make('input', 'row-input');
+  name.type = 'text';
+  name.name = 'title';
+  name.value = entry.title;
+  name.placeholder = S.bookmarkName;
+  name.spellcheck = false;
+  name.setAttribute('aria-label', S.bookmarkName);
+  const folder = make('input', 'row-input');
+  folder.type = 'text';
+  folder.name = 'folder';
+  folder.value = entry.folder ?? '';
+  folder.placeholder = S.bookmarkFolder;
+  folder.spellcheck = false;
+  folder.setAttribute('aria-label', S.bookmarkFolder);
+  const options = make('datalist', '');
+  options.id = 'bookmark-folders';
+  for (const item of folders) {
+    const option = document.createElement('option');
+    option.value = item;
+    options.append(option);
+  }
+  folder.setAttribute('list', options.id);
+  fields.append(name, folder, options);
+  const save = make('button', 'tool tool-small');
+  save.type = 'submit';
+  save.append(icon('check'));
+  label(save, S.bookmarkSave);
+  const cancel = make('button', 'tool tool-small');
+  cancel.type = 'button';
+  cancel.append(icon('close'));
+  label(cancel, S.bookmarkCancel);
+  const close = (): void => {
+    row.classList.remove('is-editing');
+    row.replaceChildren(...kept);
+    row.focus();
+  };
+  cancel.addEventListener('click', (event) => {
+    event.stopPropagation();
+    close();
+  });
+  form.addEventListener('click', (event) => event.stopPropagation());
+  form.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+    }
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    await aurum.editBookmark(entry.url, name.value, folder.value);
+    void loadPanel();
+  });
+  form.append(fields, save, cancel);
+  row.classList.add('is-editing');
+  row.replaceChildren(form);
+  name.focus();
+  name.select();
 }
 
 function formatBytes(bytes: number): string {

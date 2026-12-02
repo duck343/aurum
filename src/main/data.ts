@@ -183,6 +183,10 @@ export class DataStore {
     return this.request('bookmarkMove', { url, folder }).then(() => undefined);
   }
 
+  bookmarkEdit(url: string, title: string, folder: string): Promise<void> {
+    return this.request('bookmarkEdit', { url, title, folder }).then(() => undefined);
+  }
+
   bookmarkRemove(url: string): Promise<void> {
     return this.request('bookmarkRemove', { url }).then(() => undefined);
   }

@@ -319,6 +319,7 @@ export interface AurumApi {
   suggest(text: string): Promise<SuggestionItem[]>;
   list(kind: 'history' | 'bookmarks', query: string): Promise<ListEntry[]>;
   removeEntry(kind: 'history' | 'bookmarks', url: string): Promise<void>;
+  editBookmark(url: string, title: string, folder: string): Promise<void>;
   openUrl(url: string, newTab: boolean): void;
   downloadAction(id: number, action: DownloadAction): void;
   downloadsSeen(): void;
@@ -395,6 +396,7 @@ export const CHANNEL = {
   suggest: 'ui:suggest',
   list: 'ui:list',
   removeEntry: 'ui:remove-entry',
+  editBookmark: 'ui:edit-bookmark',
   openUrl: 'ui:open-url',
   downloadAction: 'ui:download-action',
   downloadsSeen: 'ui:downloads-seen',

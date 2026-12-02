@@ -363,6 +363,7 @@ svg {
   min-height: 0;
   margin-top: 6px;
   padding-top: 6px;
+  overflow-x: hidden;
   overflow-y: auto;
   border-top: 1px solid var(--edge-soft);
   scrollbar-width: none;
@@ -1253,6 +1254,7 @@ svg {
 .shields-pop {
   width: 320px;
   max-height: calc(100vh - 64px);
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -1341,6 +1343,7 @@ svg {
   max-height: 172px;
   margin: 10px 0 0;
   padding: 6px;
+  overflow-x: hidden;
   overflow-y: auto;
   border-radius: 9px;
   background: var(--hover);
@@ -1549,6 +1552,7 @@ svg {
 
 .palette-list {
   max-height: min(420px, calc(100vh - 140px));
+  overflow-x: hidden;
   overflow-y: auto;
   margin-top: 6px;
   scrollbar-width: thin;
@@ -1847,6 +1851,7 @@ svg {
 .panel-list {
   flex: 1;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--field-edge) transparent;
@@ -1896,6 +1901,49 @@ svg {
 
 .row .tool-small:hover {
   color: var(--text);
+}
+
+.row.is-editing {
+  background: var(--hover);
+  padding: 6px 4px 6px 6px;
+}
+
+.row-edit {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.row-fields {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+
+.row-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--field-rest);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.row-input:focus-visible {
+  background: var(--field-focus);
+}
+
+.row.is-editing .tool-small {
+  opacity: 1;
 }
 
 .row:hover .tool-small,
@@ -2133,6 +2181,7 @@ svg {
 
 .dl-pop-list {
   max-height: 336px;
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--field-edge) transparent;
@@ -2769,6 +2818,7 @@ body.is-peek {
   display: grid;
   gap: 2px;
   max-height: min(420px, calc(100vh - 140px));
+  overflow-x: hidden;
   overflow-y: auto;
 }
 

@@ -50,6 +50,7 @@ const api: AurumApi = {
   suggest: (text) => ipcRenderer.invoke(CHANNEL.suggest, text),
   list: (kind, query) => ipcRenderer.invoke(CHANNEL.list, kind, query),
   removeEntry: (kind, url) => ipcRenderer.invoke(CHANNEL.removeEntry, kind, url),
+  editBookmark: (url, title, folder) => ipcRenderer.invoke(CHANNEL.editBookmark, url, title, folder),
   openUrl: (url, newTab) => ipcRenderer.send(CHANNEL.openUrl, url, newTab),
   downloadAction: (id, action) => ipcRenderer.send(CHANNEL.downloadAction, id, action),
   downloadsSeen: () => ipcRenderer.send(CHANNEL.downloadsSeen),

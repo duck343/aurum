@@ -52,6 +52,7 @@ export interface DataArgs {
   bookmarkAdd: { url: string; title: string; folder?: string };
   bookmarkImport: { items: BookmarkImport[] };
   bookmarkMove: { url: string; folder: string };
+  bookmarkEdit: { url: string; title: string; folder: string };
   bookmarkRemove: { url: string };
   bookmarkHas: { url: string };
   bookmarkList: Record<string, never>;
@@ -71,6 +72,7 @@ export interface DataResults {
   bookmarkAdd: null;
   bookmarkImport: number;
   bookmarkMove: null;
+  bookmarkEdit: null;
   bookmarkRemove: null;
   bookmarkHas: boolean;
   bookmarkList: BookmarkEntry[];

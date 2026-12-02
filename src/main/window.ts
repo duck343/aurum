@@ -66,6 +66,7 @@ export interface DataPort {
   clearHistory(since?: number): Promise<void>;
   bookmarkEntries(): Promise<BookmarkEntry[]>;
   importBookmarks(items: BookmarkImport[]): Promise<number>;
+  editBookmark(url: string, title: string, folder: string): Promise<void>;
 }
 
 export interface ShellOptions {
@@ -2093,6 +2094,11 @@ export class Shell implements HubWindow {
     this.handle(CHANNEL.list, async (event, kind, query): Promise<ListEntry[]> => {
       if (!this.fromUi(event) || (kind !== 'history' && kind !== 'bookmarks') || typeof query !== 'string') return [];
       return this.options.data.list(kind, query.slice(0, 256)).catch(() => []);
+    });
+    this.handle(CHANNEL.editBookmark, async (event, url, title, folder): Promise<void> => {
+      if (!this.fromUi(event) || typeof url !== 'string' || typeof title !== 'string' || typeof folder !== 'string') return;
+      const cleanFolder = folder.split('/').map((part) => part.trim()).filter(Boolean).join('/');
+      await this.options.data.editBookmark(url, title.trim().slice(0, 500), cleanFolder.slice(0, 300)).catch(() => {});
     });
     this.handle(CHANNEL.removeEntry, async (event, kind, url): Promise<void> => {
       if (!this.fromUi(event) || (kind !== 'history' && kind !== 'bookmarks') || typeof url !== 'string') return;

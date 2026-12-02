@@ -100,6 +100,7 @@ function dataPort(source: DataStore): DataPort {
     clearHistory: (since) => source.historyClear(since),
     bookmarkEntries: () => source.bookmarkList(),
     importBookmarks: (items) => source.bookmarkImport(items),
+    editBookmark: (url, title, folder) => source.bookmarkEdit(url, title, folder),
   };
 }
 
