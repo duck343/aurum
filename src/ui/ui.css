@@ -511,6 +511,7 @@ svg {
 .find {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
   height: 32px;
   margin: 0 8px 0 6px;
   display: flex;
@@ -568,6 +569,10 @@ svg {
 
 .security-icon {
   display: grid;
+}
+
+.security-warn {
+  display: none;
 }
 
 .security-label {
@@ -3067,4 +3072,44 @@ body.is-peek {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.remote {
+  gap: 0.3em;
+}
+
+.bar.fit-1 :is(.security-label, .remote-more, .profile-badge-name) {
+  display: none;
+}
+
+.bar.fit-1 .profile-badge {
+  padding: 0 8px;
+}
+
+.bar.fit-2 :is(#zoom, #translate, #reader, .remote-short) {
+  display: none;
+}
+
+.bar.fit-2 .remote {
+  width: 10px;
+  height: 10px;
+  margin: 0 6px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.bar.fit-3 :is(#bookmark, #forward:disabled, #ext-button, #key) {
+  display: none;
+}
+
+.bar.fit-4 :is(#forward, #media-button, #profile-badge, .notices) {
+  display: none;
+}
+
+.bar.fit-1 .security.is-warning .security-warn {
+  display: grid;
+}
+
+.bar.fit-5 :is(#security:not(.is-warning), #downloads-button, #remote) {
+  display: none;
 }

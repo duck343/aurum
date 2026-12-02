@@ -12,6 +12,7 @@ declare global {
 }
 
 const ICONS = {
+  warn: '<path d="M8 2.4 14 13H2z"/><path d="M8 6.6v3.1M8 11.4v.1"/>',
   user: '<circle cx="8" cy="5.4" r="2.65"/><path d="M2.9 13.5c.55-2.55 2.5-3.9 5.1-3.9s4.55 1.35 5.1 3.9"/>',
   sidebar: '<rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6.25 3v10"/>',
   menu: '<path d="M3 4.5h10M3 8h10M3 11.5h10"/>',
@@ -286,6 +287,22 @@ permPop.addEventListener('keydown', (event) => {
 shieldsPermReset.addEventListener('click', () => aurum.permissionReset());
 const progress = byId<HTMLDivElement>('progress');
 const remote = byId<HTMLSpanElement>('remote');
+const [remoteShort = '', ...remoteMore] = S.mcpBadge.split(' ');
+remote.append(make('span', 'remote-short', remoteShort), ' ', make('span', 'remote-more', remoteMore.join(' ')));
+const toolbar = byId<HTMLElement>('bar');
+const addressRoom = toolbar.querySelector<HTMLElement>('.address-field')!;
+const FIT_LEVELS = 5;
+const FIT_ROOM = 96;
+function fitToolbar(): void {
+  let level = 0;
+  for (let step = 1; step <= FIT_LEVELS; step += 1) toolbar.classList.remove(`fit-${step}`);
+  while (level < FIT_LEVELS && addressRoom.clientWidth < FIT_ROOM) {
+    level += 1;
+    toolbar.classList.add(`fit-${level}`);
+  }
+}
+new ResizeObserver(fitToolbar).observe(toolbar);
+new MutationObserver(fitToolbar).observe(toolbar, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
 const notice = byId<HTMLSpanElement>('notice');
 const keyButton = byId<HTMLButtonElement>('key');
 const pwPop = byId<HTMLElement>('pw-pop');
@@ -714,6 +731,9 @@ const stopIcon = icon('close');
 stopIcon.setAttribute('hidden', '');
 reload.append(reloadIcon, stopIcon);
 securityIcon.append(icon('lock'));
+const securityWarn = make('span', 'security-warn');
+securityWarn.append(icon('warn'));
+security.append(securityWarn);
 shields.prepend(icon('shield'));
 label(shields, S.shields);
 shieldsText.textContent = S.shieldsOn;
@@ -1839,7 +1859,6 @@ function render(next: ShellState): void {
   renderProgress(active.loading, previous?.active.loading ?? false, previous?.activeId === next.activeId);
   if (panel === 'downloads') renderDownloads(next.downloads);
   remote.hidden = next.mcp !== 'connected';
-  remote.textContent = S.mcpBadge;
   remote.title = S.mcpBadgeHint;
 }
 
