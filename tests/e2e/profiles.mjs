@@ -209,6 +209,7 @@ try {
   await theirs.click('.profile[data-id="main"] [data-action="open"]');
   check('Aus dem Profil heraus meldet sich das laufende Standardprofil', await waitFor(() => main.app.evaluate(() => globalThis.calledBack === 1), 15000));
   await sleep(2500);
+  await waitFor(() => mainProcesses().length === 1, 10000);
   const mains = mainProcesses();
   check('Dabei entsteht kein zweites Standardprofil', mains.length === 1, JSON.stringify(mains));
 
