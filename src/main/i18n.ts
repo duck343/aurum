@@ -75,6 +75,7 @@ const DE = {
   extensionRemoveMenu: 'Aus Aurum entfernen',
   extensionManage: 'Erweiterungen verwalten',
   extensionUnpacked: 'Ordner der Erweiterung wählen',
+  downloadFolder: 'Download-Ordner wählen',
   extensionFailed: 'Erweiterung konnte nicht geladen werden',
   extensionAdded: (name: string) => `${name} hinzugefügt`,
 };
@@ -154,6 +155,7 @@ const EN: typeof DE = {
   extensionRemoveMenu: 'Remove from Aurum',
   extensionManage: 'Manage extensions',
   extensionUnpacked: 'Choose the extension folder',
+  downloadFolder: 'Choose the download folder',
   extensionFailed: 'The extension could not be loaded',
   extensionAdded: (name: string) => `${name} added`,
 };

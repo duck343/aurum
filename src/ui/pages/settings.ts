@@ -205,7 +205,25 @@ function general(): void {
     defaultButton.textContent = S.defaultButton;
   });
   defaultRow.append(defaultText, defaultButton);
-  section('allgemein', S.setGeneral, 'gear', null, card(defaultRow, langRow, themeRow, switchRow('restore', S.restoreTitle, S.restoreHint, 'restore', (next) => next.restore), switchRow('spelling', S.spellingTitle, S.spellingHint, 'spelling', (next) => next.spelling), switchRow('sleep', S.sleepTitle, S.sleepHint, 'sleep', (next) => next.sleep), delayRow));
+  const dirRow = make('div', 'row');
+  const dirText = textBox(S.downloadDirTitle, ' ');
+  const dirHint = dirText.lastElementChild as HTMLElement;
+  dirHint.id = 'download-dir-path';
+  const dirReset = make('button', 'button', S.downloadDirReset);
+  dirReset.type = 'button';
+  dirReset.id = 'download-dir-reset';
+  dirReset.addEventListener('click', () => set('downloadDir', ''));
+  const dirChange = make('button', 'button', S.downloadDirChange);
+  dirChange.type = 'button';
+  dirChange.id = 'download-dir';
+  dirChange.addEventListener('click', () => void act('download-dir', ''));
+  dirRow.append(dirText, dirReset, dirChange);
+  updaters.push((next) => {
+    dirHint.textContent = next.downloadsDir;
+    dirReset.hidden = !next.downloadCustom;
+  });
+  const downloadCard = card(dirRow, switchRow('download-ask', S.downloadAskTitle, S.downloadAskHint, 'downloadAsk', (next) => next.downloadAsk));
+  section('allgemein', S.setGeneral, 'gear', null, card(defaultRow, langRow, themeRow, switchRow('restore', S.restoreTitle, S.restoreHint, 'restore', (next) => next.restore), switchRow('spelling', S.spellingTitle, S.spellingHint, 'spelling', (next) => next.spelling), switchRow('sleep', S.sleepTitle, S.sleepHint, 'sleep', (next) => next.sleep), delayRow), downloadCard);
 }
 
 function search(): void {

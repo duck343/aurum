@@ -1,5 +1,6 @@
 import { BaseWindow, ClipboardItem, Menu, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, screen, shell, type Input, type IpcMainEvent, type IpcMainInvokeEvent, type Session, type WebContents } from 'electron';
 import { randomUUID } from 'node:crypto';
+import { existsSync, statSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import type { BookmarkEntry, BookmarkImport } from '../shared/data';
 import { importSources, parseNetscape, readChromium, toNetscape } from './bookmarks-io';
@@ -253,7 +254,7 @@ export class Shell implements HubWindow {
   }
 
   openPrivateWindow(url?: string): number | null {
-    return this.options.openPrivate({ engine: this.hub.engine, theme: this.hub.theme, sleep: this.hub.sleep, sleepMinutes: this.hub.sleepMinutes, language: this.hub.language }, url);
+    return this.options.openPrivate({ engine: this.hub.engine, theme: this.hub.theme, sleep: this.hub.sleep, sleepMinutes: this.hub.sleepMinutes, language: this.hub.language, spelling: this.hub.spelling, downloadDir: this.hub.downloadDir, downloadAsk: this.hub.downloadAsk }, url);
   }
 
   get isPrivate(): boolean {
@@ -1080,7 +1081,9 @@ export class Shell implements HubWindow {
       languageRestart: this.hub.language !== this.hub.languageAtStart,
       importSources: importSources().map(({ id, name }) => ({ id, name })),
       ioNote: this.hub.ioNote,
-      downloadsDir: app.getPath('downloads'),
+      downloadsDir: this.hub.downloadsDir(),
+      downloadCustom: this.hub.downloadDir !== '',
+      downloadAsk: this.hub.downloadAsk,
       extensions: this.hub.extensions?.list() ?? null,
       mcpServer: mcpServerPath(),
       update: this.hub.updateState(),
@@ -1104,6 +1107,11 @@ export class Shell implements HubWindow {
       this.hub.language = value;
     } else if (key === 'restore' && typeof value === 'boolean') {
       this.hub.restore = value;
+    } else if (key === 'downloadAsk' && typeof value === 'boolean') {
+      this.hub.downloadAsk = value;
+    } else if (key === 'downloadDir' && typeof value === 'string') {
+      if (value !== '' && !(path.isAbsolute(value) && existsSync(value) && statSync(value).isDirectory())) return;
+      this.hub.downloadDir = value;
     } else if (key === 'spelling' && typeof value === 'boolean') {
       this.hub.spelling = value;
       this.hub.applySpelling();
@@ -1160,7 +1168,14 @@ export class Shell implements HubWindow {
       case 'open-profile':
         return (await shell.openPath(app.getPath('userData'))) === '';
       case 'open-downloads':
-        return (await shell.openPath(app.getPath('downloads'))) === '';
+        return (await shell.openPath(this.hub.downloadsDir())) === '';
+      case 'download-dir': {
+        const picked = await dialog.showOpenDialog(this.win, { properties: ['openDirectory', 'createDirectory'], title: M().downloadFolder, defaultPath: this.hub.downloadsDir() });
+        const dir = picked.filePaths[0];
+        if (picked.canceled || !dir) return false;
+        this.setSetting('downloadDir', dir);
+        return true;
+      }
       case 'update-check':
         await this.hub.updater?.check(true);
         break;
@@ -1442,7 +1457,7 @@ export class Shell implements HubWindow {
     else if (name === 'group-site') this.groupSite();
     else if (name === 'theme-dark' || name === 'theme-light' || name === 'theme-system') this.setSetting('theme', name.slice(6));
     else if (name === 'copy-url' || name === 'copy-markdown') this.copyAddress(tab, name === 'copy-markdown');
-    else if (name === 'downloads-folder') void shell.openPath(app.getPath('downloads'));
+    else if (name === 'downloads-folder') void shell.openPath(this.hub.downloadsDir());
     else if (name === 'welcome' && !this.options.private) this.hub.openWelcome();
   }
 
@@ -1657,7 +1672,7 @@ export class Shell implements HubWindow {
     if (!page || !/^https?:|^file:/.test(url)) return;
     const name = (page.getTitle() || hostOf(url) || M().page).replace(/[\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || M().page;
     const result = await dialog.showSaveDialog(this.win, {
-      defaultPath: path.join(app.getPath('downloads'), `${name}.html`),
+      defaultPath: path.join(this.hub.downloadsDir(), `${name}.html`),
       filters: [{ name: M().pageComplete, extensions: ['html'] }, { name: M().pageHtml, extensions: ['htm'] }],
     });
     if (result.canceled || !result.filePath || page.isDestroyed()) return;

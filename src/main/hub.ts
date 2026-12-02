@@ -1,5 +1,5 @@
 import { app, type BaseWindow, type Session, type WebContents } from 'electron';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { LanguageChoice, SettingsState, TabGroup, ThemeChoice, UpdateState } from '../shared/types';
 import type { AgentPages } from './agent-pages';
@@ -90,12 +90,14 @@ export class Hub {
   readonly closed: TabSnapshot[] = [];
   private readonly zoom = new Map<string, number>(Object.entries(readJson<Record<string, number>>(ZOOM_FILE, {})).filter(([, value]) => typeof value === 'number' && value >= 0.25 && value <= 5));
   readonly hiddenTiles = new Set<string>(readJson<{ hidden?: string[] }>(TILES_FILE, {}).hidden ?? []);
-  private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string; updates?: boolean; spelling?: boolean }>(SETTINGS_FILE, {});
+  private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string; updates?: boolean; spelling?: boolean; downloadDir?: string; downloadAsk?: boolean }>(SETTINGS_FILE, {});
   engine = setEngine(this.saved.engine ?? 'brave');
   theme: ThemeChoice = this.saved.theme === 'light' || this.saved.theme === 'dark' ? this.saved.theme : 'system';
   restore = this.saved.restore !== false;
   updates = this.saved.updates !== false;
   spelling = this.saved.spelling !== false;
+  downloadDir = typeof this.saved.downloadDir === 'string' ? this.saved.downloadDir : '';
+  downloadAsk = this.saved.downloadAsk === true;
   spellSessions: Session[] = [];
   updater: Updater | null = null;
   language: LanguageChoice = this.saved.language === 'de' || this.saved.language === 'en' ? this.saved.language : 'system';
@@ -117,7 +119,7 @@ export class Hub {
 
   constructor(pageSession: Session, readonly shields: ShieldRules, mcpForced: boolean) {
     shields.onChange(() => this.pushAll());
-    this.downloads = new Downloads(pageSession, () => this.pushAll());
+    this.downloads = new Downloads(pageSession, () => this.pushAll(), () => ({ dir: this.downloadsDir(), ask: this.downloadAsk }));
     this.vault = new PasswordVault(pageSession, () => this.pushAll());
     this.control = new ControlServer(
       automationHandlers({
@@ -269,7 +271,16 @@ export class Hub {
   }
 
   saveSettings(): void {
-    writeJson(SETTINGS_FILE, { engine: this.engine, mcp: this.mcpStatus !== 'off', theme: this.theme, restore: this.restore, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, language: this.language, updates: this.updates, spelling: this.spelling });
+    writeJson(SETTINGS_FILE, { engine: this.engine, mcp: this.mcpStatus !== 'off', theme: this.theme, restore: this.restore, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, language: this.language, updates: this.updates, spelling: this.spelling, downloadDir: this.downloadDir, downloadAsk: this.downloadAsk });
+  }
+
+  downloadsDir(): string {
+    if (this.downloadDir && path.isAbsolute(this.downloadDir)) {
+      try {
+        if (statSync(this.downloadDir).isDirectory()) return this.downloadDir;
+      } catch {}
+    }
+    return app.getPath('downloads');
   }
 
   applySpelling(): void {

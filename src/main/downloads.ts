@@ -58,6 +58,11 @@ function uniquePath(directory: string, name: string): string {
 const openable = (file: string) => !NEVER_OPEN.has(path.extname(file).toLowerCase());
 const retryable = (url: string) => /^https?:/i.test(url);
 
+export interface DownloadTarget {
+  dir: string;
+  ask: boolean;
+}
+
 export class Downloads {
   unseen = false;
   private readonly entries: Entry[] = [];
@@ -68,6 +73,7 @@ export class Downloads {
   constructor(
     private readonly session: Session,
     private readonly onChange: () => void,
+    private readonly target: () => DownloadTarget = () => ({ dir: app.getPath('downloads'), ask: false }),
   ) {
     const raw = readJson<{ items?: unknown }>(FILE, {});
     for (const stored of Array.isArray(raw.items) ? (raw.items as Stored[]) : []) {
@@ -124,33 +130,62 @@ export class Downloads {
         item.resume();
         return;
       }
-      const file = uniquePath(app.getPath('downloads'), item.getFilename());
-      item.setSavePath(file);
-      const url = item.getURLChain()[0] ?? item.getURL();
-      const entry: Entry = {
-        file,
-        url,
-        time: Date.now(),
-        item,
-        private: privateSession || undefined,
-        state: {
-          id: this.nextId++,
-          name: path.basename(file),
-          phase: 'progress',
-          received: 0,
-          total: item.getTotalBytes(),
-          openable: openable(file),
-          speed: 0,
-          missing: false,
-          retryable: false,
-        },
-      };
-      this.entries.unshift(entry);
-      if (this.entries.length > MAX_LISTED) this.entries.length = MAX_LISTED;
-      this.unseen = true;
-      this.track(entry, item);
-      this.changeNow();
+      const target = this.target();
+      const file = uniquePath(target.dir, item.getFilename());
+      if (!target.ask) {
+        item.setSavePath(file);
+        this.begin(item, file, privateSession);
+        return;
+      }
+      item.setSaveDialogOptions({ defaultPath: file });
+      let begun = false;
+      item.on('updated', () => {
+        const chosen = item.getSavePath();
+        if (begun || !chosen) return;
+        begun = true;
+        this.begin(item, chosen, privateSession);
+      });
+      item.once('done', (_done, result) => {
+        const chosen = item.getSavePath();
+        if (begun || result !== 'completed' || !chosen) return;
+        begun = true;
+        const entry = this.begin(item, chosen, privateSession);
+        entry.item = null;
+        entry.state.phase = 'done';
+        entry.state.received = item.getReceivedBytes();
+        entry.state.total = item.getTotalBytes();
+        this.save();
+        this.changeNow();
+      });
     });
+  }
+
+  private begin(item: DownloadItem, file: string, privateSession: boolean): Entry {
+    const url = item.getURLChain()[0] ?? item.getURL();
+    const entry: Entry = {
+      file,
+      url,
+      time: Date.now(),
+      item,
+      private: privateSession || undefined,
+      state: {
+        id: this.nextId++,
+        name: path.basename(file),
+        phase: 'progress',
+        received: 0,
+        total: item.getTotalBytes(),
+        openable: openable(file),
+        speed: 0,
+        missing: false,
+        retryable: false,
+      },
+    };
+    this.entries.unshift(entry);
+    if (this.entries.length > MAX_LISTED) this.entries.length = MAX_LISTED;
+    this.unseen = true;
+    this.track(entry, item);
+    this.changeNow();
+    return entry;
   }
 
   noteRange(url: string): void {
