@@ -6,6 +6,7 @@ import type { BookmarkEntry, BookmarkImport } from '../shared/data';
 import { importSources, parseNetscape, readChromium, toNetscape } from './bookmarks-io';
 import os from 'node:os';
 import path from 'node:path';
+import { comboOf, partsOf } from '../shared/keys';
 import { PAGE_CHANNEL } from '../shared/page';
 import { CHANNEL, GROUP_COLORS, SHIELD_KEYS, type DownloadAction, type ExtensionInstallAsk, type GroupColor, type ListEntry, type MediaTab, type NoticeAction, type PanelKind, type SettingsState, type ShieldKey, type ShellState, type SuggestionItem, type TabGroup, type TabInfo } from '../shared/types';
 import { DOWNLOAD_ACTIONS } from './downloads';
@@ -979,6 +980,7 @@ export class Shell implements HubWindow {
       downloadsUnseen: this.hub.downloads.unseen,
       update: this.hub.updateState(),
       customEngines: this.hub.customEngines,
+      keys: this.hub.keymap.changed(),
     };
   }
 
@@ -1130,6 +1132,9 @@ export class Shell implements HubWindow {
       mcpServer: mcpServerPath(),
       update: this.hub.updateState(),
       customEngines: this.hub.customEngines,
+      keys: this.hub.keyEntries(),
+      keyRecording: this.hub.keyRecording,
+      keyNote: this.hub.keyNote,
     };
   }
 
@@ -1218,6 +1223,22 @@ export class Shell implements HubWindow {
         return (await shell.openPath(app.getPath('userData'))) === '';
       case 'open-downloads':
         return (await shell.openPath(this.hub.downloadsDir())) === '';
+      case 'key-record':
+        this.hub.recordKey(text);
+        this.hub.pushAll();
+        break;
+      case 'key-cancel':
+        this.hub.recordKey(null);
+        this.hub.pushAll();
+        break;
+      case 'key-reset':
+        this.hub.resetKey(text);
+        this.hub.pushAll();
+        break;
+      case 'key-reset-all':
+        this.hub.resetKey();
+        this.hub.pushAll();
+        break;
       case 'engine-add': {
         let parsed: unknown = null;
         try {
@@ -1775,6 +1796,22 @@ export class Shell implements HubWindow {
       return true;
     }
     this.pendingStartFocus = null;
+    if (this.hub.keyRecording) {
+      if (input.key === 'Escape') this.hub.recordKey(null);
+      else {
+        const pressed = comboOf(input);
+        if (!pressed) return true;
+        this.hub.assignKey(pressed);
+      }
+      this.hub.pushAll();
+      return true;
+    }
+    if (this.hub.keymap.active) {
+      const pressed = comboOf(input);
+      const target = pressed ? this.hub.keymap.resolve(pressed) : pressed;
+      if (pressed && target === null) return false;
+      if (pressed && target && target !== pressed) input = { ...input, ...partsOf(target) } as Input;
+    }
     const key = input.key.length === 1 ? input.key.toLowerCase() : input.key;
     const ctrl = input.control && !input.alt;
     const alt = input.alt && !input.control;

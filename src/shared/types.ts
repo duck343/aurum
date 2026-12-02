@@ -209,6 +209,18 @@ export interface CustomEngine {
   ai: boolean;
 }
 
+export interface KeyEntry {
+  id: string;
+  combo: string;
+  custom: boolean;
+}
+
+export interface KeyNote {
+  id: string;
+  kind: 'invalid' | 'taken';
+  other: string;
+}
+
 export interface ShellState {
   private: boolean;
   extensions: ExtensionItem[] | null;
@@ -235,6 +247,7 @@ export interface ShellState {
   welcome: boolean;
   update: UpdateState;
   customEngines: CustomEngine[];
+  keys: Record<string, string>;
 }
 
 export interface FindResult {
@@ -304,11 +317,14 @@ export interface SettingsState {
   mcpServer: string;
   update: UpdateState;
   customEngines: CustomEngine[];
+  keys: KeyEntry[];
+  keyRecording: string | null;
+  keyNote: KeyNote | null;
 }
 
 export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | 'spelling' | 'downloadDir' | 'downloadAsk' | 'autofill' | 'danger' | 'exitHistory' | 'exitSite' | 'exitCache' | `shield.${ShieldKey}`;
 
-export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove' | 'engine-add' | 'engine-remove';
+export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove' | 'engine-add' | 'engine-remove' | 'key-record' | 'key-cancel' | 'key-reset' | 'key-reset-all';
 
 export interface SettingsApi {
   get(): Promise<SettingsState | null>;

@@ -3,7 +3,7 @@ import type { AurumApi, DownloadAction, ExtensionActionState, ExtensionItem, Men
 import type { ShieldKey } from '../shared/types';
 import { calculate } from '../shared/calc';
 import { ENGINES, QUICK_ENGINES, findEngine, keywordSearch, setCustomEngines } from '../shared/engines';
-import { LANG, LOCALE, S, keyName } from './strings';
+import { LANG, LOCALE, S, keyName, setKeyOverrides } from './strings';
 
 declare global {
   interface Window {
@@ -98,6 +98,27 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
 function label(button: HTMLButtonElement, text: string, keys?: string): void {
   button.title = keys ? `${text} (${keyName(keys)})` : text;
   button.setAttribute('aria-label', text);
+  if (keys) {
+    button.dataset.keys = keys;
+    button.dataset.keyText = text;
+  } else {
+    delete button.dataset.keys;
+    delete button.dataset.keyText;
+  }
+}
+
+function keyHint(keys: string): HTMLElement {
+  const hint = make('kbd', '', keyName(keys));
+  hint.dataset.keys = keys;
+  return hint;
+}
+
+function refreshKeys(): void {
+  for (const node of document.querySelectorAll<HTMLElement>('[data-keys]')) {
+    const keys = node.dataset.keys ?? '';
+    if (node.tagName === 'KBD') node.textContent = keyName(keys);
+    else if (node.dataset.keyText) node.title = `${node.dataset.keyText} (${keyName(keys)})`;
+  }
 }
 
 function hostOf(url: string): string {
@@ -440,7 +461,7 @@ function endTabDrag(event: PointerEvent | null, commit: boolean): void {
 let deleting = false;
 
 collapse.append(icon('sidebar'));
-newTab.append(icon('plus'), make('span', '', S.newTab), make('kbd', '', keyName(S.newTabKeys)));
+newTab.append(icon('plus'), make('span', '', S.newTab), keyHint(S.newTabKeys));
 label(newTab, S.newTab, S.newTabKeys);
 const newPrivate = byId<HTMLButtonElement>('new-private');
 newPrivate.append(icon('incognito'));
@@ -465,7 +486,7 @@ const dlArc = dlRing.querySelector<SVGCircleElement>('.dl-ring-arc')!;
 dlButton.append(dlIdle, dlRing);
 label(dlButton, S.downloads, S.downloadsKeys);
 byId<HTMLElement>('dl-pop-title').textContent = S.downloadsRecent;
-dlPopAll.append(make('span', '', S.downloadsAll), make('kbd', '', keyName(S.downloadsKeys)));
+dlPopAll.append(make('span', '', S.downloadsAll), keyHint(S.downloadsKeys));
 openPasswords.append(icon('key'), make('span', '', S.passwords));
 label(openPasswords, S.passwords);
 keyButton.append(icon('key'));
@@ -566,7 +587,7 @@ function renderPalette(): void {
       row.setAttribute('role', 'option');
       row.setAttribute('aria-selected', String(index === paletteIndex));
       row.append(icon(item.symbol), make('span', 'palette-text', item.text), make('span', 'palette-meta', item.meta));
-      if (item.keys) row.append(make('kbd', '', keyName(item.keys)));
+      if (item.keys) row.append(keyHint(item.keys));
       row.addEventListener('mousedown', (event) => event.preventDefault());
       row.addEventListener('click', () => runPalette(index));
       return row;
@@ -654,7 +675,7 @@ const menuCommands: Array<[string, IconName, string, string, MenuCommand]> = [
   ['menu-devtools', 'code', S.menuDevtools, 'F12', 'devtools'],
 ];
 const menuTab = byId<HTMLButtonElement>('menu-tab');
-menuTab.append(icon('plus'), make('span', '', S.actNewTab), make('kbd', '', keyName('Strg+T')));
+menuTab.append(icon('plus'), make('span', '', S.actNewTab), keyHint('Strg+T'));
 label(menuTab, S.actNewTab, 'Strg+T');
 menuTab.addEventListener('click', () => {
   setMenuOpen(false);
@@ -663,7 +684,7 @@ menuTab.addEventListener('click', () => {
 for (const [id, symbol, text, keys, command] of menuCommands) {
   const button = byId<HTMLButtonElement>(id);
   button.append(icon(symbol), make('span', '', text));
-  if (keys) button.append(make('kbd', '', keyName(keys)));
+  if (keys) button.append(keyHint(keys));
   label(button, text, keys || undefined);
   button.addEventListener('click', () => {
     setMenuOpen(false);
@@ -1753,6 +1774,7 @@ function render(next: ShellState): void {
   }
   body.classList.toggle('is-compact', next.compact);
   setCustomEngines(next.customEngines);
+  if (setKeyOverrides(next.keys)) refreshKeys();
   renderUpdate(next);
   splitGrip.hidden = !next.splitGap;
   if (next.splitGap) {

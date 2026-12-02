@@ -350,8 +350,17 @@ svg {
   color: var(--text);
 }
 
+.new-tab span {
+  flex: none;
+  white-space: nowrap;
+}
+
 .new-tab kbd {
   margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font: inherit;
   font-size: 10.5px;
   letter-spacing: 0.02em;

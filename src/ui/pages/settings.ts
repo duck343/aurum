@@ -1,6 +1,7 @@
 import { ENGINES } from '../../shared/engines';
+import { comboLabel } from '../../shared/keys';
 import { SHIELD_KEYS, type SettingsAction, type SettingsApi, type SettingsKey, type SettingsState, type ThemeChoice, type LanguageChoice } from '../../shared/types';
-import { LANG, S } from '../strings';
+import { LANG, S, keyName } from '../strings';
 
 document.documentElement.lang = LANG;
 
@@ -23,6 +24,8 @@ const ICONS = {
   trash: '<path d="M2.75 4.5h10.5M6.25 4.5V2.75h3.5V4.5M4.25 4.5l.65 8.75h6.2l.65-8.75"/>',
   bolt: '<path d="M9.2 1 3 9h4l-1 6 6.4-8.2H8.3z"/>',
   card: '<rect x="1.75" y="3.5" width="12.5" height="9" rx="1.25"/><path d="M1.75 6.5h12.5M4.25 10h2.5"/>',
+  keyboard: '<rect x="1.5" y="4" width="13" height="8" rx="1.5"/><path d="M4 6.6h.01M6.6 6.6h.01M9.3 6.6h.01M12 6.6h.01M4 9.4h.01M12 9.4h.01M6.5 9.4h3"/>',
+  undo: '<path d="M3 8a5 5 0 1 0 1.6-3.67"/><path d="M3 2.75v2.6h2.6"/>',
   edit: '<path d="M10.6 2.9 13.1 5.4 5.6 12.9 2.75 13.25 3.1 10.4z"/><path d="m9.2 4.3 2.5 2.5"/>',
   bookmark: '<path d="M4.25 2.5h7.5v11L8 10.75 4.25 13.5z"/>',
   puzzle: '<path d="M2.75 5.75h2.6a1.6 1.6 0 1 1 3.15 0h2.75v2.6a1.6 1.6 0 1 1 0 3.15v2H2.75z"/>',
@@ -574,6 +577,51 @@ function autofill(): void {
   section('autofill', S.setAutofill, 'card', S.afNote, options, make('div', 'subhead', S.afAddresses), addressList, addressEditor.form, make('div', 'subhead', S.afCards), cardList, cardEditor.form, make('p', 'section-note is-after', S.afCardLimit));
 }
 
+function shortcuts(): void {
+  const list = card();
+  list.id = 'key-list';
+  let listKey = '';
+  updaters.push((next) => {
+    const key = JSON.stringify([next.keys, next.keyRecording, next.keyNote]);
+    if (key === listKey) return;
+    listKey = key;
+    list.replaceChildren(
+      ...next.keys.map((entry) => {
+        const row = make('div', 'row is-tight');
+        row.dataset.key = entry.id;
+        const note = next.keyNote && next.keyNote.id === entry.id ? (next.keyNote.kind === 'taken' ? S.keyTaken(S.keyNames[next.keyNote.other] ?? next.keyNote.other) : S.keyInvalid) : '';
+        const text = textBox(S.keyNames[entry.id] ?? entry.id, note || undefined);
+        if (note) text.lastElementChild?.classList.add('is-warning');
+        const recording = next.keyRecording === entry.id;
+        const button = make('button', recording ? 'button key-button is-recording' : 'button key-button', recording ? S.keyPress : keyName(comboLabel(entry.combo)));
+        button.type = 'button';
+        button.dataset.action = 'record';
+        button.addEventListener('click', () => void act(recording ? 'key-cancel' : 'key-record', entry.id));
+        row.append(text);
+        if (entry.custom) {
+          const reset = make('button', 'icon-button');
+          reset.type = 'button';
+          reset.title = S.keyReset;
+          reset.setAttribute('aria-label', S.keyReset);
+          reset.dataset.action = 'reset';
+          reset.append(icon('undo'));
+          reset.addEventListener('click', () => void act('key-reset', entry.id));
+          row.append(reset);
+        }
+        row.append(button);
+        return row;
+      }),
+    );
+  });
+  const resetRow = make('div', 'row');
+  const resetAll = make('button', 'button', S.keyResetAll);
+  resetAll.type = 'button';
+  resetAll.id = 'key-reset-all';
+  resetAll.addEventListener('click', () => void act('key-reset-all'));
+  resetRow.append(textBox(S.keyResetAll, S.keyResetAllHint), resetAll);
+  section('tasten', S.setKeys, 'keyboard', S.keysNote, list, make('p', 'section-note is-after', S.keysHint), card(resetRow));
+}
+
 function ioNote(scope: 'bookmarks' | 'passwords'): HTMLParagraphElement {
   const note = make('p', 'section-note io-note');
   note.id = `io-note-${scope}`;
@@ -948,6 +996,7 @@ autofill();
 bookmarks();
 data();
 extensions();
+shortcuts();
 tools();
 about();
 watchSections();

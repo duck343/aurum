@@ -399,6 +399,20 @@ button.row:focus-visible {
   gap: 6px;
 }
 
+.key-button {
+  min-width: 132px;
+  font-variant-numeric: tabular-nums;
+}
+
+.key-button.is-recording {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.row-hint.is-warning {
+  color: var(--danger);
+}
+
 .engine-own {
   padding: 0 8px 0 0;
 }

@@ -1,7 +1,8 @@
 import { app, type BaseWindow, type Session, type WebContents } from 'electron';
 import { existsSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { LanguageChoice, SettingsState, TabGroup, ThemeChoice, UpdateState } from '../shared/types';
+import { KEY_ACTIONS, Keymap, cleanKeys } from '../shared/keys';
+import type { KeyEntry, KeyNote, LanguageChoice, SettingsState, TabGroup, ThemeChoice, UpdateState } from '../shared/types';
 import type { AgentPages } from './agent-pages';
 import { Autofill } from './autofill';
 import { automationHandlers } from './automation';
@@ -94,7 +95,7 @@ export class Hub {
   readonly closed: TabSnapshot[] = [];
   private readonly zoom = new Map<string, number>(Object.entries(readJson<Record<string, number>>(ZOOM_FILE, {})).filter(([, value]) => typeof value === 'number' && value >= 0.25 && value <= 5));
   readonly hiddenTiles = new Set<string>(readJson<{ hidden?: string[] }>(TILES_FILE, {}).hidden ?? []);
-  private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string; updates?: boolean; spelling?: boolean; downloadDir?: string; downloadAsk?: boolean; danger?: boolean; engines?: unknown; clearOnExit?: { history?: boolean; site?: boolean; cache?: boolean } }>(SETTINGS_FILE, {});
+  private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string; updates?: boolean; spelling?: boolean; downloadDir?: string; downloadAsk?: boolean; danger?: boolean; engines?: unknown; keys?: unknown; clearOnExit?: { history?: boolean; site?: boolean; cache?: boolean } }>(SETTINGS_FILE, {});
   customEngines: Engine[] = this.loadEngines();
   engine = setEngine(this.saved.engine ?? 'brave');
   theme: ThemeChoice = this.saved.theme === 'light' || this.saved.theme === 'dark' ? this.saved.theme : 'system';
@@ -102,6 +103,10 @@ export class Hub {
   updates = this.saved.updates !== false;
   spelling = this.saved.spelling !== false;
   danger = this.saved.danger !== false;
+  readonly keymap = new Keymap(cleanKeys(this.saved.keys));
+  keyRecording: string | null = null;
+  keyNote: KeyNote | null = null;
+  private keyTimer: NodeJS.Timeout | null = null;
   clearOnExit = { history: this.saved.clearOnExit?.history === true, site: this.saved.clearOnExit?.site === true, cache: this.saved.clearOnExit?.cache === true };
   downloadDir = typeof this.saved.downloadDir === 'string' ? this.saved.downloadDir : '';
   downloadAsk = this.saved.downloadAsk === true;
@@ -279,7 +284,46 @@ export class Hub {
   }
 
   saveSettings(): void {
-    writeJson(SETTINGS_FILE, { engine: this.engine, mcp: this.mcpStatus !== 'off', theme: this.theme, restore: this.restore, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, language: this.language, updates: this.updates, spelling: this.spelling, downloadDir: this.downloadDir, downloadAsk: this.downloadAsk, danger: this.danger, clearOnExit: this.clearOnExit, engines: this.customEngines.map(({ name, url, keyword }) => ({ name, url, keyword })) });
+    writeJson(SETTINGS_FILE, { engine: this.engine, mcp: this.mcpStatus !== 'off', theme: this.theme, restore: this.restore, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, language: this.language, updates: this.updates, spelling: this.spelling, downloadDir: this.downloadDir, downloadAsk: this.downloadAsk, danger: this.danger, clearOnExit: this.clearOnExit, keys: this.keymap.custom, engines: this.customEngines.map(({ name, url, keyword }) => ({ name, url, keyword })) });
+  }
+
+  keyEntries(): KeyEntry[] {
+    const custom = this.keymap.custom;
+    return KEY_ACTIONS.map((action) => ({ id: action.id, combo: this.keymap.comboFor(action.id), custom: !!custom[action.id] }));
+  }
+
+  recordKey(id: string | null): void {
+    if (this.keyTimer) clearTimeout(this.keyTimer);
+    this.keyTimer = null;
+    this.keyRecording = id && KEY_ACTIONS.some((action) => action.id === id) ? id : null;
+    if (this.keyRecording) {
+      this.keyNote = null;
+      this.keyTimer = setTimeout(() => {
+        this.keyRecording = null;
+        this.pushAll();
+      }, 15000);
+      this.keyTimer.unref();
+    }
+  }
+
+  assignKey(combo: string): void {
+    const id = this.keyRecording;
+    if (!id) return;
+    const result = this.keymap.set(id, combo);
+    this.recordKey(null);
+    if (result === 'ok') {
+      this.keyNote = null;
+      this.saveSettings();
+    } else {
+      this.keyNote = result === 'invalid' ? { id, kind: 'invalid', other: '' } : { id, kind: 'taken', other: result.taken };
+    }
+  }
+
+  resetKey(id?: string): void {
+    this.recordKey(null);
+    this.keyNote = null;
+    this.keymap.reset(id);
+    this.saveSettings();
   }
 
   private loadEngines(): Engine[] {
