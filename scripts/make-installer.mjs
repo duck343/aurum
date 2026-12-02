@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { copyFileSync, createReadStream, existsSync, statSync } from 'node:fs';
+import { copyFileSync, createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ARCHES, archFromArgs, buildApp, root, run } from './app-build.mjs';
 
@@ -19,4 +19,15 @@ run(join(host, 'aurum-pack.exe'), [target.appDir, stub, out, level]);
 if (arch === 'arm64') copyFileSync(out, join(root, 'release', 'Aurum-Setup.exe'));
 const hash = createHash('sha256');
 await new Promise((resolve, reject) => createReadStream(out).on('data', (chunk) => hash.update(chunk)).on('end', resolve).on('error', reject));
-console.log(`${out}\n${statSync(out).size} bytes\nSHA-256 ${hash.digest('hex')}`);
+const digest = hash.digest('hex');
+const size = statSync(out).size;
+const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
+const feedFile = join(root, 'release', 'latest.json');
+const feed = { version, files: {} };
+try {
+  const old = JSON.parse(readFileSync(feedFile, 'utf8'));
+  if (old.version === version && old.files && typeof old.files === 'object') feed.files = old.files;
+} catch {}
+feed.files[arch] = { url: `https://github.com/duck343/aurum/releases/download/v${version}/Aurum-Setup-${arch}.exe`, sha256: digest, size };
+writeFileSync(feedFile, JSON.stringify(feed, null, 2) + '\n');
+console.log(`${out}\n${size} bytes\nSHA-256 ${digest}\n${feedFile}`);
