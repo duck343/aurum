@@ -88,6 +88,25 @@ protocol.registerSchemesAsPrivileged([
 
 let hub: Hub | null = null;
 let store: DataStore | null = null;
+let exitSession: Electron.Session | null = null;
+let exitCleared = false;
+const EXIT_CLEAR_LIMIT_MS = 4000;
+
+function exitClearWanted(): boolean {
+  const want = hub?.clearOnExit;
+  return !exitCleared && !isPrivate && !!want && (want.history || want.site || want.cache);
+}
+
+async function clearForExit(): Promise<void> {
+  if (!exitClearWanted()) return;
+  exitCleared = true;
+  const want = hub!.clearOnExit;
+  const jobs: Array<Promise<unknown>> = [];
+  if (want.history && store) jobs.push(store.historyClear().catch(() => {}));
+  if (want.site && exitSession) jobs.push(exitSession.clearStorageData().catch(() => {}));
+  if ((want.cache || want.site) && exitSession) jobs.push(exitSession.clearCache().catch(() => {}));
+  await Promise.race([Promise.all(jobs), new Promise<void>((resolve) => setTimeout(resolve, EXIT_CLEAR_LIMIT_MS))]);
+}
 
 function dataPort(source: DataStore): DataPort {
   return {
@@ -129,9 +148,18 @@ if (!app.requestSingleInstanceLock()) {
     contents.on('will-attach-webview', (event) => event.preventDefault());
   });
   app.on('window-all-closed', () => {
-    const closing = store ? store.close().catch(() => {}) : Promise.resolve();
-    const limit = new Promise<void>((resolve) => setTimeout(resolve, 1500));
-    void Promise.race([closing, limit]).finally(() => app.quit());
+    void clearForExit()
+      .then(() => {
+        const closing = store ? store.close().catch(() => {}) : Promise.resolve();
+        const limit = new Promise<void>((resolve) => setTimeout(resolve, 1500));
+        return Promise.race([closing, limit]);
+      })
+      .finally(() => app.quit());
+  });
+  app.on('will-quit', (event) => {
+    if (!exitClearWanted()) return;
+    event.preventDefault();
+    void clearForExit().finally(() => app.quit());
   });
 
   void app.whenReady().then(() => {
@@ -143,6 +171,7 @@ if (!app.requestSingleInstanceLock()) {
     const privateSession = isPrivate ? pageSession : session.fromPartition('aurum-private-tabs');
     if (isPrivate) removeOwnProfileOnQuit();
     else setTimeout(sweepPrivate, 5000).unref();
+    exitSession = isPrivate ? null : pageSession;
     const favicons = new FaviconCache(pageSession);
     app.on('web-contents-created', (_event, contents) => {
       if (contents.session !== pageSession) return;

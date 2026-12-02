@@ -1091,6 +1091,7 @@ export class Shell implements HubWindow {
       engine: this.hub.engine,
       theme: this.hub.theme,
       restore: this.hub.restore,
+      clearOnExit: { ...this.hub.clearOnExit },
       danger: this.hub.danger,
       spelling: this.hub.spelling,
       sleep: this.hub.sleep,
@@ -1149,6 +1150,8 @@ export class Shell implements HubWindow {
       this.hub.language = value;
     } else if (key === 'restore' && typeof value === 'boolean') {
       this.hub.restore = value;
+    } else if ((key === 'exitHistory' || key === 'exitSite' || key === 'exitCache') && typeof value === 'boolean') {
+      this.hub.clearOnExit[key === 'exitHistory' ? 'history' : key === 'exitSite' ? 'site' : 'cache'] = value;
     } else if (key === 'danger' && typeof value === 'boolean') {
       this.hub.danger = value;
     } else if (key === 'autofill' && typeof value === 'boolean') {

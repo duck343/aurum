@@ -693,7 +693,12 @@ function data(): void {
     cacheHint.textContent = S.dataCacheHint(next.cacheMB);
   });
   cacheRow.append(cacheText, cacheButton);
-  section('daten', S.setData, 'data', null, card(historyRow, cacheRow, siteRow));
+  const onExit = card(
+    switchRow('exit-history', S.exitHistoryTitle, S.exitHistoryHint, 'exitHistory', (next) => next.clearOnExit.history),
+    switchRow('exit-site', S.exitSiteTitle, S.exitSiteHint, 'exitSite', (next) => next.clearOnExit.site),
+    switchRow('exit-cache', S.exitCacheTitle, S.exitCacheHint, 'exitCache', (next) => next.clearOnExit.cache),
+  );
+  section('daten', S.setData, 'data', null, card(historyRow, cacheRow, siteRow), make('div', 'subhead', S.exitTitle), onExit);
 }
 
 function extensions(): void {
