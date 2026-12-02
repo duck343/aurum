@@ -108,7 +108,7 @@ const server = new McpServer(
   { name: 'aurum', version: '0.4.0' },
   {
     instructions:
-      "Aurum is the user's own Chromium browser with their logins and a built-in ad and tracker blocker. To read or extract data from pages (one or many), use aurum_fetch first: it loads pages invisibly and in parallel, skips images, media and fonts, and returns only text, links, HTML or the result of a JavaScript expression, without opening tabs or disturbing the user. Sites treat it as a normal browser, not a bot. Use aurum_open, aurum_read and aurum_act only when you must click, type or log in, and aurum_eval to pull structured data from an open tab.",
+      "Aurum is the user's own Chromium browser with their logins and a built-in ad and tracker blocker. To read or extract data from pages (one or many), use aurum_fetch first: it loads pages invisibly and in parallel, skips images, media and fonts, and returns only text, links, HTML or the result of a JavaScript expression, without opening tabs or disturbing the user. Sites treat it as a normal browser, not a bot. Use aurum_open, aurum_read and aurum_act only when you must click, type or log in, and aurum_eval to pull structured data from an open tab. Sites where the user is already signed in stay signed in, but Aurum never fills saved passwords into tabs you drive or into aurum_fetch pages; if a site asks for a password, tell the user to sign in themselves. The settings page, private tabs and local files are not reachable through this server.",
   },
 );
 const tabId = z.number().int().optional().describe('Tab id from aurum_tabs; default is the active tab of the focused window.');

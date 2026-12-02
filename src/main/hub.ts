@@ -3,7 +3,7 @@ import { existsSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { KEY_ACTIONS, Keymap, cleanKeys } from '../shared/keys';
 import type { KeyEntry, KeyNote, LanguageChoice, SettingsState, TabGroup, ThemeChoice, UpdateState } from '../shared/types';
-import type { AgentPages } from './agent-pages';
+import { agentDrives, clearPasswordFields, noteAgent, type AgentPages } from './agent-pages';
 import { Autofill } from './autofill';
 import { automationHandlers } from './automation';
 import { ControlServer, type ControlStatus } from './control';
@@ -135,7 +135,7 @@ export class Hub {
   constructor(pageSession: Session, readonly shields: ShieldRules, mcpForced: boolean) {
     shields.onChange(() => this.pushAll());
     this.downloads = new Downloads(pageSession, () => this.pushAll(), () => ({ dir: this.downloadsDir(), ask: this.downloadAsk }));
-    this.vault = new PasswordVault(pageSession, () => this.pushAll());
+    this.vault = new PasswordVault(pageSession, () => this.pushAll(), agentDrives);
     this.autofill = new Autofill(pageSession, () => this.mcpStatus !== 'connected');
     this.control = new ControlServer(
       automationHandlers({
@@ -159,6 +159,12 @@ export class Hub {
         },
         windowOf: (tab) => this.ownerOf(tab)?.win.id ?? null,
         agent: () => this.agent,
+        hold: async (wc) => {
+          if (!noteAgent(wc) || !this.vault.filledIn(wc.id)) return;
+          await clearPasswordFields(wc);
+          await new Promise<void>((resolve) => setTimeout(resolve, 150));
+          await clearPasswordFields(wc);
+        },
         openWindow: (url) => {
           const made = this.openWindow({ startUrl: url });
           if (!made) throw new Error('Fenster konnte nicht geoeffnet werden');

@@ -8,6 +8,44 @@ const MAX_VALUE = 200000;
 
 export const agentContents = new Set<number>();
 
+const DRIVEN_HOLD_MS = 5 * 60 * 1000;
+const driven = new Map<number, number>();
+const CLEAR_PASSWORDS = `(() => {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+  for (const field of document.querySelectorAll('input[type=password]')) {
+    if (!field.value) continue;
+    if (setter) setter.call(field, '');
+    else field.value = '';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+})()`;
+
+export function agentDrives(id: number): boolean {
+  return agentContents.has(id) || driven.has(id);
+}
+
+export function noteAgent(wc: WebContents): boolean {
+  const id = wc.id;
+  const fresh = !driven.has(id);
+  driven.set(id, Date.now());
+  if (fresh) {
+    const release = () => {
+      if (Date.now() - (driven.get(id) ?? 0) <= DRIVEN_HOLD_MS) return;
+      driven.delete(id);
+      wc.off('did-navigate', release);
+    };
+    wc.on('did-navigate', release);
+    wc.once('destroyed', () => driven.delete(id));
+  }
+  return fresh;
+}
+
+export async function clearPasswordFields(wc: WebContents): Promise<void> {
+  if (wc.isDestroyed()) return;
+  await Promise.all(wc.mainFrame.framesInSubtree.map((frame) => frame.executeJavaScript(CLEAR_PASSWORDS).catch(() => {})));
+}
+
 export interface AgentDispatcher {
   lighten(webContentsId: number, on: boolean): void;
   forget(webContentsId: number): void;

@@ -14,6 +14,7 @@ const AUTH_TIMEOUT_MS = 3000;
 export class ControlServer {
   private server: Server | null = null;
   private readonly clients = new Set<Socket>();
+  private readonly waiting = new Set<Socket>();
   private token = Buffer.alloc(0);
   private readonly file = storeBuild ? path.join(sharedDir, 'mcp.json') : path.join(app.getPath('userData'), 'mcp.json');
 
@@ -43,8 +44,10 @@ export class ControlServer {
   }
 
   stop(): void {
-    for (const client of this.clients) client.destroy();
+    this.token = Buffer.alloc(0);
+    for (const client of [...this.clients, ...this.waiting]) client.destroy();
     this.clients.clear();
+    this.waiting.clear();
     this.server?.close();
     this.server = null;
     try {
@@ -56,6 +59,7 @@ export class ControlServer {
   private accept(socket: Socket): void {
     let authed = false;
     let buffer = '';
+    this.waiting.add(socket);
     socket.setEncoding('utf8');
     const send = (message: unknown) => {
       if (!socket.destroyed) socket.write(`${JSON.stringify(message)}\n`);
@@ -82,12 +86,13 @@ export class ControlServer {
         }
         if (!authed) {
           const offered = typeof message.token === 'string' ? Buffer.from(message.token) : Buffer.alloc(0);
-          if (offered.length !== this.token.length || !timingSafeEqual(offered, this.token)) {
+          if (this.token.length === 0 || offered.length !== this.token.length || !timingSafeEqual(offered, this.token)) {
             socket.destroy();
             return;
           }
           authed = true;
           clearTimeout(timer);
+          this.waiting.delete(socket);
           this.clients.add(socket);
           send({ ok: true, hello: { name: 'Aurum', version: app.getVersion() } });
           this.onStatus(this.status);
@@ -107,6 +112,7 @@ export class ControlServer {
     });
     socket.on('close', () => {
       clearTimeout(timer);
+      this.waiting.delete(socket);
       if (this.clients.delete(socket)) this.onStatus(this.status);
     });
     socket.on('error', () => {});

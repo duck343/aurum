@@ -4,10 +4,10 @@ import { statSync } from 'node:fs';
 import path from 'node:path';
 import type { AgentPages, FetchOptions } from './agent-pages';
 import type { ControlHandler } from './control';
-import { ERROR_URL, resolveInput } from './navigation';
+import { ERROR_URL, START_URL, resolveInput } from './navigation';
 
 function allowed(url: string): string {
-  if (/^(https?:|app:\/\/aurum\/pages\/)/i.test(url) || url === 'about:blank') return url;
+  if (/^https?:/i.test(url) || url === 'about:blank' || url === START_URL) return url;
   throw new Error('Nur http- und https-Adressen; lokale Dateien und andere Schemas sind per MCP gesperrt');
 }
 import type { Tab } from './tabs';
@@ -226,6 +226,7 @@ export interface AutomationHost {
   focusWindow(id: number): boolean;
   closeWindow(id: number): boolean;
   agent(): AgentPages | null;
+  hold(contents: WebContents): Promise<void>;
 }
 
 interface Step {
@@ -258,12 +259,19 @@ export function automationHandlers(host: AutomationHost): Record<string, Control
   const pick = (value: unknown): Tab => {
     const tab = typeof value === 'number' ? host.byId(value) : host.current();
     if (!tab) throw new Error('Tab nicht gefunden');
+    if (tab.isPrivate) throw new Error('Private Tabs sind per MCP gesperrt');
     tab.ensureView();
     return tab;
   };
   const contents = (tab: Tab): WebContents => {
     const wc = tab.contents;
     if (!wc) throw new Error('Tab ist nicht geladen');
+    return wc;
+  };
+  const page = async (tab: Tab): Promise<WebContents> => {
+    const wc = contents(tab);
+    if (tab.isSettings) throw new Error('Die Einstellungen sind per MCP gesperrt');
+    await host.hold(wc);
     return wc;
   };
   const brief = (tab: Tab) => ({ id: tab.id, title: tab.pageTitle, url: tab.pageUrl, window: host.windowOf(tab), ...(tab.currentUrl.startsWith(ERROR_URL) ? { error: tab.pageTitle || 'Seite nicht erreichbar' } : {}) });
@@ -283,7 +291,7 @@ export function automationHandlers(host: AutomationHost): Record<string, Control
   };
 
   const step = async (tab: Tab, raw: Step): Promise<string> => {
-    const wc = contents(tab);
+    const wc = await page(tab);
     switch (raw.action) {
       case 'click': {
         const done = await click(wc, targetOf(raw));
@@ -372,7 +380,7 @@ export function automationHandlers(host: AutomationHost): Record<string, Control
   };
 
   const shot = async (tab: Tab, params: Record<string, unknown>) => {
-    const wc = contents(tab);
+    const wc = await page(tab);
     if (wc.isLoading()) await settle(wc);
     let image = await host.capture(tab);
     const width = Math.max(320, Math.min(typeof params.max_width === 'number' ? params.max_width : 1280, 2560));
@@ -384,18 +392,20 @@ export function automationHandlers(host: AutomationHost): Record<string, Control
     tabs: async () => {
       const current = host.current();
       const actives = new Set(host.windows().map((window) => window.current));
-      return host.list().map((tab) => ({ ...brief(tab), active: tab === current, shown: actives.has(tab), pinned: tab.pinned }));
+      return host.list().filter((tab) => !tab.isPrivate).map((tab) => ({ ...brief(tab), active: tab === current, shown: actives.has(tab), pinned: tab.pinned }));
     },
     open: async (params) => {
       if (typeof params.input !== 'string' || !params.input.trim()) throw new Error('input fehlt');
       const target = allowed(resolveInput(params.input));
+      if (params.in_place === true) pick(undefined);
       const tab = params.new_window === true ? host.openWindow(target) : params.in_place === true ? await host.open(target, false, true) : await host.open(target, true, params.show === true);
+      await host.hold(contents(tab));
       await settle(contents(tab));
       return brief(tab);
     },
     read: async (params) => {
       const tab = pick(params.tab);
-      const wc = contents(tab);
+      const wc = await page(tab);
       if (wc.isLoading()) await settle(wc);
       const mode = params.mode === 'text' || params.mode === 'elements' ? params.mode : 'both';
       const wanted = typeof params.max_chars === 'number' ? params.max_chars : 6000;
@@ -426,7 +436,7 @@ export function automationHandlers(host: AutomationHost): Record<string, Control
         }
       }
       const result: Record<string, unknown> = { ok: !failed, steps: lines, ...brief(tab) };
-      if (params.snapshot === true && tab.contents) Object.assign(result, await run(tab.contents, collectScript(120)));
+      if (params.snapshot === true && tab.contents && !tab.isSettings) Object.assign(result, await run(tab.contents, collectScript(120)));
       return result;
     },
     screenshot: async (params) => {
@@ -442,15 +452,16 @@ export function automationHandlers(host: AutomationHost): Record<string, Control
         focused: window.focused,
         private: window.private,
         bounds: window.bounds,
-        active: window.current.id,
-        tabs: window.tabs.map((tab) => brief(tab)),
+        active: window.current.isPrivate ? null : window.current.id,
+        tabs: window.tabs.filter((tab) => !tab.isPrivate).map((tab) => brief(tab)),
       })),
     window: async (params) => {
       const action = params.action;
       const input = typeof params.input === 'string' && params.input.trim() ? resolveInput(params.input) : null;
       if (action === 'open') {
-        const tab = host.openWindow(input ?? resolveInput(''));
+        const tab = host.openWindow(allowed(input ?? resolveInput('')));
         const wc = tab.contents;
+        if (wc) await host.hold(wc);
         if (wc && input) await settle(wc);
         return { opened: host.windowOf(tab), tab: brief(tab) };
       }
@@ -491,7 +502,7 @@ export function automationHandlers(host: AutomationHost): Record<string, Control
     },
     eval: async (params) => {
       const tab = pick(params.tab);
-      const wc = contents(tab);
+      const wc = await page(tab);
       if (wc.isLoading()) await settle(wc);
       if (typeof params.expression !== 'string' || !params.expression.trim()) throw new Error('expression fehlt');
       const code = `(async () => { const value = await (async () => (${params.expression}))(); const json = JSON.stringify(value === undefined ? null : value, (k, v) => (v instanceof Element ? v.outerHTML.slice(0, 2000) : v instanceof NodeList || v instanceof HTMLCollection ? Array.from(v) : v)); return json === undefined ? 'null' : json; })()`;

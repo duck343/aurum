@@ -1,4 +1,4 @@
-import { clipboard, ipcMain, safeStorage, type Session, type WebFrameMain } from 'electron';
+import { clipboard, ipcMain, safeStorage, type Session, type WebContents, type WebFrameMain } from 'electron';
 import { randomInt, randomUUID } from 'node:crypto';
 import { PAGE_CHANNEL } from '../shared/page';
 import type { PasswordEntry, PasswordOffer } from '../shared/types';
@@ -83,10 +83,12 @@ export class PasswordVault {
   private readonly data: Data;
   private readonly offers = new Map<number, Pending>();
   private nextOffer = 1;
+  private readonly filled = new Set<number>();
 
   constructor(
     private readonly session: Session,
     private readonly onChange: (webContentsId: number) => void,
+    private readonly withheld: (webContentsId: number) => boolean = () => false,
   ) {
     const raw = readJson<Partial<Data>>(FILE, {});
     this.data = {
@@ -115,17 +117,19 @@ export class PasswordVault {
     });
 
     ipcMain.handle(PAGE_CHANNEL.fill, (event) => {
-      if (event.sender.session !== this.session || !this.available || !this.data.fill) return null;
+      if (event.sender.session !== this.session || !this.available || !this.data.fill || this.withheld(event.sender.id)) return null;
       const origin = loginOrigin(event.senderFrame);
       if (!origin) return null;
       const best = this.data.items.filter((item) => item.origin === origin).sort((a, b) => b.used - a.used)[0];
       if (!best) return null;
       const password = this.reveal(best);
-      return password === null ? null : { username: best.username, password };
+      if (password === null) return null;
+      this.noteFilled(event.sender);
+      return { username: best.username, password };
     });
 
     ipcMain.handle(PAGE_CHANNEL.logins, (event) => {
-      if (event.sender.session !== this.session || !this.available) return [];
+      if (event.sender.session !== this.session || !this.available || this.withheld(event.sender.id)) return [];
       const origin = loginOrigin(event.senderFrame);
       if (!origin) return [];
       return this.data.items
@@ -135,7 +139,7 @@ export class PasswordVault {
     });
 
     ipcMain.handle(PAGE_CHANNEL.login, (event, id: unknown) => {
-      if (event.sender.session !== this.session || !this.available || typeof id !== 'string') return null;
+      if (event.sender.session !== this.session || !this.available || typeof id !== 'string' || this.withheld(event.sender.id)) return null;
       const origin = loginOrigin(event.senderFrame);
       const item = origin ? this.data.items.find((entry) => entry.id === id && entry.origin === origin) : undefined;
       if (!item) return null;
@@ -143,8 +147,25 @@ export class PasswordVault {
       if (password === null) return null;
       item.used = Date.now();
       this.save();
+      this.noteFilled(event.sender);
       return { username: item.username, password };
     });
+  }
+
+  filledIn(webContentsId: number): boolean {
+    return this.filled.has(webContentsId);
+  }
+
+  private noteFilled(contents: WebContents): void {
+    const id = contents.id;
+    if (this.filled.has(id)) return;
+    this.filled.add(id);
+    const forget = () => {
+      this.filled.delete(id);
+      if (!contents.isDestroyed()) contents.off('did-navigate', forget);
+    };
+    contents.once('did-navigate', forget);
+    contents.once('destroyed', forget);
   }
 
   get available(): boolean {
