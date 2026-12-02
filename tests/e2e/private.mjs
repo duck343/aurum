@@ -67,6 +67,12 @@ try {
   const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await sleep(500);
+  await app.evaluate(() => {
+    const w = globalThis.aurumDebug.hub.windows[0];
+    w.setSetting('dense', true);
+    w.setSetting('theme', 'dark');
+    w.setSetting('spelling', false);
+  });
   await ui.click('#menu-toggle');
   check('Menue bietet privates Fenster', (await ui.textContent('#menu-private'))?.startsWith('Neues privates Fenster'));
   check('Strg+Umschalt+N steht beim privaten Tab', (await ui.textContent('#menu-private-tab'))?.includes('Strg+Umschalt+N'));
@@ -78,6 +84,7 @@ try {
   if (dir) {
     const settings = JSON.parse(readFileSync(join(tmpdir(), dir, 'settings.json'), 'utf8'));
     check('Privates Fenster uebernimmt Suchmaschine, ohne MCP und ohne Wiederherstellen', settings.engine && settings.mcp === false && settings.restore === false, JSON.stringify(settings));
+    check('Privates Fenster uebernimmt kompakte Tableiste, Design und Rechtschreibung', settings.dense === true && settings.theme === 'dark' && settings.spelling === false, JSON.stringify(settings));
   }
   if (proc) {
     execFileSync('taskkill', ['/PID', String(proc.pid), '/T', '/F']);
@@ -86,11 +93,13 @@ try {
 
   const privDir = join(tmpdir(), `aurum-private-${randomUUID()}`);
   mkdirSync(privDir);
-  writeFileSync(join(privDir, 'settings.json'), JSON.stringify({ engine: 'duckduckgo', restore: false, mcp: false }));
+  writeFileSync(join(privDir, 'settings.json'), JSON.stringify({ engine: 'duckduckgo', restore: false, mcp: false, dense: true }));
   direct = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${privDir}`, '--aurum-private', '--aurum-test-offscreen'], cwd: root, colorScheme: null });
   const pui = await waitFor(() => direct.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await pui.waitForSelector('#address');
   check('Abzeichen "Privat" sichtbar', await waitFor(async () => (await pui.isVisible('#private-badge')) && (await pui.textContent('#private-badge')) === 'Privat'));
+  const privateSide = await waitFor(() => pui.evaluate(() => (document.body.classList.contains('is-dense') ? Math.round(document.querySelector('.tabs .tab').getBoundingClientRect().height) : 0)));
+  check('Privates Fenster zeigt die kompakte Tableiste', privateSide === 30, String(privateSide));
   await pui.click('#address');
   await pui.fill('#address', site);
   await pui.press('#address', 'Enter');

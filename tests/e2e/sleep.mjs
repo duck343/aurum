@@ -64,8 +64,10 @@ try {
   check('Einschalten speichert tabSleep', await waitFor(() => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).tabSleep === true, 4000));
   await settingsOn.click('#sleep-5');
   check('Zeitauswahl speichert 5 Minuten', await waitFor(() => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).sleepMinutes === 5, 4000));
+  await ui.click('#tabs .tab:nth-child(2)');
   check('Inaktiver Tab schlaeft nach der Wartezeit (Prozess freigegeben)', await waitFor(async () => !(await liveUrls()).includes(`${site}/zwei`), 8000), JSON.stringify(await liveUrls()));
-  check('Aktiver Tab bleibt wach', (await liveUrls()).includes(`${site}/drei`));
+  await sleep(3500);
+  check('Aktiver Tab bleibt wach', (await liveUrls()).includes(`${site}/drei`), JSON.stringify(await liveUrls()));
   const titles = await ui.$$eval('#tabs .tab', (nodes) => nodes.map((n) => n.textContent));
   check('Schlafender Tab bleibt in der Leiste mit Titel', titles.length === 3 && titles.some((t) => t.includes('/zwei')), JSON.stringify(titles));
   await ui.click('#tabs .tab:nth-child(1)');

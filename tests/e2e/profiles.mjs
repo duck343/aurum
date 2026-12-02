@@ -43,6 +43,10 @@ const processes = (id) => {
   const out = execFileSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter "Name='electron.exe'" | Where-Object { $_.CommandLine -match '--aurum-profile=${id}' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.ProcessId }`], { encoding: 'utf8' });
   return out.split(/\r?\n/).map((line) => Number(line.trim())).filter(Boolean);
 };
+const mainProcesses = () => {
+  const out = execFileSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter "Name='electron.exe'" | Where-Object { $_.CommandLine -like '*--user-data-dir=${profile}*' -and $_.CommandLine -notmatch '--aurum-profile=' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.ProcessId }`], { encoding: 'utf8' });
+  return out.split(/\r?\n/).map((line) => Number(line.trim())).filter(Boolean);
+};
 const kill = (pid) => {
   try {
     execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
@@ -114,7 +118,7 @@ try {
   check('Ohne weitere Profile gibt es keine Kennzeichnung', (await badge(main.ui)).hidden && (start.title === 'Aurum' || /- Aurum$/.test(start.title)), JSON.stringify(start.title));
   check('Menue hat den Eintrag Profile', (await main.ui.textContent('#menu-profiles'))?.trim() === 'Profile');
 
-  const settings = await openSettings(main.app);
+  let settings = await openSettings(main.app);
   check('Menuebefehl oeffnet den Abschnitt Profile', await waitFor(() => settings.evaluate(() => location.hash === '#profile')));
   const first = await rows(settings);
   check('Liste zeigt nur das Standardprofil als dieses Fenster', first.length === 1 && first[0].id === 'main' && first[0].current && !first[0].open && !first[0].remove && first[0].placeholder === 'Standard', JSON.stringify(first));
@@ -197,6 +201,34 @@ try {
   await sleep(4000);
   const running = processes(id);
   check('Nochmal oeffnen startet kein zweites Mal dasselbe Profil', running.length === 1, JSON.stringify(running));
+
+  await main.app.evaluate(({ app }) => {
+    globalThis.calledBack = 0;
+    app.on('second-instance', () => { globalThis.calledBack += 1; });
+  });
+  await theirs.click('.profile[data-id="main"] [data-action="open"]');
+  check('Aus dem Profil heraus meldet sich das laufende Standardprofil', await waitFor(() => main.app.evaluate(() => globalThis.calledBack === 1), 15000));
+  await sleep(2500);
+  const mains = mainProcesses();
+  check('Dabei entsteht kein zweites Standardprofil', mains.length === 1, JSON.stringify(mains));
+
+  await main.app.close();
+  main = null;
+  await waitFor(() => mainProcesses().length === 0, 10000);
+  await sleep(800);
+  await theirs.click('.profile[data-id="main"] [data-action="open"]');
+  const started = await waitFor(() => {
+    const list = mainProcesses();
+    return list.length ? list : null;
+  }, 15000);
+  check('Ist das Standardprofil zu, startet das Profil es neu', !!started, JSON.stringify(started));
+  await sleep(2500);
+  for (const pid of started ?? []) kill(pid);
+  await waitFor(() => mainProcesses().length === 0, 10000);
+  await sleep(800);
+  main = await launch([`--user-data-dir=${profile}`, feed]);
+  settings = await openSettings(main.app);
+  check('Standardprofil hat danach weiter beide Profile', (await rows(settings)).length === 2, JSON.stringify(await rows(settings)));
 
   await second.app.close();
   second = null;
