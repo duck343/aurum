@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-logo-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-logo-'));
 mkdirSync(outDir, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const checks = [];
@@ -17,7 +17,7 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail && !ok ? '  ' + detail : ''}`);
 };
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
 const shot = async (name) => {
   const data = await app.evaluate(async ({ desktopCapturer, BaseWindow }) => {
     const win = BaseWindow.getAllWindows()[0];
@@ -32,10 +32,10 @@ try {
     const theme = 'dark';
     await app.evaluate(({ nativeTheme }, t) => { nativeTheme.themeSource = t; }, theme);
     let ui;
-    for (let i = 0; i < 100 && !ui; i++) { ui = app.windows().find((p) => p.url() === 'app://bolt/index.html'); if (!ui) await sleep(100); }
+    for (let i = 0; i < 100 && !ui; i++) { ui = app.windows().find((p) => p.url() === 'app://aurum/index.html'); if (!ui) await sleep(100); }
     await ui.waitForSelector('#address');
     let start;
-    for (let i = 0; i < 100 && !start; i++) { start = app.windows().find((p) => p.url().startsWith('app://bolt/pages/start.html')); if (!start) await sleep(100); }
+    for (let i = 0; i < 100 && !start; i++) { start = app.windows().find((p) => p.url().startsWith('app://aurum/pages/start.html')); if (!start) await sleep(100); }
     await start.waitForSelector('.start-logo');
     check(`Startseite zeigt Logo (${theme})`, await start.evaluate(() => { const img = document.querySelector('.start-logo'); return img.complete && img.naturalWidth > 0; }));
     check(`Start-Tab zeigt Logo (${theme})`, await ui.evaluate(() => [...document.querySelectorAll('img.tab-logo')].some((img) => img.complete && img.naturalWidth > 0)));
@@ -44,7 +44,7 @@ try {
     await ui.click('#menu-toggle');
     await ui.click('#open-settings');
     let settings;
-    for (let i = 0; i < 100 && !settings; i++) { settings = app.windows().find((p) => p.url().startsWith('app://bolt/pages/settings.html')); if (!settings) await sleep(100); }
+    for (let i = 0; i < 100 && !settings; i++) { settings = app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')); if (!settings) await sleep(100); }
     await settings.evaluate(() => document.getElementById('ueber')?.scrollIntoView());
     await sleep(500);
     check(`Info-Seite zeigt Logo (${theme})`, await settings.evaluate(() => { const img = document.querySelector('.about-logo'); return !!img && img.complete && img.naturalWidth > 0; }));

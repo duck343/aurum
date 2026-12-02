@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-menu-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-menu-'));
 mkdirSync(outDir, { recursive: true });
 const checks = [];
 const check = (name, ok, detail = '') => {
@@ -34,7 +34,7 @@ const server = createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const site = `http://127.0.0.1:${server.address().port}/`;
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
 const shot = async (name) => {
   const data = await app.evaluate(async ({ desktopCapturer, BaseWindow }) => {
     const win = BaseWindow.getAllWindows()[0];
@@ -45,7 +45,7 @@ const shot = async (name) => {
   if (data) writeFileSync(join(outDir, name), Buffer.from(data, 'base64'));
 };
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await sleep(500);
   check('Start-Tab heisst Startseite und traegt das Logo', await waitFor(async () => (await ui.textContent('#tabs .tab'))?.includes('Startseite') && (await ui.$('#tabs .tab img.tab-logo'))));
@@ -127,7 +127,7 @@ try {
     wc.sendInputEvent({ type: 'keyDown', keyCode: 'Delete', modifiers: ['control', 'shift'] });
     wc.sendInputEvent({ type: 'keyUp', keyCode: 'Delete', modifiers: ['control', 'shift'] });
   }, site);
-  const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/settings.html')));
+  const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
   check('Strg+Umschalt+Entf oeffnet Einstellungen bei Daten', settings && settings.url().endsWith('#daten'), settings?.url());
   await waitFor(() => settings.evaluate(() => !!document.getElementById('ueber')));
   await settings.evaluate(() => document.getElementById('ueber').scrollIntoView());

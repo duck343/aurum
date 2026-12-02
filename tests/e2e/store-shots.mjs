@@ -23,11 +23,11 @@ async function waitFor(fn, timeout = 10000) {
 }
 const lang = process.argv[2] === 'en' ? 'en' : 'de';
 const work = mkdtempSync(join(tmpdir(), 'aurum-shots-'));
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen', `--bolt-lang=${lang}`], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen', `--aurum-lang=${lang}`], cwd: root, colorScheme: null });
 const shot = async (name) => {
   await sleep(500);
   const data = await app.evaluate(async ({ desktopCapturer, screen }) => {
-    const win = globalThis.boltDebug.hub.windows[0].win;
+    const win = globalThis.aurumDebug.hub.windows[0].win;
     const bounds = win.getBounds();
     const factor = screen.getDisplayMatching(bounds).scaleFactor;
     const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: Math.round(bounds.width * factor), height: Math.round(bounds.height * factor) } });
@@ -38,7 +38,7 @@ const shot = async (name) => {
   console.log(data ? `Bild ${lang}-${name}` : `kein Bild ${name}`);
 };
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await app.evaluate(({ nativeTheme, BaseWindow }) => {
     nativeTheme.themeSource = 'dark';
@@ -46,17 +46,17 @@ try {
   });
   await sleep(1500);
   await shot('1-start');
-  await ui.evaluate(() => window.bolt.command('palette'));
+  await ui.evaluate(() => window.aurum.command('palette'));
   await sleep(300);
   await ui.keyboard.type('120 km/h in mph');
   await shot('2-befehlsleiste');
   await ui.keyboard.press('Escape');
-  await app.evaluate(() => globalThis.boltDebug.hub.windows[0].openSettings('schutz'));
+  await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].openSettings('schutz'));
   await sleep(1200);
   await shot('3-schutz');
-  await app.evaluate(() => globalThis.boltDebug.hub.windows[0].openSettings('erweiterungen'));
+  await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].openSettings('erweiterungen'));
   await sleep(900);
-  const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/settings.html')));
+  const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
   await settings.evaluate((name) => {
     const box = document.getElementById('mcp-prompt');
     if (box) box.textContent = box.textContent.replace(/[A-Z]:\\[^"]*aurum-mcp\.mjs/g, name);
@@ -67,8 +67,8 @@ try {
     nativeTheme.themeSource = 'light';
   });
   await app.evaluate(() => {
-    const w = globalThis.boltDebug.hub.windows[0];
-    w.open('app://bolt/pages/start.html');
+    const w = globalThis.aurumDebug.hub.windows[0];
+    w.open('app://aurum/pages/start.html');
   });
   await sleep(1500);
   await shot('5-hell');

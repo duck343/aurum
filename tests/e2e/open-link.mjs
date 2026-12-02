@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const work = mkdtempSync(join(tmpdir(), 'bolt-open-link-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-open-link-'));
 const profile = join(work, 'p');
 const checks = [];
 const check = (name, ok, detail = '') => {
@@ -36,7 +36,7 @@ const server = createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
-const baseArgs = [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen', '--bolt-no-extensions'];
+const baseArgs = [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen', '--aurum-no-extensions'];
 const launch = (url) => electron.launch({ executablePath: require('electron'), args: url ? [...baseArgs, url] : baseArgs, cwd: root, colorScheme: null });
 const openFromOutside = (url) =>
   new Promise((resolve) => {
@@ -51,7 +51,7 @@ const openFromOutside = (url) =>
 const view = (app) =>
   app.evaluate(({ BaseWindow }) => {
     const win = BaseWindow.getAllWindows().sort((a, b) => a.id - b.id)[0];
-    const shell = globalThis.boltDebug.hub.windows.find((item) => item.win === win);
+    const shell = globalThis.aurumDebug.hub.windows.find((item) => item.win === win);
     const [width, height] = win.getContentSize();
     const tab = shell.currentTab();
     return {
@@ -84,7 +84,7 @@ try {
   check('Kaltstart mit Link oeffnet die Seite', state.url.startsWith(`${base}/kalt`), state.url);
   check('Kaltstart mit Link: Oberflaeche und Seite haben volle Groesse', painted(state), JSON.stringify(state));
 
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 10000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 10000);
   check('Oberflaeche geladen', !!ui);
 
   await openFromOutside(`${base}/laufend`);

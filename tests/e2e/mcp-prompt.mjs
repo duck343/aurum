@@ -28,12 +28,12 @@ async function waitFor(fn, timeout = 10000) {
   return null;
 }
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
-  await app.evaluate(() => globalThis.boltDebug.hub.windows[0].openSettings('werkzeuge'));
-  const page = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/settings.html')));
+  await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].openSettings('werkzeuge'));
+  const page = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
   check('Einstellungen offen', !!page);
   const title = await waitFor(() => page.evaluate(() => document.querySelector('#werkzeuge .section-title')?.textContent));
   check('Abschnitt heisst Aurum MCP', title === 'Aurum MCP', title);
@@ -61,7 +61,7 @@ try {
   check('Knopf bestaetigt Kopieren', (await waitFor(() => page.evaluate(() => document.getElementById('mcp-prompt-copy')?.classList.contains('is-done') && document.getElementById('mcp-prompt-copy')?.getAttribute('aria-label') === 'Kopiert'))) === true);
   await sleep(300);
   const data = await app.evaluate(async ({ desktopCapturer }) => {
-    const win = globalThis.boltDebug.hub.windows[0].win;
+    const win = globalThis.aurumDebug.hub.windows[0].win;
     const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 2560, height: 1600 } });
     const own = sources.find((s) => s.id === win.getMediaSourceId());
     return own && !own.thumbnail.isEmpty() ? own.thumbnail.toPNG().toString('base64') : null;

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-youtube-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-youtube-'));
 const seconds = Number(process.argv.find((a) => a.startsWith('--seconds='))?.slice(10) ?? 14);
 const IDS = ['dQw4w9WgXcQ', 'kJQP7kiw5Fk', '9bZkp7q19f0', 'JGwWNGJdvx8', 'RgKAFK5djSk', 'OPf0YbXqDm0', 'fRh_vgS2dFE', 'CevxZvSJLk8', 'hT_nvWreIhg', 'YQHsXMglC9A'];
 mkdirSync(outDir, { recursive: true });
@@ -43,8 +43,8 @@ const PROBE = () => {
   try {
     live = player && player.getPlayerResponse ? pick(player.getPlayerResponse()) : null;
   } catch {}
-  if (video && video.paused && !video.dataset.boltKick) {
-    video.dataset.boltKick = '1';
+  if (video && video.paused && !video.dataset.aurumKick) {
+    video.dataset.aurumKick = '1';
     video.muted = true;
     video.play().catch(() => {});
   }
@@ -91,15 +91,15 @@ async function watch(app, ui, id) {
 
 const hasAds = (r) => !!r && (r.adPlacements !== null || r.playerAds !== null || r.adSlots !== null);
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen', '--autoplay-policy=no-user-gesture-required'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen', '--autoplay-policy=no-user-gesture-required'], cwd: root, colorScheme: null });
 const facts = {};
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
-  await waitFor(() => app.evaluate(() => globalThis.boltDebug.shield.active), 8000);
+  await waitFor(() => app.evaluate(() => globalThis.aurumDebug.shield.active), 8000);
   await app.evaluate(async ({ session }) => {
     await session.defaultSession.cookies.set({ url: 'https://www.youtube.com', name: 'SOCS', value: 'CAI', domain: '.youtube.com', path: '/', secure: true, expirationDate: Math.floor(Date.now() / 1000) + 86400 });
-    globalThis.boltDebug.shieldRules.setOn('youtube.com', false);
+    globalThis.aurumDebug.shieldRules.setOn('youtube.com', false);
   });
 
   const control = [];
@@ -107,7 +107,7 @@ try {
   facts.control = control;
   check('Gegenprobe ohne Schutz: YouTube liefert Werbedaten aus', control.some((v) => hasAds(v.initial) || hasAds(v.live) || v.adSeconds > 0), JSON.stringify(control));
 
-  await app.evaluate(() => globalThis.boltDebug.shieldRules.setOn('youtube.com', true));
+  await app.evaluate(() => globalThis.aurumDebug.shieldRules.setOn('youtube.com', true));
   const videos = [];
   for (const id of IDS) videos.push(await watch(app, ui, id));
   facts.videos = videos;
@@ -119,7 +119,7 @@ try {
   check('Keine sichtbaren gesponserten Karten', videos.every((v) => v.visibleSponsored === 0), videos.map((v) => v.visibleSponsored).join(','));
   check('Videos laufen an', videos.filter((v) => v.maxTime > 2).length >= 8, videos.map((v) => v.maxTime).join(','));
   facts.startDelay = videos.map((v) => +(seconds - v.maxTime).toFixed(1));
-  facts.dispatcher = await app.evaluate(() => ({ stats: globalThis.boltDebug.dispatcher.stats, timing: globalThis.boltDebug.dispatcher.timing(), cosmetics: globalThis.boltDebug.cosmetics.stats }));
+  facts.dispatcher = await app.evaluate(() => ({ stats: globalThis.aurumDebug.dispatcher.stats, timing: globalThis.aurumDebug.dispatcher.timing(), cosmetics: globalThis.aurumDebug.cosmetics.stats }));
   const data = await app.evaluate(async ({ desktopCapturer, BaseWindow }) => {
     const win = BaseWindow.getAllWindows()[0];
     const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 2560, height: 1600 } });

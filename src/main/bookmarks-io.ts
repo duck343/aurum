@@ -18,7 +18,7 @@ const BROWSERS: Array<{ id: string; name: string; dir: string[] }> = [
 ];
 
 function localAppData(): string {
-  const override = !app.isPackaged ? process.argv.find((arg) => arg.startsWith('--bolt-import-root='))?.slice(19) : undefined;
+  const override = !app.isPackaged ? process.argv.find((arg) => arg.startsWith('--aurum-import-root='))?.slice(20) : undefined;
   return override || process.env.LOCALAPPDATA || path.join(app.getPath('home'), 'AppData', 'Local');
 }
 

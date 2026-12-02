@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const work = mkdtempSync(join(tmpdir(), 'bolt-google-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-google-'));
 const online = !process.argv.includes('--offline');
 
 const checks = [];
@@ -42,9 +42,9 @@ const server = createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const site = `http://127.0.0.1:${server.address().port}`;
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await sleep(800);
   const go = async (text) => { await ui.click('#address'); await ui.fill('#address', text); await ui.press('#address', 'Enter'); };
@@ -57,7 +57,7 @@ try {
   const brandHeader = info.brands.map((b) => `"${b.brand}";v="${b.version}"`).join(', ');
   check('Sec-CH-UA wird gesendet und passt zu navigator.userAgentData', first['sec-ch-ua'] === brandHeader, `${first['sec-ch-ua']} | ${brandHeader}`);
   check('Sec-CH-UA-Mobile und -Platform gesendet', first['sec-ch-ua-mobile'] === '?0' && first['sec-ch-ua-platform'] === `"${info.platform}"`, JSON.stringify(first));
-  check('User-Agent ohne Electron und gleich navigator.userAgent', first['user-agent'] === info.ua && !/Electron|bolt/i.test(info.ua), first['user-agent']);
+  check('User-Agent ohne Electron und gleich navigator.userAgent', first['user-agent'] === info.ua && !/Electron|aurum/i.test(info.ua), first['user-agent']);
   const langs = (first['accept-language'] ?? '').split(',').map((part) => part.split(';')[0]);
   check('Accept-Language passt zu navigator.languages', info.languages.every((lang, i) => langs[i] === lang) && !/;q=[^,]*;q=/.test(first['accept-language']), `${first['accept-language']} | ${info.languages}`);
   check('Ohne Accept-CH keine Detail-Hinweise', !first['sec-ch-ua-arch'] && !first['sec-ch-ua-full-version-list']);

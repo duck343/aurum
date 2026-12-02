@@ -20,17 +20,17 @@ try {
   retryable = ['http:', 'https:', 'file:'].includes(url.protocol);
 } catch {}
 
-const special = reason === 'ERR_BLOCKED_BY_CLIENT' ? 'block' : reason === 'BOLT_HTTPS' ? 'http' : null;
+const special = reason === 'ERR_BLOCKED_BY_CLIENT' ? 'block' : reason === 'AURUM_HTTPS' ? 'http' : null;
 const title = special === 'block' ? S.blockedTitle : special === 'http' ? S.httpsTitle : S.errorTitle;
 document.title = title;
 text('error-title', title);
 text('error-host', host);
 text('error-reason', special === 'block' ? S.blockedText : special === 'http' ? S.httpsText : S.errors[reason] ?? (reason.startsWith('ERR_CERT') ? S.certFallback : S.errorUnknown));
-text('error-code', reason && reason !== 'BOLT_HTTPS' ? `${reason} (${code})` : '');
+text('error-code', reason && reason !== 'AURUM_HTTPS' ? `${reason} (${code})` : '');
 
 const retry = document.getElementById('error-retry') as HTMLButtonElement;
 retry.textContent = special === 'block' ? S.blockedProceed : special === 'http' ? S.httpsProceed : S.retry;
 retry.hidden = !retryable;
 retry.addEventListener('click', () => {
-  location.href = special ? `app://bolt/pages/allow?k=${special}&u=${encodeURIComponent(failed)}` : failed;
+  location.href = special ? `app://aurum/pages/allow?k=${special}&u=${encodeURIComponent(failed)}` : failed;
 });

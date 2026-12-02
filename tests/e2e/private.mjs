@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
 mkdirSync(outDir, { recursive: true });
-const work = mkdtempSync(join(tmpdir(), 'bolt-privtest-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-privtest-'));
 const checks = [];
 const check = (name, ok, detail = '') => {
   checks.push(!!ok);
@@ -30,9 +30,9 @@ async function waitFor(fn, timeout = 10000) {
   }
   return null;
 }
-const privateDirs = () => readdirSync(tmpdir()).filter((n) => n.startsWith('bolt-private-') && !n.endsWith('-weg'));
+const privateDirs = () => readdirSync(tmpdir()).filter((n) => n.startsWith('aurum-private-') && !n.endsWith('-weg'));
 const privatePids = () => {
-  const out = execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='electron.exe'\" | Where-Object { $_.CommandLine -match '--bolt-private' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"], { encoding: 'utf8' });
+  const out = execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='electron.exe'\" | Where-Object { $_.CommandLine -match '--aurum-private' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"], { encoding: 'utf8' });
   return out.split(/\r?\n/).filter(Boolean).map((line) => ({ pid: Number(line.split(' ')[0]), cmd: line }));
 };
 function filesContaining(dir, needle) {
@@ -61,10 +61,10 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const site = `http://127.0.0.1:${server.address().port}/`;
 
 const before = new Set(privateDirs());
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'main')}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'main')}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
 let direct = null;
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await sleep(500);
   await ui.click('#menu-toggle');
@@ -84,11 +84,11 @@ try {
     check('Nach dem Schliessen ist das Wegwerf-Profil geloescht', await waitFor(() => !existsSync(join(tmpdir(), dir)), 15000));
   }
 
-  const privDir = join(tmpdir(), `bolt-private-${randomUUID()}`);
+  const privDir = join(tmpdir(), `aurum-private-${randomUUID()}`);
   mkdirSync(privDir);
   writeFileSync(join(privDir, 'settings.json'), JSON.stringify({ engine: 'duckduckgo', restore: false, mcp: false }));
-  direct = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${privDir}`, '--bolt-private', '--bolt-test-offscreen'], cwd: root, colorScheme: null });
-  const pui = await waitFor(() => direct.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  direct = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${privDir}`, '--aurum-private', '--aurum-test-offscreen'], cwd: root, colorScheme: null });
+  const pui = await waitFor(() => direct.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await pui.waitForSelector('#address');
   check('Abzeichen "Privat" sichtbar', await waitFor(async () => (await pui.isVisible('#private-badge')) && (await pui.textContent('#private-badge')) === 'Privat'));
   await pui.click('#address');

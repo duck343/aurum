@@ -7,6 +7,7 @@ import { DataStore } from './data';
 import { startDrm } from './drm';
 import { FaviconCache } from './favicons';
 import { ENGINES } from '../shared/engines';
+import { adoptDatabase, profileDir } from './legacy';
 import { isOpenable, resolveInput } from './navigation';
 import { Cosmetics } from './net/cosmetic';
 import { Dispatcher } from './net/dispatcher';
@@ -15,7 +16,7 @@ import { ShieldService } from './net/engine';
 import { lockDownPages, lockDownUi } from './permissions';
 import { isPrivate, openPrivateWindow, removeOwnProfileOnQuit, sweepPrivate } from './private';
 import { registerAppProtocol } from './protocol';
-import { shareMcpServer } from './store-mode';
+import { shareMcpServer, storeBuild } from './store-mode';
 import { reader } from './reader';
 import { ShieldRules } from './shield-rules';
 import { SitePermissions } from './site-permissions';
@@ -55,22 +56,22 @@ function urlFromArgs(argv: string[]): string | null {
 
 if (app.isPackaged && !process.env.NODE_ENV) process.env.NODE_ENV = 'production';
 if (!app.commandLine.hasSwitch('user-data-dir')) {
-  app.setPath('userData', path.join(app.getPath('appData'), app.isPackaged ? 'Bolt' : 'Bolt-dev'));
+  app.setPath('userData', profileDir(storeBuild));
 }
 const chosenLanguage = readJson<{ language?: string }>('settings.json', {}).language;
-const forcedLanguage = option('bolt-lang') ?? chosenLanguage;
+const forcedLanguage = option('aurum-lang') ?? chosenLanguage;
 if (forcedLanguage === 'de' || forcedLanguage === 'en') app.commandLine.appendSwitch('lang', forcedLanguage === 'de' ? 'de-DE' : 'en-US');
 app.commandLine.appendSwitch('enable-features', 'ParallelDownloading');
 app.commandLine.appendSwitch('disable-gpu-rasterization');
-if (option('bolt-perf') !== null || process.argv.includes('--bolt-test-offscreen')) {
+if (option('aurum-perf') !== null || process.argv.includes('--aurum-test-offscreen')) {
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 }
-if (!app.isPackaged && process.argv.includes('--bolt-test-offscreen')) app.commandLine.appendSwitch('mute-audio');
+if (!app.isPackaged && process.argv.includes('--aurum-test-offscreen')) app.commandLine.appendSwitch('mute-audio');
 app.userAgentFallback = USER_AGENT;
 app.enableSandbox();
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
-  { scheme: 'bolt-res', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, bypassCSP: true } },
+  { scheme: 'aurum-res', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, bypassCSP: true } },
 ]);
 
 let hub: Hub | null = null;
@@ -124,9 +125,9 @@ if (!app.requestSingleInstanceLock()) {
     const readyAt = Date.now();
     Menu.setApplicationMenu(null);
     const created = process.getCreationTime() ?? readyAt;
-    const uiSession = session.fromPartition('bolt-ui');
-    const pageSession = isPrivate ? session.fromPartition('bolt-private') : session.defaultSession;
-    const privateSession = isPrivate ? pageSession : session.fromPartition('bolt-private-tabs');
+    const uiSession = session.fromPartition('aurum-ui');
+    const pageSession = isPrivate ? session.fromPartition('aurum-private') : session.defaultSession;
+    const privateSession = isPrivate ? pageSession : session.fromPartition('aurum-private-tabs');
     if (isPrivate) removeOwnProfileOnQuit();
     else setTimeout(sweepPrivate, 5000).unref();
     const favicons = new FaviconCache(pageSession);
@@ -195,8 +196,9 @@ if (!app.requestSingleInstanceLock()) {
       privateSession.setUserAgent(USER_AGENT, languages);
     }
 
-    store = new DataStore(path.join(app.getPath('userData'), 'bolt.db'));
-    const testing = process.argv.includes('--bolt-test-offscreen') || option('bolt-perf') !== null;
+    adoptDatabase(app.getPath('userData'), 'aurum.db');
+    store = new DataStore(path.join(app.getPath('userData'), 'aurum.db'));
+    const testing = process.argv.includes('--aurum-test-offscreen') || option('aurum-perf') !== null;
     const shield = new ShieldService(!testing && !isPrivate);
     const shieldRules = new ShieldRules(!isPrivate);
     const cosmetics = new Cosmetics(shield);
@@ -214,13 +216,13 @@ if (!app.requestSingleInstanceLock()) {
     if (privateDispatcher !== dispatcher) cosmetics.attach(privateSession, privateDispatcher);
     cosmetics.undecided = (url) => sites.undecided(url);
     cosmetics.mediaAllowed = (url) => sites.forSite(url).some((entry) => (entry.kind === 'camera' || entry.kind === 'microphone') && entry.decision === 'allow');
-    if (!app.isPackaged) (globalThis as Record<string, unknown>).boltDebug = { shield, dispatcher, privateDispatcher, shieldRules, cosmetics, reader };
-    const perfFile = option('bolt-perf');
+    if (!app.isPackaged) (globalThis as Record<string, unknown>).aurumDebug = { shield, dispatcher, privateDispatcher, shieldRules, cosmetics, reader };
+    const perfFile = option('aurum-perf');
     let painted = false;
-    hub = new Hub(pageSession, shieldRules, !isPrivate && !app.isPackaged && process.argv.includes('--bolt-mcp-test'));
+    hub = new Hub(pageSession, shieldRules, !isPrivate && !app.isPackaged && process.argv.includes('--aurum-mcp-test'));
     if (privateSession !== pageSession) hub.downloads.watch(privateSession, true);
     if (!isPrivate) hub.agent = new AgentPages(pageSession, dispatcher);
-    const offscreen = !app.isPackaged && process.argv.includes('--bolt-test-offscreen');
+    const offscreen = !app.isPackaged && process.argv.includes('--aurum-test-offscreen');
     const common = {
       uiSession,
       pageSession,
@@ -268,16 +270,16 @@ if (!app.requestSingleInstanceLock()) {
       for (const window of hub.windows) window.attachExtensions();
       hub.pushAll();
     };
-    const extensionsWanted = !isPrivate && !process.argv.includes('--bolt-no-extensions');
+    const extensionsWanted = !isPrivate && !process.argv.includes('--aurum-no-extensions');
     if (extensionsWanted && extensionsInstalled()) startExtensions();
     else if (extensionsWanted) setTimeout(startExtensions, EXTENSIONS_DEFER_MS).unref();
-    if (!app.isPackaged) Object.assign((globalThis as Record<string, unknown>).boltDebug as object, { hub });
+    if (!app.isPackaged) Object.assign((globalThis as Record<string, unknown>).aurumDebug as object, { hub });
     const savedWindows = hub.readSession();
     const shell = makeWindow({ restore: savedWindows[0] ?? null, startUrl: urlFromArgs(process.argv) }, (epochMs) => {
       if (painted || !perfFile) return;
       painted = true;
       const windowAt = windowCreatedAt;
-      const updated = process.argv.includes('--bolt-perf-update') ? shield.update(true) : Promise.resolve(null);
+      const updated = process.argv.includes('--aurum-perf-update') ? shield.update(true) : Promise.resolve(null);
       const drmLimit = new Promise<{ ok: boolean; ms: number; detail: string }>((resolve) => setTimeout(() => resolve({ ok: false, ms: 8000, detail: 'timeout' }), 8000));
       void Promise.all([Promise.race([drm.settled, drmLimit]), updated]).then(([drmResult, updateResult]) =>
         writeFile(perfFile, JSON.stringify({
@@ -291,7 +293,7 @@ if (!app.requestSingleInstanceLock()) {
           update: updateResult,
         })),
       ).finally(() => {
-        if (process.argv.includes('--bolt-exit-after-paint')) app.quit();
+        if (process.argv.includes('--aurum-exit-after-paint')) app.quit();
       });
     }) as Shell;
     const windowCreatedAt = Date.now();

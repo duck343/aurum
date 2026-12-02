@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = process.argv[2] ? process.argv[2] : join(root, '.cache');
 const listDir = join(outDir, 'lists');
-const maxAgeMs = Number(process.env.BOLT_LIST_MAX_AGE_MS ?? 6 * 3600 * 1000);
+const maxAgeMs = Number(process.env.AURUM_LIST_MAX_AGE_MS ?? 6 * 3600 * 1000);
 
 const CATALOG_URL = 'https://raw.githubusercontent.com/brave/adblock-resources/master/filter_lists/list_catalog.json';
 const RESOURCES_URL = 'https://raw.githubusercontent.com/brave/adblock-resources/master/dist/resources.json';

@@ -40,11 +40,11 @@ const other = createServer((req, res) => server.emit('request', req, res));
 await new Promise((resolve) => other.listen(0, '127.0.0.1', resolve));
 const site = `http://127.0.0.1:${server.address().port}/`;
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen', '--use-fake-device-for-media-stream'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen', '--use-fake-device-for-media-stream'], cwd: root, colorScheme: null });
 const capture = () => app.evaluate(({ app: a }) => a.getAppMetrics().some((m) => m.serviceName === 'video_capture.mojom.VideoCaptureService'));
 const list = (page) => page.evaluate(() => navigator.mediaDevices.enumerateDevices().then((d) => d.map((x) => ({ kind: x.kind, id: x.deviceId, label: x.label, info: x instanceof MediaDeviceInfo }))));
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await ui.click('#address');
   await ui.fill('#address', site);

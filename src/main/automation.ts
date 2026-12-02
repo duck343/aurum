@@ -7,7 +7,7 @@ import type { ControlHandler } from './control';
 import { ERROR_URL, resolveInput } from './navigation';
 
 function allowed(url: string): string {
-  if (/^(https?:|app:\/\/bolt\/pages\/)/i.test(url) || url === 'about:blank') return url;
+  if (/^(https?:|app:\/\/aurum\/pages\/)/i.test(url) || url === 'about:blank') return url;
   throw new Error('Nur http- und https-Adressen; lokale Dateien und andere Schemas sind per MCP gesperrt');
 }
 import type { Tab } from './tabs';
@@ -17,7 +17,7 @@ const LOAD_TIMEOUT_MS = 15000;
 const INTERACTIVE = "a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=radio],[role=switch],[role=option],[role=combobox],[role=textbox],[contenteditable=''],[contenteditable=true],[tabindex]:not([tabindex='-1'])";
 
 const PRELUDE = `
-const S = window.__bolt || (window.__bolt = { next: 1, refs: new Map(), ids: new WeakMap() });
+const S = window.__aurum || (window.__aurum = { next: 1, refs: new Map(), ids: new WeakMap() });
 const SEL = ${JSON.stringify(INTERACTIVE)};
 const clean = (v) => String(v || '').replace(/\\s+/g, ' ').trim();
 const nameOf = (e) => clean(e.getAttribute('aria-label') || (e.labels && e.labels[0] && e.labels[0].innerText) || e.innerText || e.value || e.placeholder || e.title || e.alt || '').slice(0, 80);
@@ -99,7 +99,7 @@ function markScript(target: Target, mark: string): string {
     let e = null;
     const t = ${JSON.stringify(target)};
     if (t.selector) { try { e = document.querySelector(t.selector); } catch (x) { return { error: 'Ungueltiger Selektor' }; } }
-    if (!e && t.ref && window.__bolt) { const w = window.__bolt.refs.get(t.ref); e = w ? w.deref() : null; }
+    if (!e && t.ref && window.__aurum) { const w = window.__aurum.refs.get(t.ref); e = w ? w.deref() : null; }
     if (!e && t.match) {
       const needle = t.match.toLowerCase();
       e = Array.from(document.querySelectorAll('input[type=file]')).find((x) => ((x.labels && x.labels[0] && x.labels[0].innerText) || x.getAttribute('aria-label') || x.name || '').toLowerCase().includes(needle)) || null;
@@ -147,7 +147,7 @@ function selectScript(target: Target, value: string): string {
   return `(() => {
     const found = ${resolveScript(target)};
     if (found.error) return found;
-    const e = window.__bolt.refs.get(found.ref).deref();
+    const e = window.__aurum.refs.get(found.ref).deref();
     if (!e || e.tagName !== 'SELECT') return { error: 'Element ist keine Auswahlliste' };
     const want = ${JSON.stringify(value)}.toLowerCase();
     const option = Array.from(e.options).find((o) => o.value.toLowerCase() === want || o.text.trim().toLowerCase() === want) || Array.from(e.options).find((o) => o.text.toLowerCase().includes(want));

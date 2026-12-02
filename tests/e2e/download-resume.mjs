@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const work = mkdtempSync(join(tmpdir(), 'bolt-dlresume-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-dlresume-'));
 const profile = join(work, 'p');
 const downloads = join(work, 'downloads');
 mkdirSync(downloads, { recursive: true });
@@ -66,14 +66,14 @@ const server = createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const url = `http://127.0.0.1:${server.address().port}/gross.bin`;
 const launch = async () => {
-  const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+  const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
   await app.evaluate(({ app: a }, d) => a.setPath('downloads', d), downloads);
   return app;
 };
 const file = join(downloads, 'gross.bin');
 let app = await launch();
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await ui.click('#address');
   await ui.fill('#address', url);
@@ -82,14 +82,14 @@ try {
   check('Download laeuft vor dem Beenden', partial > 0, String(partial));
   await app.close();
   app = null;
-  const kept = existsSync(`${file}.bolt-teil`) ? statSync(`${file}.bolt-teil`).size : 0;
+  const kept = existsSync(`${file}.aurum-teil`) ? statSync(`${file}.aurum-teil`).size : 0;
   check('Teil-Datei ueberlebt das Beenden', kept > 400 * 1024 && kept < TOTAL, String(kept));
   const stored = JSON.parse(readFileSync(join(profile, 'downloads.json'), 'utf8'));
   check('Downloadliste merkt sich die Fortsetzung', stored.items?.[0]?.phase === 'interrupted' && stored.items[0].resume?.eTag === '"resume-1"', JSON.stringify(stored).slice(0, 300));
   console.log('erste Sitzung Range-Starts', JSON.stringify(ranges));
   ranges.length = 0;
   app = await launch();
-  const done = await waitFor(() => existsSync(file) && statSync(file).size === TOTAL && !existsSync(`${file}.bolt-teil`), 30000);
+  const done = await waitFor(() => existsSync(file) && statSync(file).size === TOTAL && !existsSync(`${file}.aurum-teil`), 30000);
   check('Nach dem Neustart wird automatisch fortgesetzt und fertig', !!done, existsSync(file) ? String(statSync(file).size) : 'fehlt');
   check('Fortsetzung laedt nur den Rest (Range-Anfrage)', ranges.length >= 1 && ranges[0] > 400 * 1024, JSON.stringify(ranges));
   const got = readFileSync(file);
@@ -97,7 +97,7 @@ try {
   let first = -1;
   for (let i = 0; i < TOTAL; i++) if (got[i] !== want[i]) { first = i; break; }
   check('Inhalt ist bytegenau', first < 0, `erste Abweichung bei ${first}, Teil war ${kept}, Range ${ranges[0]}, Laenge ${got.length}`);
-  const ui2 = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui2 = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui2.click('#menu-toggle');
   await ui2.click('#open-downloads');
   check('Panel zeigt den Download als fertig', await waitFor(async () => (await ui2.textContent('#panel-list')).includes('gross.bin') && !(await ui2.$('#panel-list [aria-label="Fortsetzen"]'))), await ui2.textContent('#panel-list'));
@@ -108,7 +108,7 @@ try {
   rmSync(join(profile, 'downloads.json'), { force: true });
   ranges.length = 0;
   app = await launch();
-  const ui3 = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui3 = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui3.waitForSelector('#address');
   await ui3.click('#address');
   await ui3.fill('#address', url);
@@ -117,7 +117,7 @@ try {
   await app.close();
   app = null;
   const sliced = JSON.parse(readFileSync(join(profile, 'downloads.json'), 'utf8')).items?.[0];
-  check('Paralleler Download in Teilstuecken wird nicht lueckenhaft fortgesetzt', ranges.length >= 2 && !existsSync(`${file}.bolt-teil`) && sliced?.phase === 'failed' && !sliced.resume, `${JSON.stringify(ranges)} ${JSON.stringify(sliced)}`);
+  check('Paralleler Download in Teilstuecken wird nicht lueckenhaft fortgesetzt', ranges.length >= 2 && !existsSync(`${file}.aurum-teil`) && sliced?.phase === 'failed' && !sliced.resume, `${JSON.stringify(ranges)} ${JSON.stringify(sliced)}`);
 } catch (err) {
   check('Lauf ohne Abbruch', false, err.stack ?? err.message);
 } finally {

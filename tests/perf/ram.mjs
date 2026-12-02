@@ -39,7 +39,7 @@ async function measure(app) {
     for (const wc of webContents.getAllWebContents()) {
       try {
         const url = wc.getURL();
-        owners.set(wc.getOSProcessId(), url.startsWith('app://bolt/index') ? 'Oberflaeche' : url.startsWith('app://') ? 'Interne Seite' : 'Webseite');
+        owners.set(wc.getOSProcessId(), url.startsWith('app://aurum/index') ? 'Oberflaeche' : url.startsWith('app://') ? 'Interne Seite' : 'Webseite');
       } catch {}
     }
     const kb = (x) => x.memory.privateBytes ?? 0;
@@ -51,10 +51,10 @@ async function measure(app) {
 const results = [];
 for (let run = 0; run < runs; run++) {
   const work = mkdtempSync(join(tmpdir(), 'aurum-ram-'));
-  const app = await electron.launch({ executablePath: require('electron'), args: [process.env.APP_ROOT ?? root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen', '--host-resolver-rules=MAP *.test 127.0.0.1', ...(process.env.RAM_FLAGS ? process.env.RAM_FLAGS.split(' ') : [])], cwd: root, colorScheme: null });
+  const app = await electron.launch({ executablePath: require('electron'), args: [process.env.APP_ROOT ?? root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen', '--host-resolver-rules=MAP *.test 127.0.0.1', ...(process.env.RAM_FLAGS ? process.env.RAM_FLAGS.split(' ') : [])], cwd: root, colorScheme: null });
   const result = {};
   try {
-    const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'));
+    const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'));
     await ui.waitForSelector('#address');
     await sleep(8000);
     result.idle = await measure(app);

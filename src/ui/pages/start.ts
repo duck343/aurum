@@ -109,7 +109,7 @@ let chosen = -1;
 let suggestRun = 0;
 
 function go(value: string): void {
-  if (value) location.href = `app://bolt/pages/go?q=${encodeURIComponent(value)}`;
+  if (value) location.href = `app://aurum/pages/go?q=${encodeURIComponent(value)}`;
 }
 
 function closeOptions(): void {

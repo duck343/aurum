@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const work = mkdtempSync(join(tmpdir(), 'bolt-drm-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-drm-'));
 const checks = [];
 const check = (name, ok, detail = '') => {
   checks.push(!!ok);
@@ -41,7 +41,7 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const site = `http://127.0.0.1:${server.address().port}`;
 
 const started = Date.now();
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen', `${site}/schnell`], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen', `${site}/schnell`], cwd: root, colorScheme: null });
 try {
   const fast = await waitFor(() => app.windows().find((p) => p.url() === `${site}/schnell`), 15000);
   await fast.waitForLoadState('load');
@@ -49,7 +49,7 @@ try {
   const drmState = await app.evaluate(({ components }) => components ? Object.values(components.status()).map((c) => c.status).join(',') : 'none');
   check('Erste Seite wartet nicht auf DRM', firstLoad < 3500, `${firstLoad} ms, DRM ${drmState}`);
   console.log(`erste Seite nach ${firstLoad} ms, DRM-Status da: ${drmState}`);
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'));
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'));
   await ui.click('#address');
   await ui.fill('#address', `${site}/eme`);
   await ui.press('#address', 'Enter');

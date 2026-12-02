@@ -1,5 +1,5 @@
 import type { NoticeAction } from '../shared/types';
-import type { BoltApi, DownloadAction, ExtensionActionState, ExtensionItem, MenuCommand, DownloadState, FindResult, ListEntry, MediaTab, PanelKind, PasswordEntry, ShellState, SuggestionItem, Switcher, TabGroup, TabSummary } from '../shared/types';
+import type { AurumApi, DownloadAction, ExtensionActionState, ExtensionItem, MenuCommand, DownloadState, FindResult, ListEntry, MediaTab, PanelKind, PasswordEntry, ShellState, SuggestionItem, Switcher, TabGroup, TabSummary } from '../shared/types';
 import type { ShieldKey } from '../shared/types';
 import { calculate } from '../shared/calc';
 import { ENGINES, QUICK_ENGINES, findEngine, keywordSearch } from '../shared/engines';
@@ -7,7 +7,7 @@ import { LANG, LOCALE, S, keyName } from './strings';
 
 declare global {
   interface Window {
-    bolt: BoltApi;
+    aurum: AurumApi;
   }
 }
 
@@ -42,7 +42,7 @@ const ICONS = {
   folder: '<path d="M2.25 4.5a1 1 0 0 1 1-1h3l1.5 1.75h5a1 1 0 0 1 1 1v5.5a1 1 0 0 1-1 1h-9.5a1 1 0 0 1-1-1z"/>',
   shield: '<path d="M8 1.9 13 3.75v4.1c0 3-2.1 5.2-5 6.25-2.9-1.05-5-3.25-5-6.25v-4.1z"/>',
   minus: '<path d="M3.25 8h9.5"/>',
-  mask: '<path d="M2 6.5c1.8-1.4 4-1.6 6-.5 2-1.1 4.2-.9 6 .5-.2 2.9-1.9 4.6-3.9 4.6-1 0-1.6-.6-2.1-1.4-.5.8-1.1 1.4-2.1 1.4C3.9 11.1 2.2 9.4 2 6.5z"/><circle cx="5.4" cy="8" r=".9"/><circle cx="10.6" cy="8" r=".9"/>',
+  incognito: '<path d="M1.75 7.25h12.5"/><path d="M4.4 7.25 5.5 3.25h5l1.1 4"/><circle cx="4.9" cy="11" r="1.9"/><circle cx="11.1" cy="11" r="1.9"/><path d="M6.8 10.7c.75-.5 1.65-.5 2.4 0"/>',
   print: '<path d="M4.5 6V2.5h7V6"/><rect x="2.5" y="6" width="11" height="5" rx="1"/><path d="M4.5 9.5h7v4h-7z"/>',
   save: '<path d="M3 2.5h8l2 2v9H3z"/><path d="M5.5 2.5v3h5v-3M5.5 13.5v-4h5v4"/>',
   code: '<path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/>',
@@ -108,7 +108,7 @@ function hostOf(url: string): string {
 }
 
 document.documentElement.lang = LANG;
-const bolt = window.bolt;
+const aurum = window.aurum;
 const body = document.body;
 const collapse = byId<HTMLButtonElement>('collapse');
 const pins = byId<HTMLDivElement>('pins');
@@ -155,7 +155,7 @@ byId<HTMLSpanElement>('shields-mark').append(icon('shield'));
 byId<HTMLSpanElement>('shields-pref-title').textContent = S.shieldsPrefTitle;
 shieldsReset.textContent = S.shieldsReset;
 shieldsReset.title = S.shieldsResetHint;
-shieldsReset.addEventListener('click', () => bolt.shieldReset());
+shieldsReset.addEventListener('click', () => aurum.shieldReset());
 const shieldRows = new Map<ShieldKey, HTMLButtonElement>();
 const SHIELD_GROUPS: Array<[string, ShieldKey[]]> = [
   [S.shieldsGroupBlock, ['ads', 'banners', 'popups', 'scripts']],
@@ -170,7 +170,7 @@ const shieldRowOf = (key: ShieldKey): HTMLButtonElement => {
   const track = make('span', 'pref-track');
   track.append(make('span', 'pref-knob'));
   row.append(make('span', 'pref-text', S.shieldsPrefs[key] ?? key), track);
-  row.addEventListener('click', () => bolt.setShield(key, row.getAttribute('aria-checked') !== 'true'));
+  row.addEventListener('click', () => aurum.setShield(key, row.getAttribute('aria-checked') !== 'true'));
   shieldRows.set(key, row);
   return row;
 };
@@ -185,7 +185,7 @@ byId<HTMLDivElement>('shields-rows').replaceChildren(...SHIELD_GROUPS.map(([name
 }));
 let blockedShown = -1;
 async function fillBlocked(): Promise<void> {
-  const items = await bolt.shieldBlocked().catch(() => []);
+  const items = await aurum.shieldBlocked().catch(() => []);
   blockedShown = state?.active.blocked ?? 0;
   shieldsBlocked.replaceChildren(...items.map((item) => {
     const row = make('li', '');
@@ -204,7 +204,7 @@ showBlocked(false);
 shieldsSettings.append(make('span', '', S.shieldsSettings), icon('forward'));
 shieldsSettings.addEventListener('click', () => {
   closeShields();
-  bolt.openSettings();
+  aurum.openSettings();
 });
 const shieldsNote = byId<HTMLParagraphElement>('shields-note');
 const shieldsPopups = byId<HTMLDivElement>('shields-popups');
@@ -248,7 +248,7 @@ function renderPermission(next: ShellState): void {
 function answerPermission(choice: 'allow' | 'block' | 'dismiss'): void {
   const ask = state?.permission;
   closePermission();
-  if (ask) bolt.permissionAnswer(ask.id, choice);
+  if (ask) aurum.permissionAnswer(ask.id, choice);
 }
 permAllow.addEventListener('click', () => answerPermission('allow'));
 permBlock.addEventListener('click', () => answerPermission('block'));
@@ -258,7 +258,7 @@ permPop.addEventListener('keydown', (event) => {
     answerPermission('dismiss');
   }
 });
-shieldsPermReset.addEventListener('click', () => bolt.permissionReset());
+shieldsPermReset.addEventListener('click', () => aurum.permissionReset());
 const progress = byId<HTMLDivElement>('progress');
 const remote = byId<HTMLSpanElement>('remote');
 const notice = byId<HTMLSpanElement>('notice');
@@ -426,7 +426,7 @@ function endTabDrag(event: PointerEvent | null, commit: boolean): void {
     drag.ghost?.remove();
     drag.root.classList.remove('is-dragging');
     body.classList.remove('is-tab-dragging');
-    if (drop) bolt.moveTab(drag.id, drop.beforeId, drop.group);
+    if (drop) aurum.moveTab(drag.id, drop.beforeId, drop.group);
     dragJustEnded = true;
     setTimeout(() => {
       dragJustEnded = false;
@@ -440,9 +440,9 @@ collapse.append(icon('sidebar'));
 newTab.append(icon('plus'), make('span', '', S.newTab), make('kbd', '', keyName(S.newTabKeys)));
 label(newTab, S.newTab, S.newTabKeys);
 const newPrivate = byId<HTMLButtonElement>('new-private');
-newPrivate.append(icon('mask'));
+newPrivate.append(icon('incognito'));
 label(newPrivate, S.newPrivateTab, S.newPrivateKeys);
-newPrivate.addEventListener('click', () => bolt.newPrivateTab());
+newPrivate.addEventListener('click', () => aurum.newPrivateTab());
 menuToggle.append(icon('menu'));
 label(menuToggle, S.menu);
 openBookmarks.append(icon('bookmark'), make('span', '', S.bookmarks));
@@ -492,44 +492,44 @@ let paletteIndex = 0;
 function paletteActions(): PaletteItem[] {
   const shieldsOn = state?.active.shields ?? true;
   const actions: Array<[string, IconName, string | undefined, () => void]> = [
-    [S.actNewTab, 'plus', 'Strg+T', () => bolt.newTab()],
-    [S.menuWindow, 'window', 'Strg+N', () => bolt.command('new-window')],
-    [S.newPrivateTab, 'mask', 'Strg+Umschalt+N', () => bolt.newPrivateTab()],
-    [S.menuPrivate, 'window', undefined, () => bolt.command('private')],
-    [S.actReopen, 'retry', 'Strg+Umschalt+T', () => bolt.command('reopen')],
+    [S.actNewTab, 'plus', 'Strg+T', () => aurum.newTab()],
+    [S.menuWindow, 'window', 'Strg+N', () => aurum.command('new-window')],
+    [S.newPrivateTab, 'incognito', 'Strg+Umschalt+N', () => aurum.newPrivateTab()],
+    [S.menuPrivate, 'window', undefined, () => aurum.command('private')],
+    [S.actReopen, 'retry', 'Strg+Umschalt+T', () => aurum.command('reopen')],
     [S.bookmarks, 'bookmark', 'Strg+Umschalt+B', () => openPanel('bookmarks')],
     [S.history, 'clock', 'Strg+H', () => openPanel('history')],
     [S.downloads, 'download', 'Strg+J', () => openPanel('downloads')],
     [S.passwords, 'key', undefined, () => openPanel('passwords')],
     ...(state?.extensions ? [[S.extTitle, 'puzzle', undefined, () => openExtensions()] as [string, IconName, string | undefined, () => void]] : []),
-    [S.settings, 'gear', 'Strg+Komma', () => bolt.openSettings()],
+    [S.settings, 'gear', 'Strg+Komma', () => aurum.openSettings()],
     [S.menuFind, 'search', 'Strg+F', () => openFind()],
-    [S.menuPrint, 'print', 'Strg+P', () => bolt.command('print')],
-    [S.menuSave, 'save', 'Strg+S', () => bolt.command('save')],
-    [S.zoomIn, 'plus', 'Strg+Plus', () => bolt.command('zoom-in')],
-    [S.zoomOut, 'minus', 'Strg+Minus', () => bolt.command('zoom-out')],
-    [S.zoomReset, 'search', 'Strg+0', () => bolt.command('zoom-reset')],
-    [S.actSidebar, 'sidebar', 'Strg+B', () => bolt.setCollapsed(!(state?.collapsed ?? false))],
-    [shieldsOn ? S.actShieldsOff : S.actShieldsOn, 'shield', undefined, () => bolt.setShields(!shieldsOn)],
-    [S.menuDevtools, 'code', 'F12', () => bolt.command('devtools')],
-    [state?.split?.includes(state.activeId) ? S.unsplit : S.splitView, 'split', undefined, () => bolt.command(state?.split?.includes(state.activeId) ? 'unsplit' : 'split')],
-    [S.screenshot, 'camera', 'Strg+Umschalt+S', () => bolt.command('screenshot')],
-    [S.screenshotFull, 'camera', undefined, () => bolt.command('screenshot-full')],
-    [S.mediaPip, 'pip', undefined, () => bolt.command('pip')],
-    [S.dedupe, 'layers', undefined, () => bolt.command('dedupe')],
-    [S.closeIdle, 'moon', undefined, () => bolt.command('close-idle')],
-    [S.groupSite, 'layers', undefined, () => bolt.command('group-site')],
-    [S.copyAddress, 'link', undefined, () => bolt.command('copy-url')],
-    [S.copyMarkdown, 'link', undefined, () => bolt.command('copy-markdown')],
-    [S.actThemeDark, 'moon', undefined, () => bolt.command('theme-dark')],
-    [S.actThemeLight, 'sun', undefined, () => bolt.command('theme-light')],
-    [S.actThemeSystem, 'sun', undefined, () => bolt.command('theme-system')],
-    [S.actWelcome, 'open', undefined, () => bolt.command('welcome')],
+    [S.menuPrint, 'print', 'Strg+P', () => aurum.command('print')],
+    [S.menuSave, 'save', 'Strg+S', () => aurum.command('save')],
+    [S.zoomIn, 'plus', 'Strg+Plus', () => aurum.command('zoom-in')],
+    [S.zoomOut, 'minus', 'Strg+Minus', () => aurum.command('zoom-out')],
+    [S.zoomReset, 'search', 'Strg+0', () => aurum.command('zoom-reset')],
+    [S.actSidebar, 'sidebar', 'Strg+B', () => aurum.setCollapsed(!(state?.collapsed ?? false))],
+    [shieldsOn ? S.actShieldsOff : S.actShieldsOn, 'shield', undefined, () => aurum.setShields(!shieldsOn)],
+    [S.menuDevtools, 'code', 'F12', () => aurum.command('devtools')],
+    [state?.split?.includes(state.activeId) ? S.unsplit : S.splitView, 'split', undefined, () => aurum.command(state?.split?.includes(state.activeId) ? 'unsplit' : 'split')],
+    [S.screenshot, 'camera', 'Strg+Umschalt+S', () => aurum.command('screenshot')],
+    [S.screenshotFull, 'camera', undefined, () => aurum.command('screenshot-full')],
+    [S.mediaPip, 'pip', undefined, () => aurum.command('pip')],
+    [S.dedupe, 'layers', undefined, () => aurum.command('dedupe')],
+    [S.closeIdle, 'moon', undefined, () => aurum.command('close-idle')],
+    [S.groupSite, 'layers', undefined, () => aurum.command('group-site')],
+    [S.copyAddress, 'link', undefined, () => aurum.command('copy-url')],
+    [S.copyMarkdown, 'link', undefined, () => aurum.command('copy-markdown')],
+    [S.actThemeDark, 'moon', undefined, () => aurum.command('theme-dark')],
+    [S.actThemeLight, 'sun', undefined, () => aurum.command('theme-light')],
+    [S.actThemeSystem, 'sun', undefined, () => aurum.command('theme-system')],
+    [S.actWelcome, 'open', undefined, () => aurum.command('welcome')],
   ];
   const reader = state?.active.reader ?? 'off';
-  if (reader !== 'off') actions.splice(2, 0, [reader === 'on' ? S.readerLeave : S.menuReader, 'book', 'F9', () => bolt.command('reader')]);
+  if (reader !== 'off') actions.splice(2, 0, [reader === 'on' ? S.readerLeave : S.menuReader, 'book', 'F9', () => aurum.command('reader')]);
   const security = state?.active.security;
-  if (security === 'secure' || security === 'insecure') actions.splice(2, 0, [state?.active.translate === 'on' ? S.translateOriginal : S.translate, 'translate', undefined, () => bolt.command('translate')]);
+  if (security === 'secure' || security === 'insecure') actions.splice(2, 0, [state?.active.translate === 'on' ? S.translateOriginal : S.translate, 'translate', undefined, () => aurum.command('translate')]);
   return actions.map(([text, symbol, keys, run]) => ({ text, meta: S.paletteAction, keys, symbol, run, search: text }));
 }
 function paletteTabs(): PaletteItem[] {
@@ -537,7 +537,7 @@ function paletteTabs(): PaletteItem[] {
     text: tab.internal === 'settings' ? S.settings : tab.internal === 'start' ? S.startTab : tab.title || tab.host || S.newTab,
     meta: tab.host || S.paletteTab,
     symbol: 'globe' as IconName,
-    run: () => bolt.activateTab(tab.id),
+    run: () => aurum.activateTab(tab.id),
     search: `${tab.title} ${tab.host} ${tab.internal === 'settings' ? S.settings : tab.internal === 'start' ? S.startTab : ''}`,
   }));
 }
@@ -551,10 +551,10 @@ function renderPalette(): void {
   const typed = paletteInput.value.trim();
   const sum = paletteMode === 'all' && typed ? calculate(typed, LOCALE) : null;
   if (sum) paletteItems.unshift({ text: `= ${sum.text}`, meta: S.calcCopy, symbol: 'copy', run: () => {
-    bolt.copyText(sum.unit ? sum.text : String(Math.round(sum.value * 1e10) / 1e10));
+    aurum.copyText(sum.unit ? sum.text : String(Math.round(sum.value * 1e10) / 1e10));
     notify(S.calcCopied);
   } });
-  if (paletteMode === 'all' && typed) paletteItems.push({ text: S.paletteOpen(typed), meta: '', symbol: 'search', run: () => bolt.navigate(typed) });
+  if (paletteMode === 'all' && typed) paletteItems.push({ text: S.paletteOpen(typed), meta: '', symbol: 'search', run: () => aurum.navigate(typed) });
   paletteIndex = Math.min(paletteIndex, Math.max(paletteItems.length - 1, 0));
   paletteList.replaceChildren(
     ...paletteItems.map((item, index) => {
@@ -609,7 +609,7 @@ paletteInput.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     event.preventDefault();
     closePalette();
-    bolt.focusPage();
+    aurum.focusPage();
   } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault();
     if (!paletteItems.length) return;
@@ -635,12 +635,12 @@ label(menuZoomOut, S.zoomOut, 'Strg+Minus');
 menuZoomIn.append(icon('plus'));
 label(menuZoomIn, S.zoomIn, 'Strg+Plus');
 label(menuZoomValue, S.zoomReset, 'Strg+0');
-menuZoomOut.addEventListener('click', () => bolt.command('zoom-out'));
-menuZoomIn.addEventListener('click', () => bolt.command('zoom-in'));
-menuZoomValue.addEventListener('click', () => bolt.command('zoom-reset'));
+menuZoomOut.addEventListener('click', () => aurum.command('zoom-out'));
+menuZoomIn.addEventListener('click', () => aurum.command('zoom-in'));
+menuZoomValue.addEventListener('click', () => aurum.command('zoom-reset'));
 const menuCommands: Array<[string, IconName, string, string, MenuCommand]> = [
   ['menu-window', 'window', S.menuWindow, 'Strg+N', 'new-window'],
-  ['menu-private-tab', 'mask', S.newPrivateTab, 'Strg+Umschalt+N', 'private-tab'],
+  ['menu-private-tab', 'incognito', S.newPrivateTab, 'Strg+Umschalt+N', 'private-tab'],
   ['menu-private', 'window', S.menuPrivate, '', 'private'],
   ['menu-reader', 'book', S.menuReader, 'F9', 'reader'],
   ['menu-split', 'split', S.splitView, '', 'split'],
@@ -655,7 +655,7 @@ menuTab.append(icon('plus'), make('span', '', S.actNewTab), make('kbd', '', keyN
 label(menuTab, S.actNewTab, 'Strg+T');
 menuTab.addEventListener('click', () => {
   setMenuOpen(false);
-  bolt.newTab();
+  aurum.newTab();
 });
 for (const [id, symbol, text, keys, command] of menuCommands) {
   const button = byId<HTMLButtonElement>(id);
@@ -665,8 +665,8 @@ for (const [id, symbol, text, keys, command] of menuCommands) {
   button.addEventListener('click', () => {
     setMenuOpen(false);
     if (command === 'find') openFind();
-    else if (command === 'split' && state?.split?.includes(state.activeId)) bolt.command('unsplit');
-    else bolt.command(command);
+    else if (command === 'split' && state?.split?.includes(state.activeId)) aurum.command('unsplit');
+    else aurum.command(command);
   });
 }
 label(openSettings, S.settings, 'Strg+Komma');
@@ -734,7 +734,7 @@ function notify(text: string, action?: NoticeAction): void {
     const undo = make('button', 'toast-action', S.undo);
     undo.type = 'button';
     undo.addEventListener('click', () => {
-      bolt.command('undo-close');
+      aurum.command('undo-close');
       dismissToast(toast);
     });
     toast.append(undo);
@@ -800,24 +800,24 @@ function mediaRow(item: MediaTab): HTMLElement {
   text.append(make('span', 'media-name', item.title), make('span', 'media-host', item.host));
   label(text, `${S.mediaShow}: ${item.title}`);
   text.addEventListener('click', () => {
-    bolt.mediaAction(item.id, 'show');
+    aurum.mediaAction(item.id, 'show');
     closeMedia();
   });
   const play = make('button', 'tool tool-small');
   play.type = 'button';
   play.append(icon(item.playing ? 'pause' : 'play'));
   label(play, item.playing ? S.mediaPause : S.mediaPlay);
-  play.addEventListener('click', () => bolt.mediaAction(item.id, 'toggle'));
+  play.addEventListener('click', () => aurum.mediaAction(item.id, 'toggle'));
   const mute = make('button', 'tool tool-small');
   mute.type = 'button';
   mute.append(icon(item.muted ? 'volumeOff' : 'volume'));
   label(mute, item.muted ? S.unmute : S.mute);
-  mute.addEventListener('click', () => bolt.mediaAction(item.id, 'mute'));
+  mute.addEventListener('click', () => aurum.mediaAction(item.id, 'mute'));
   const pip = make('button', 'tool tool-small');
   pip.type = 'button';
   pip.append(icon('pip'));
   label(pip, S.mediaPip);
-  pip.addEventListener('click', () => bolt.mediaAction(item.id, 'pip'));
+  pip.addEventListener('click', () => aurum.mediaAction(item.id, 'pip'));
   row.dataset.media = String(item.id);
   row.append(text, play, mute, pip);
   return row;
@@ -896,11 +896,11 @@ function extImage(item: ExtensionItem, modified: number): HTMLImageElement {
 function activateExtension(item: ExtensionItem, anchor: HTMLElement): void {
   if (!state) return;
   if (!item.action) {
-    bolt.extensionMenu(item.id);
+    aurum.extensionMenu(item.id);
     return;
   }
   const rect = anchor.getBoundingClientRect();
-  bolt.extensionActivate(item.id, state.extensionTab, { x: Math.round(rect.left), y: Math.round(rect.top), width: Math.round(rect.width), height: Math.round(rect.height) });
+  aurum.extensionActivate(item.id, state.extensionTab, { x: Math.round(rect.left), y: Math.round(rect.top), width: Math.round(rect.width), height: Math.round(rect.height) });
 }
 
 function extRow(item: ExtensionItem): HTMLElement {
@@ -928,13 +928,13 @@ function extRow(item: ExtensionItem): HTMLElement {
   });
   main.addEventListener('contextmenu', (event) => {
     event.preventDefault();
-    bolt.extensionMenu(item.id);
+    aurum.extensionMenu(item.id);
   });
   const more = make('button', 'tool tool-small');
   more.type = 'button';
   more.append(icon('more'));
   label(more, S.extManage);
-  more.addEventListener('click', () => bolt.extensionMenu(item.id));
+  more.addEventListener('click', () => aurum.extensionMenu(item.id));
   row.append(main, more);
   return row;
 }
@@ -963,7 +963,7 @@ function renderExtensions(): void {
 function refreshExtensionActions(): void {
   if (!state?.extensions?.length) return;
   const ticket = ++extFetch;
-  void bolt.extensionState().then((next) => {
+  void aurum.extensionState().then((next) => {
     if (ticket !== extFetch) return;
     extActions = next;
     renderExtensions();
@@ -980,7 +980,7 @@ function closeExtensions(): void {
 function openExtensions(): void {
   if (!state?.extensions) return;
   if (state.extensions.length === 0) {
-    bolt.extensionsManage();
+    aurum.extensionsManage();
     return;
   }
   setMenuOpen(false);
@@ -1040,8 +1040,8 @@ function answerExtension(allow: boolean): void {
   extAsk.hidden = true;
   extAskShown = '';
   syncOverlay();
-  if (ask) bolt.extensionAnswer(ask.id, allow);
-  bolt.focusPage();
+  if (ask) aurum.extensionAnswer(ask.id, allow);
+  aurum.focusPage();
 }
 
 function openWelcome(): void {
@@ -1085,7 +1085,7 @@ function syncOverlay(): void {
   scrim.hidden = !popup;
   if (need === overlayOn) return;
   overlayOn = need;
-  bolt.setOverlay(need);
+  aurum.setOverlay(need);
 }
 
 interface GroupNode {
@@ -1114,23 +1114,23 @@ function createGroupNode(id: string): GroupNode {
   label(add, S.groupNewTab);
   add.addEventListener('click', (event) => {
     event.stopPropagation();
-    bolt.groupAction('new', id);
+    aurum.groupAction('new', id);
   });
   root.dataset.group = id;
   root.append(dot, name, count, add);
   const node: GroupNode = { root, name, count, editor: null };
   root.addEventListener('click', () => {
-    if (!node.editor) bolt.groupAction('toggle', id);
+    if (!node.editor) aurum.groupAction('toggle', id);
   });
   root.addEventListener('contextmenu', (event) => {
     event.preventDefault();
-    if (!node.editor) bolt.groupAction('menu', id);
+    if (!node.editor) aurum.groupAction('menu', id);
   });
   root.addEventListener('keydown', (event) => {
     if (node.editor) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      bolt.groupAction('toggle', id);
+      aurum.groupAction('toggle', id);
     } else if (event.key === 'F2') {
       event.preventDefault();
       editGroup(id);
@@ -1143,7 +1143,7 @@ function editGroup(id: string): void {
   const node = groupNodes.get(id);
   const group = state?.groups.find((item) => item.id === id);
   if (!node || !group || node.editor) return;
-  if (state?.collapsed) bolt.setCollapsed(false);
+  if (state?.collapsed) aurum.setCollapsed(false);
   const editor = make('input', 'group-input');
   editor.type = 'text';
   editor.maxLength = 60;
@@ -1156,7 +1156,7 @@ function editGroup(id: string): void {
   const finish = (save: boolean) => {
     if (done) return;
     done = true;
-    if (save) bolt.groupAction('rename', id, editor.value);
+    if (save) aurum.groupAction('rename', id, editor.value);
     editor.replaceWith(node.name);
     node.editor = null;
     node.root.focus();
@@ -1233,7 +1233,7 @@ function createTabNode(tab: TabSummary): TabNode {
     mute.type = 'button';
     mute.addEventListener('click', (event) => {
       event.stopPropagation();
-      bolt.toggleMute(tab.id);
+      aurum.toggleMute(tab.id);
     });
     const close = make('button', 'tool tool-small tab-close');
     close.type = 'button';
@@ -1241,7 +1241,7 @@ function createTabNode(tab: TabSummary): TabNode {
     label(close, S.closeTab, 'Strg+W');
     close.addEventListener('click', (event) => {
       event.stopPropagation();
-      bolt.closeTab(tab.id);
+      aurum.closeTab(tab.id);
     });
     const hint = make('span', 'tab-hint');
     const splitMark = make('span', 'tab-split');
@@ -1250,7 +1250,7 @@ function createTabNode(tab: TabSummary): TabNode {
     node.hint = hint;
     root.addEventListener('pointerdown', (event) => startTabDrag(event, tab.id, root));
     root.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') bolt.activateTab(tab.id);
+      if (event.key === 'Enter' || event.key === ' ') aurum.activateTab(tab.id);
     });
     node.root = root;
     node.title = title;
@@ -1260,14 +1260,14 @@ function createTabNode(tab: TabSummary): TabNode {
   node.root.addEventListener('pointerenter', () => hoverTab(tab.id, node));
   node.root.addEventListener('pointerleave', () => window.clearTimeout(hoverTimer));
   node.root.addEventListener('click', () => {
-    if (!dragJustEnded) bolt.activateTab(tab.id);
+    if (!dragJustEnded) aurum.activateTab(tab.id);
   });
   node.root.addEventListener('auxclick', (event) => {
-    if (event.button === 1) bolt.closeTab(tab.id);
+    if (event.button === 1) aurum.closeTab(tab.id);
   });
   node.root.addEventListener('contextmenu', (event) => {
     event.preventDefault();
-    bolt.tabMenu(tab.id);
+    aurum.tabMenu(tab.id);
   });
   return node;
 }
@@ -1287,7 +1287,7 @@ function tabTip(tab: TabSummary, extra?: string): string {
 function hoverTab(id: number, node: TabNode): void {
   window.clearTimeout(hoverTimer);
   hoverTimer = window.setTimeout(async () => {
-    const info = await bolt.tabInfo(id).catch(() => null);
+    const info = await aurum.tabInfo(id).catch(() => null);
     const tab = state?.tabs.find((item) => item.id === id);
     if (!tab || !info) return;
     node.root.title = tabTip(tab, info.sleeping ? S.tabSleeping : info.memoryMB !== null ? S.tabMemory(info.memoryMB) : undefined);
@@ -1640,17 +1640,17 @@ function renderPassword(next: ShellState): void {
 function answerPassword(choice: 'save' | 'never' | 'dismiss'): void {
   const offer = state?.password;
   closePassword();
-  if (offer) bolt.passwordAnswer(offer.id, choice);
+  if (offer) aurum.passwordAnswer(offer.id, choice);
   if (offer && choice === 'save') notify(offer.update ? S.passwordUpdated : S.passwordSaved);
   if (offer && choice === 'never') notify(S.passwordNeverDone);
-  bolt.focusPage();
+  aurum.focusPage();
 }
 
 async function loadPasswords(): Promise<void> {
   const seq = ++panelSeq;
   let entries: PasswordEntry[] = [];
   try {
-    entries = await bolt.passwordList();
+    entries = await aurum.passwordList();
   } catch {}
   if (seq !== panelSeq || panel !== 'passwords') return;
   const query = panelSearch.value.trim().toLowerCase();
@@ -1658,7 +1658,7 @@ async function loadPasswords(): Promise<void> {
   const generate = make('button', 'pw-generate', S.passwordGenerate);
   generate.type = 'button';
   generate.addEventListener('click', async () => {
-    if (await bolt.passwordGenerate()) generate.textContent = S.passwordGenerated;
+    if (await aurum.passwordGenerate()) generate.textContent = S.passwordGenerated;
   });
   const rows = shown.map((entry) => {
     const row = make('div', 'row is-password');
@@ -1670,14 +1670,14 @@ async function loadPasswords(): Promise<void> {
     copy.append(icon('copy'));
     label(copy, S.passwordCopy);
     copy.addEventListener('click', async () => {
-      if (await bolt.passwordCopy(entry.id)) meta.textContent = S.passwordCopied;
+      if (await aurum.passwordCopy(entry.id)) meta.textContent = S.passwordCopied;
     });
     const remove = make('button', 'tool tool-small');
     remove.type = 'button';
     remove.append(icon('trash'));
     label(remove, S.passwordDelete);
     remove.addEventListener('click', async () => {
-      await bolt.passwordDelete(entry.id);
+      await aurum.passwordDelete(entry.id);
       void loadPasswords();
     });
     row.append(text, copy, remove);
@@ -1798,11 +1798,11 @@ function choose(index: number): void {
   const text = typedText;
   input.blur();
   if (item.kind === 'calc') {
-    bolt.copyText(item.url);
+    aurum.copyText(item.url);
     notify(S.calcCopied);
-    bolt.focusPage();
-  } else if (item.kind === 'search') bolt.navigate(text);
-  else bolt.openUrl(item.url, false);
+    aurum.focusPage();
+  } else if (item.kind === 'search') aurum.navigate(text);
+  else aurum.openUrl(item.url, false);
 }
 
 function showSuggest(items: SuggestionItem[]): void {
@@ -1850,7 +1850,7 @@ function showSuggest(items: SuggestionItem[]): void {
       chip.addEventListener('mousedown', (event) => {
         event.preventDefault();
         input.blur();
-        bolt.searchWith(engine.id, text);
+        aurum.searchWith(engine.id, text);
       });
       chips.append(chip);
     }
@@ -1872,7 +1872,7 @@ async function requestSuggest(): Promise<void> {
   const seq = ++suggestSeq;
   let found: SuggestionItem[] = [];
   try {
-    found = await bolt.suggest(text);
+    found = await aurum.suggest(text);
   } catch {}
   if (seq !== suggestSeq || !editing) return;
   const typed = typedText;
@@ -1880,8 +1880,8 @@ async function requestSuggest(): Promise<void> {
   const calcRow: SuggestionItem[] = sum ? [{ url: sum.unit ? sum.text : String(Math.round(sum.value * 1e10) / 1e10), title: `= ${sum.text}`, kind: 'calc' }] : [];
   showSuggest([{ url: '', title: text, kind: 'search' }, ...calcRow, ...found]);
   const lead = found[0];
-  if (lead && hostOf(lead.url).toLowerCase().startsWith(text.toLowerCase())) bolt.preconnect(lead.url);
-  else if (looksLikeAddress(text) && !/\s/.test(text)) bolt.preconnect(/^[a-z]+:\/\//i.test(text) ? text : `https://${text}`);
+  if (lead && hostOf(lead.url).toLowerCase().startsWith(text.toLowerCase())) aurum.preconnect(lead.url);
+  else if (looksLikeAddress(text) && !/\s/.test(text)) aurum.preconnect(/^[a-z]+:\/\//i.test(text) ? text : `https://${text}`);
   if (!deleting && input.value === typed && !/[\s/]/.test(typed)) {
     const lower = typed.toLowerCase();
     const hit = found.find((item) => hostOf(item.url).toLowerCase().startsWith(lower));
@@ -1895,7 +1895,7 @@ async function requestSuggest(): Promise<void> {
 
 function applyDock(width: number): void {
   panelBox.style.setProperty('--dock', `${width}px`);
-  bolt.setDock(width);
+  aurum.setDock(width);
 }
 
 function closePanel(): void {
@@ -2005,7 +2005,7 @@ function openDownloadPop(auto: boolean): void {
   growFrom(dlPop, rect);
   dlButton.setAttribute('aria-expanded', 'true');
   renderDownloadPop(state.downloads);
-  bolt.downloadsSeen();
+  aurum.downloadsSeen();
   renderDownloadMarker();
   syncOverlay();
   window.clearTimeout(popTimer);
@@ -2069,12 +2069,12 @@ function renderEntries(kind: 'history' | 'bookmarks', entries: ListEntry[], quer
     label(remove, S.remove);
     remove.addEventListener('click', async (event) => {
       event.stopPropagation();
-      await bolt.removeEntry(kind, entry.url);
+      await aurum.removeEntry(kind, entry.url);
       void loadPanel();
     });
     const go = (inNewTab: boolean) => {
       closePanel();
-      bolt.openUrl(entry.url, inNewTab);
+      aurum.openUrl(entry.url, inNewTab);
     };
     row.addEventListener('click', (event) => go(event.ctrlKey));
     row.addEventListener('auxclick', (event) => {
@@ -2190,7 +2190,7 @@ function downloadNode(id: number, compact: boolean): DownloadNode {
     const openFile = () => {
       const item = state?.downloads.find((entry) => entry.id === id);
       if (!item || item.phase !== 'done' || item.missing) return;
-      bolt.downloadAction(id, item.openable ? 'open' : 'show');
+      aurum.downloadAction(id, item.openable ? 'open' : 'show');
       closeDownloadPop();
     };
     row.addEventListener('click', (event) => {
@@ -2232,7 +2232,7 @@ function updateDownloadNode(node: DownloadNode, item: DownloadState, compact: bo
       button.dataset.action = what;
       button.append(icon(name));
       label(button, text);
-      button.addEventListener('click', () => bolt.downloadAction(item.id, what));
+      button.addEventListener('click', () => aurum.downloadAction(item.id, what));
       return button;
     }),
   );
@@ -2280,7 +2280,7 @@ async function loadPanel(): Promise<void> {
     }));
   }, 120);
   try {
-    entries = await bolt.list(kind, query);
+    entries = await aurum.list(kind, query);
   } catch {}
   window.clearTimeout(skeleton);
   if (seq === panelSeq && panel === kind) renderEntries(kind, entries, query);
@@ -2316,7 +2316,7 @@ function openPanel(kind: PanelKind): void {
     void loadPasswords();
     panelSearch.focus();
   } else if (kind === 'downloads') {
-    bolt.downloadsSeen();
+    aurum.downloadsSeen();
     renderDownloadMarker();
     renderDownloads(state?.downloads ?? []);
     panelClose.focus();
@@ -2344,7 +2344,7 @@ function openFind(): void {
   syncOverlay();
   findInput.focus();
   findInput.select();
-  if (findInput.value) bolt.find(findInput.value, true, false);
+  if (findInput.value) aurum.find(findInput.value, true, false);
 }
 
 function setMenuOpen(open: boolean): void {
@@ -2413,7 +2413,7 @@ collapse.addEventListener('click', () => {
   window.clearTimeout(peekTimer);
   const next = !(state?.collapsed ?? false);
   if (next) setPeek(false);
-  bolt.setCollapsed(next);
+  aurum.setCollapsed(next);
 });
 mediaButton.append(icon('music'));
 label(mediaButton, S.mediaTitle);
@@ -2429,16 +2429,16 @@ mediaPop.addEventListener('keydown', (event) => {
 byId<HTMLElement>('switcher-title').textContent = S.switcherTitle;
 dlPopClear.append(icon('trash'));
 label(dlPopClear, S.downloadsClear);
-newTab.addEventListener('click', () => bolt.newTab());
+newTab.addEventListener('click', () => aurum.newTab());
 openBookmarks.addEventListener('click', () => openPanel('bookmarks'));
 openHistory.addEventListener('click', () => openPanel('history'));
 openDownloads.addEventListener('click', () => openPanel('downloads'));
 dlButton.addEventListener('click', () => (dlPop.hidden ? openDownloadPop(false) : closeDownloadPop()));
 dlPopAll.addEventListener('click', () => openPanel('downloads'));
 dlPopClear.addEventListener('click', () => {
-  for (const item of state?.downloads ?? []) if (!isLive(item)) bolt.downloadAction(item.id, 'remove');
+  for (const item of state?.downloads ?? []) if (!isLive(item)) aurum.downloadAction(item.id, 'remove');
   closeDownloadPop();
-  bolt.focusPage();
+  aurum.focusPage();
 });
 dlPop.addEventListener('pointerenter', () => window.clearTimeout(popTimer));
 dlPop.addEventListener('pointerleave', () => {
@@ -2460,7 +2460,7 @@ dlPop.addEventListener('keydown', (event) => {
 openSettings.addEventListener('click', () => {
   setMenuOpen(false);
   closePanel();
-  bolt.openSettings();
+  aurum.openSettings();
 });
 openPasswords.addEventListener('click', () => openPanel('passwords'));
 keyButton.addEventListener('click', () => (pwPop.hidden ? openPassword() : closePassword()));
@@ -2471,13 +2471,13 @@ pwPop.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   event.preventDefault();
   closePassword();
-  bolt.focusPage();
+  aurum.focusPage();
 });
-bolt.onGroupEdit((id) => {
+aurum.onGroupEdit((id) => {
   requestAnimationFrame(() => editGroup(id));
 });
 tabList.addEventListener('dblclick', (event) => {
-  if (event.target === tabList) bolt.newTab();
+  if (event.target === tabList) aurum.newTab();
 });
 document.addEventListener('pointermove', (event) => moveTabDrag(event));
 document.addEventListener('pointerup', (event) => endTabDrag(event, true));
@@ -2488,26 +2488,26 @@ document.addEventListener('keydown', (event) => {
     endTabDrag(null, false);
   }
 }, true);
-back.addEventListener('click', () => bolt.back());
-forward.addEventListener('click', () => bolt.forward());
-reload.addEventListener('click', () => (state?.active.loading ? bolt.stop() : bolt.reload()));
-zoom.addEventListener('click', () => bolt.resetZoom());
-bookmark.addEventListener('click', () => bolt.toggleBookmark());
-readerButton.addEventListener('click', () => bolt.command('reader'));
-translateButton.addEventListener('click', () => bolt.command('translate'));
+back.addEventListener('click', () => aurum.back());
+forward.addEventListener('click', () => aurum.forward());
+reload.addEventListener('click', () => (state?.active.loading ? aurum.stop() : aurum.reload()));
+zoom.addEventListener('click', () => aurum.resetZoom());
+bookmark.addEventListener('click', () => aurum.toggleBookmark());
+readerButton.addEventListener('click', () => aurum.command('reader'));
+translateButton.addEventListener('click', () => aurum.command('translate'));
 shields.addEventListener('click', openShields);
 shieldsPopupOpen.addEventListener('click', () => {
   closeShields();
-  bolt.openBlockedPopup();
+  aurum.openBlockedPopup();
 });
 shieldsSwitch.addEventListener('click', () => {
-  if (state) bolt.setShields(!state.active.shields);
+  if (state) aurum.setShields(!state.active.shields);
 });
 shieldsPop.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   event.preventDefault();
   closeShields();
-  bolt.focusPage();
+  aurum.focusPage();
 });
 scrim.addEventListener('mousedown', () => {
   setMenuOpen(false);
@@ -2519,20 +2519,20 @@ scrim.addEventListener('mousedown', () => {
   closeMedia();
   closeExtensions();
   input.blur();
-  bolt.focusPage();
+  aurum.focusPage();
 });
 panelClose.addEventListener('click', () => {
   closePanel();
-  bolt.focusPage();
+  aurum.focusPage();
 });
 panelSearch.addEventListener('input', () => void loadPanel());
 panelFolder.append(icon('folder'));
 label(panelFolder, S.downloadsFolder);
-panelFolder.addEventListener('click', () => bolt.command('downloads-folder'));
+panelFolder.addEventListener('click', () => aurum.command('downloads-folder'));
 panelClear.append(icon('trash'));
 label(panelClear, S.downloadsClear);
 panelClear.addEventListener('click', () => {
-  for (const item of state?.downloads ?? []) if (!isLive(item)) bolt.downloadAction(item.id, 'remove');
+  for (const item of state?.downloads ?? []) if (!isLive(item)) aurum.downloadAction(item.id, 'remove');
 });
 label(panelGrip as unknown as HTMLButtonElement, S.panelResize);
 let gripFrame = 0;
@@ -2568,7 +2568,7 @@ panelBox.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   event.preventDefault();
   closePanel();
-  bolt.focusPage();
+  aurum.focusPage();
 });
 
 input.addEventListener('focus', () => {
@@ -2597,7 +2597,7 @@ input.addEventListener('keydown', (event) => {
     selected = (selected + (event.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length;
     const item = suggestions[selected];
     input.value = !item || item.kind === 'search' || item.kind === 'calc' ? typedText : item.url;
-    if (item && (item.kind === 'history' || item.kind === 'bookmark')) bolt.preconnect(item.url);
+    if (item && (item.kind === 'history' || item.kind === 'bookmark')) aurum.preconnect(item.url);
     paintSelection();
     return;
   }
@@ -2611,7 +2611,7 @@ input.addEventListener('keydown', (event) => {
     input.select();
   } else {
     input.blur();
-    bolt.focusPage();
+    aurum.focusPage();
   }
 });
 form.addEventListener('submit', (event) => {
@@ -2623,7 +2623,7 @@ form.addEventListener('submit', (event) => {
   const value = input.value.trim();
   if (!value) return;
   input.blur();
-  bolt.navigate(value);
+  aurum.navigate(value);
 });
 form.addEventListener('mousedown', (event) => {
   const target = event.target as Element;
@@ -2634,28 +2634,28 @@ form.addEventListener('mousedown', (event) => {
 
 findInput.addEventListener('input', () => {
   if (!findInput.value) findCount.textContent = '';
-  bolt.find(findInput.value, true, false);
+  aurum.find(findInput.value, true, false);
 });
 findForm.addEventListener('submit', (event) => event.preventDefault());
 findInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') {
     event.preventDefault();
-    if (findInput.value) bolt.find(findInput.value, !event.shiftKey, true);
+    if (findInput.value) aurum.find(findInput.value, !event.shiftKey, true);
   } else if (event.key === 'Escape') {
     event.preventDefault();
     closeFind();
-    bolt.stopFind();
+    aurum.stopFind();
   }
 });
-findPrev.addEventListener('click', () => findInput.value && bolt.find(findInput.value, false, true));
-findNext.addEventListener('click', () => findInput.value && bolt.find(findInput.value, true, true));
+findPrev.addEventListener('click', () => findInput.value && aurum.find(findInput.value, false, true));
+findNext.addEventListener('click', () => findInput.value && aurum.find(findInput.value, true, true));
 findClose.addEventListener('click', () => {
   closeFind();
-  bolt.stopFind();
+  aurum.stopFind();
 });
 
-bolt.onState(render);
-bolt.onFocusAddress(() => {
+aurum.onState(render);
+aurum.onFocusAddress(() => {
   closeFind();
   input.focus();
   editing = true;
@@ -2663,7 +2663,7 @@ bolt.onFocusAddress(() => {
   form.classList.remove('is-resting');
   input.select();
 });
-bolt.onFind((result: FindResult | null) => {
+aurum.onFind((result: FindResult | null) => {
   if (!result) {
     closeFind();
     return;
@@ -2674,17 +2674,17 @@ bolt.onFind((result: FindResult | null) => {
   if (missed && !findForm.classList.contains('is-miss')) replay(findForm, 'is-miss');
   else if (!missed) findForm.classList.remove('is-miss');
 });
-bolt.onPanel(openPanel);
-bolt.onNotice((text, action) => notify(text, action));
-bolt.onSwitcher(renderSwitcher);
+aurum.onPanel(openPanel);
+aurum.onNotice((text, action) => notify(text, action));
+aurum.onSwitcher(renderSwitcher);
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape' || event.defaultPrevented) return;
   if (!dlPop.hidden) {
     closeDownloadPop();
-    bolt.focusPage();
+    aurum.focusPage();
   } else if (!mediaPop.hidden) {
     closeMedia();
-    bolt.focusPage();
+    aurum.focusPage();
   } else if (!extPop.hidden) {
     closeExtensions();
     extButton.focus();
@@ -2702,12 +2702,12 @@ side.addEventListener('pointerleave', () => {
   window.clearTimeout(peekTimer);
   if (peeking) peekTimer = window.setTimeout(() => setPeek(false), 120);
 });
-bolt.onFindOpen(openFind);
-bolt.onPalette((mode) => {
+aurum.onFindOpen(openFind);
+aurum.onPalette((mode) => {
   if (welcomeOpen && window.aurumWelcome?.palette()) return;
   openPalette(mode);
 });
-bolt.onExtensionUpdate(refreshExtensionActions);
+aurum.onExtensionUpdate(refreshExtensionActions);
 extButton.append(icon('puzzle'));
 label(extButton, S.extTitle);
 extButton.addEventListener('click', () => (extPop.hidden ? openExtensions() : closeExtensions()));
@@ -2715,13 +2715,13 @@ byId<HTMLElement>('ext-title').textContent = S.extTitle;
 extManage.textContent = S.extManage;
 extManage.addEventListener('click', () => {
   closeExtensions();
-  bolt.extensionsManage();
+  aurum.extensionsManage();
 });
 extStoreButton.append(icon('open'));
 label(extStoreButton, S.extStore);
 extStoreButton.addEventListener('click', () => {
   closeExtensions();
-  bolt.extensionStore();
+  aurum.extensionStore();
 });
 openExtensionsItem.append(icon('puzzle'), make('span', '', S.extTitle));
 label(openExtensionsItem, S.extTitle);
@@ -2739,9 +2739,9 @@ new PerformanceObserver((list, observer) => {
   const paint = list.getEntries().find((entry) => entry.name === 'first-contentful-paint');
   if (!paint) return;
   observer.disconnect();
-  bolt.reportPaint(performance.timeOrigin + paint.startTime);
+  aurum.reportPaint(performance.timeOrigin + paint.startTime);
 }).observe({ type: 'paint', buffered: true });
 
 window.aurumOpenPalette = () => openPalette('all');
 if (location.hash === '#welcome') openWelcome();
-bolt.ready();
+aurum.ready();

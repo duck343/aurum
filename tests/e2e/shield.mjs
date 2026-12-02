@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-shield-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-shield-'));
 const online = !process.argv.includes('--offline');
 mkdirSync(outDir, { recursive: true });
 
@@ -70,10 +70,10 @@ const port = server.address().port;
 const site = `http://seite.test:${port}`;
 
 function launch(profile, extra = []) {
-  return electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen', ...extra], cwd: root, colorScheme: null });
+  return electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen', ...extra], cwd: root, colorScheme: null });
 }
 async function uiOf(app) {
-  const ui = await findPage(app, (url) => url === 'app://bolt/index.html');
+  const ui = await findPage(app, (url) => url === 'app://aurum/index.html');
   await ui.waitForSelector('#address');
   return ui;
 }
@@ -99,7 +99,7 @@ let app = await launch(join(work, 'fixture'), ['--host-resolver-rules=MAP * 127.
 try {
   const ui = await uiOf(app);
   const engine = await waitFor(() => debug(app, () => {
-    const d = globalThis.boltDebug;
+    const d = globalThis.aurumDebug;
     return d.shield.active ? { from: d.shield.loadedFrom, ms: d.shield.loadMs } : null;
   }), 8000);
   facts.engine = engine;
@@ -151,7 +151,7 @@ try {
   const cleaned = await waitFor(() => /[?&]seite=1/.test(page.url()) && !page.url().includes('fbclid') ? page.url() : null, 8000);
   check('Tracking-Parameter aus der Adresse entfernt', !!cleaned, page.url());
 
-  const timing = await debug(app, () => ({ timing: globalThis.boltDebug.dispatcher.timing(), stats: globalThis.boltDebug.dispatcher.stats }));
+  const timing = await debug(app, () => ({ timing: globalThis.aurumDebug.dispatcher.timing(), stats: globalThis.aurumDebug.dispatcher.stats }));
   facts.fixtureTiming = timing;
   check('Messwerte der Netzwerkstelle vorhanden', !!timing.timing && timing.stats.blocked > 0, JSON.stringify(timing));
 } catch (err) {
@@ -164,16 +164,16 @@ if (online) {
   app = await launch(join(work, 'online'));
   try {
     const ui = await uiOf(app);
-    await waitFor(() => debug(app, () => globalThis.boltDebug.shield.active), 8000);
+    await waitFor(() => debug(app, () => globalThis.aurumDebug.shield.active), 8000);
 
-    const before = await debug(app, () => globalThis.boltDebug.dispatcher.stats.redirected);
+    const before = await debug(app, () => globalThis.aurumDebug.dispatcher.stats.redirected);
     await go(ui, `http://127.0.0.1:${port}/ersatz`);
     const ersatz = await findPage(app, (url) => url.endsWith('/ersatz'), 10000);
     const gpt = ersatz ? await waitFor(() => ersatz.evaluate(() => window.__gpt), 8000) : null;
-    const redirected = (await debug(app, () => globalThis.boltDebug.dispatcher.stats.redirected)) - before;
+    const redirected = (await debug(app, () => globalThis.aurumDebug.dispatcher.stats.redirected)) - before;
     facts.surrogate = { gpt, redirected };
     check('Ersatzskript statt echtem Werbeskript', !!gpt && gpt.type === 'object' && redirected >= 1, JSON.stringify(facts.surrogate));
-    const guess = ersatz ? await ersatz.evaluate(() => fetch('bolt-res://r/1').then((r) => r.status, () => 'failed')) : null;
+    const guess = ersatz ? await ersatz.evaluate(() => fetch('aurum-res://r/1').then((r) => r.status, () => 'failed')) : null;
     check('Ersatzskripte sind von Seiten nicht erratbar', guess === 404 || guess === 'failed', guess);
 
     await go(ui, 'https://adblock-tester.com/');
@@ -188,12 +188,12 @@ if (online) {
     check('Werbetestseite geladen und ausgewertet', !!score && score.points !== null, JSON.stringify(score));
     await capture(app, 'werbetest');
 
-    await debug(app, () => globalThis.boltDebug.dispatcher.resetTiming());
+    await debug(app, () => globalThis.aurumDebug.dispatcher.resetTiming());
     for (const url of ['https://www.heise.de/', 'https://www.chip.de/', 'https://www.fandom.com/']) {
       await go(ui, url);
       await sleep(9000);
     }
-    const real = await debug(app, () => ({ timing: globalThis.boltDebug.dispatcher.timing(), stats: globalThis.boltDebug.dispatcher.stats }));
+    const real = await debug(app, () => ({ timing: globalThis.aurumDebug.dispatcher.timing(), stats: globalThis.aurumDebug.dispatcher.stats }));
     facts.realTiming = real;
     check('Auf echten Seiten wird blockiert', real.stats.blocked + real.stats.redirected > 10, JSON.stringify(real));
 
@@ -204,10 +204,10 @@ if (online) {
       const started = Date.now();
       let result = null;
       if (what === 'idle') await new Promise((resolve) => setTimeout(resolve, 1200));
-      else if (what === 'reload') result = await globalThis.boltDebug.shield.reload();
-      else result = await globalThis.boltDebug.shield.update(true);
+      else if (what === 'reload') result = await globalThis.aurumDebug.shield.reload();
+      else result = await globalThis.aurumDebug.shield.update(true);
       histogram.disable();
-      return { result, totalMs: Date.now() - started, maxStallMs: +(histogram.max / 1e6).toFixed(1), from: globalThis.boltDebug.shield.loadedFrom };
+      return { result, totalMs: Date.now() - started, maxStallMs: +(histogram.max / 1e6).toFixed(1), from: globalThis.aurumDebug.shield.loadedFrom };
     }, kind);
     const idle = await stall('idle');
     const update = await stall('update');
@@ -217,7 +217,7 @@ if (online) {
     check('Engine-Tausch haelt den Hauptprozess unter 22 ms an', swaps.every((x) => x.result === true && x.maxStallMs < 22), JSON.stringify(facts.stall));
     await go(ui, 'https://www.heise.de/');
     await sleep(7000);
-    const after = await debug(app, () => globalThis.boltDebug.dispatcher.stats);
+    const after = await debug(app, () => globalThis.aurumDebug.dispatcher.stats);
     check('Nach dem Tausch wird weiter blockiert', after.blocked + after.redirected > real.stats.blocked + real.stats.redirected, JSON.stringify(after));
   } catch (err) {
     check('Online-Lauf ohne Abbruch', false, err.stack ?? err.message);

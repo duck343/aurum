@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Frames Messlauf</title>
-<script>window.__first = { mark: window.__boltMark ?? null, scriptsAtInject: window.__boltScriptsAtInject ?? null };</script>
+<script>window.__first = { mark: window.__aurumMark ?? null, scriptsAtInject: window.__aurumScriptsAtInject ?? null };</script>
 </head>
 <body>
 <script>
@@ -20,19 +20,19 @@ addEventListener('message', (e) => {
 const blank = document.createElement('iframe');
 blank.src = 'about:blank';
 document.body.appendChild(blank);
-S.frames.blankSync = { mark: blank.contentWindow.__boltMark ?? null };
-setTimeout(() => { S.frames.blankLater = { mark: blank.contentWindow.__boltMark ?? null }; }, 800);
+S.frames.blankSync = { mark: blank.contentWindow.__aurumMark ?? null };
+setTimeout(() => { S.frames.blankLater = { mark: blank.contentWindow.__aurumMark ?? null }; }, 800);
 
 const srcdoc = document.createElement('iframe');
-srcdoc.srcdoc = '<script>parent.postMessage({ name: "srcdoc", mark: window.__boltMark ?? null }, "*")<\/script>';
+srcdoc.srcdoc = '<script>parent.postMessage({ name: "srcdoc", mark: window.__aurumMark ?? null }, "*")<\/script>';
 document.body.appendChild(srcdoc);
 
 const touched = document.createElement('iframe');
 document.body.appendChild(touched);
 touched.contentWindow.__touched = true;
-S.frames.touchedSync = { mark: touched.contentWindow.__boltMark ?? null };
+S.frames.touchedSync = { mark: touched.contentWindow.__aurumMark ?? null };
 touched.contentDocument.open();
-touched.contentDocument.write('<script>parent.postMessage({ name: "touchedInner", mark: window.__boltMark ?? null }, "*")<\/script>');
+touched.contentDocument.write('<script>parent.postMessage({ name: "touchedInner", mark: window.__aurumMark ?? null }, "*")<\/script>');
 touched.contentDocument.close();
 
 const same = document.createElement('iframe');

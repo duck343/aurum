@@ -1,13 +1,14 @@
 import { shell } from 'electron';
 import { execFile } from 'node:child_process';
+import { OLD_REGISTRY } from './legacy';
 import { storeBuild } from './store-mode';
 
 export type DefaultState = 'yes' | 'no' | 'unregistered' | 'unknown';
 
-const APP = 'Bolt';
+const APP = 'Aurum';
 const NAME = 'Aurum';
-const URL_CLASS = 'BoltURL';
-const HTML_CLASS = 'BoltHTML';
+const URL_CLASS = 'AurumURL';
+const HTML_CLASS = 'AurumHTML';
 const CLIENT = `HKCU\\Software\\Clients\\StartMenuInternet\\${APP}`;
 const CLASSES = 'HKCU\\Software\\Classes';
 const REGISTERED = 'HKCU\\Software\\RegisteredApplications';
@@ -45,6 +46,10 @@ export async function defaultStatus(): Promise<DefaultState> {
 
 export async function registerSelf(exe: string): Promise<boolean> {
   if (storeBuild) return true;
+  await reg(['delete', REGISTERED, '/v', OLD_REGISTRY.app, '/f']);
+  for (const key of [`HKCU\\Software\\Clients\\StartMenuInternet\\${OLD_REGISTRY.app}`, `${CLASSES}\\${OLD_REGISTRY.url}`, `${CLASSES}\\${OLD_REGISTRY.html}`]) {
+    await reg(['delete', key, '/f']);
+  }
   const icon = `${exe},0`;
   const open = `"${exe}" "%1"`;
   const writes: Array<[string, string, string]> = [
@@ -59,7 +64,7 @@ export async function registerSelf(exe: string): Promise<boolean> {
     [`${CLIENT}\\DefaultIcon`, '', icon],
     [`${CLIENT}\\shell\\open\\command`, '', `"${exe}"`],
     [`${CLIENT}\\Capabilities`, 'ApplicationName', NAME],
-    [`${CLIENT}\\Capabilities`, 'ApplicationDescription', 'Browser mit dem Schutz von Brave'],
+    [`${CLIENT}\\Capabilities`, 'ApplicationDescription', 'Der Browser ohne Ballast'],
     [`${CLIENT}\\Capabilities`, 'ApplicationIcon', icon],
     [`${CLIENT}\\Capabilities\\URLAssociations`, 'http', URL_CLASS],
     [`${CLIENT}\\Capabilities\\URLAssociations`, 'https', URL_CLASS],

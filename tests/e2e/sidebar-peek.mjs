@@ -26,10 +26,10 @@ async function waitFor(fn, timeout = 8000) {
   return null;
 }
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
-const pageLeft = () => app.evaluate(() => globalThis.boltDebug.hub.windows[0].currentTab().view?.getBounds().x ?? -1);
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
+const pageLeft = () => app.evaluate(() => globalThis.aurumDebug.hub.windows[0].currentTab().view?.getBounds().x ?? -1);
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await sleep(500);
   await ui.click('#collapse');

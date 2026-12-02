@@ -1,5 +1,5 @@
 {
-  "name": "bolt-browser",
+  "name": "aurum-browser",
   "productName": "Aurum",
   "version": "0.1.4",
   "private": true,
@@ -37,7 +37,7 @@
     "zod": "^4.6.7"
   },
   "build": {
-    "appId": "local.bolt.browser",
+    "appId": "local.aurum.browser",
     "productName": "Aurum",
     "executableName": "Aurum",
     "electronDist": "node_modules/electron/dist",

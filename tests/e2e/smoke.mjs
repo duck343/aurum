@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-smoke-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-smoke-'));
 const profile = join(work, 'profile');
 const downloadDir = join(work, 'downloads');
 const theme = process.argv.find((a) => a.startsWith('--theme='))?.slice(8) ?? 'system';
@@ -52,7 +52,7 @@ async function findPage(app, test, timeout = 15000) {
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/datei.txt') {
-    res.writeHead(200, { 'content-type': 'text/plain', 'content-disposition': 'attachment; filename="bolt-test.txt"' }).end('Bolt Testdatei');
+    res.writeHead(200, { 'content-type': 'text/plain', 'content-disposition': 'attachment; filename="aurum-test.txt"' }).end('Aurum Testdatei');
     return;
   }
   const title = url.pathname.startsWith('/seite/') ? `Seite ${url.pathname.slice(7)}` : 'Lokale Testseite';
@@ -62,13 +62,13 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const local = `http://127.0.0.1:${server.address().port}`;
 
 function launch() {
-  return electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+  return electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
 }
 
 async function prepare(app) {
   if (theme !== 'system') await app.evaluate(({ nativeTheme }, source) => { nativeTheme.themeSource = source; }, theme);
   await app.evaluate(({ app: electronApp }, dir) => electronApp.setPath('downloads', dir), downloadDir);
-  const ui = await findPage(app, (url) => url === 'app://bolt/index.html');
+  const ui = await findPage(app, (url) => url === 'app://aurum/index.html');
   await ui.waitForSelector('#address');
   return ui;
 }
@@ -115,7 +115,7 @@ let app = await launch();
 let failed = false;
 try {
   let ui = await prepare(app);
-  const start = await findPage(app, (url) => url.startsWith('app://bolt/pages/start.html'));
+  const start = await findPage(app, (url) => url.startsWith('app://aurum/pages/start.html'));
 
   check('Startseite geladen', start && (await start.title()) === 'Startseite');
   check('Startsuche beim Start fokussiert', await waitFor(() => start.evaluate(() => document.activeElement?.id === 'start-input'), 3000));
@@ -133,9 +133,9 @@ try {
   check('Zurueck aktiv', await waitFor(async () => !(await ui.isDisabled('#back')), 4000));
   await capture(app, ui, `example-${theme}`);
 
-  check('Seite hat keine Browser-API', await example.evaluate(() => typeof window.bolt === 'undefined' && typeof window.require === 'undefined'));
-  check('Seite kann app:// nicht lesen', await example.evaluate(() => fetch('app://bolt/index.html').then(() => false, () => true)));
-  await example.evaluate(() => { location.href = 'app://bolt/pages/start.html'; }).catch(() => {});
+  check('Seite hat keine Browser-API', await example.evaluate(() => typeof window.aurum === 'undefined' && typeof window.require === 'undefined'));
+  check('Seite kann app:// nicht lesen', await example.evaluate(() => fetch('app://aurum/index.html').then(() => false, () => true)));
+  await example.evaluate(() => { location.href = 'app://aurum/pages/start.html'; }).catch(() => {});
   await sleep(500);
   check('Seite kann nicht auf interne Seiten springen', example.url() === 'https://example.com/', example.url());
   const csp = await ui.evaluate(async () => {
@@ -196,7 +196,7 @@ try {
   check('Vorschlag aus dem Verlauf', suggested, await ui.textContent('#suggest').catch(() => ''));
   check('Adresse wird automatisch vervollstaendigt', await waitFor(() => ui.evaluate(() => { const i = document.getElementById('address'); return i.value === 'example.com' && i.selectionStart === 4 && i.selectionEnd === 11; }), 3000), await ui.inputValue('#address'));
   const overlay = await layers(app);
-  check('Vorschlaege liegen ueber der Seite', overlay.at(-1)?.url === 'app://bolt/index.html', overlay.map((layer) => layer.url).join(' | '));
+  check('Vorschlaege liegen ueber der Seite', overlay.at(-1)?.url === 'app://aurum/index.html', overlay.map((layer) => layer.url).join(' | '));
   await capture(app, ui, `vorschlaege-${theme}`);
   await ui.press('#address', 'Escape');
   await ui.press('#address', 'Escape');
@@ -287,7 +287,7 @@ try {
   await waitFor(async () => (await layers(app)).at(-1)?.bounds.x === 248, 3000);
 
   await ui.click('#new-tab');
-  const fresh = await findPage(app, (url) => url.startsWith('app://bolt/pages/start.html'), 5000);
+  const fresh = await findPage(app, (url) => url.startsWith('app://aurum/pages/start.html'), 5000);
   check('Startseite zeigt haeufig besuchte Seiten', !!fresh && (await waitFor(async () => (await fresh.textContent('#tiles')).includes('example.com'), 4000)), fresh ? await fresh.textContent('#tiles').catch(() => '') : 'keine Startseite');
   await ui.click('#new-tab');
   check('Mehrfaches Oeffnen laesst nur eine leere Startseite stehen',
@@ -296,7 +296,7 @@ try {
   check('Leere Startseite verschwindet beim Tabwechsel',
     await waitFor(async () => (await tabCount(ui)) === 2 && (await activeTitle(ui)) === 'Lokale Testseite'));
   await localPage.click('#dl');
-  check('Download landet im Zielordner', await waitFor(() => existsSync(join(downloadDir, 'bolt-test.txt')), 8000), readdirSync(downloadDir).join(','));
+  check('Download landet im Zielordner', await waitFor(() => existsSync(join(downloadDir, 'aurum-test.txt')), 8000), readdirSync(downloadDir).join(','));
   check('Download-Symbol erscheint in der Leiste', await waitFor(() => ui.isVisible('#downloads-button'), 4000));
   if (!(await ui.isVisible('#dl-pop'))) await ui.click('#downloads-button');
   check('Mini-Ansicht meldet Fertig', await waitFor(async () => (await ui.textContent('#dl-pop-list')).includes('Fertig'), 4000), await ui.textContent('#dl-pop-list'));
@@ -305,7 +305,7 @@ try {
   await ui.click('#panel-close');
 
   await go(ui, 'http://localhost:9/');
-  check('Fehlerseite bei nicht erreichbarer Adresse', !!(await findPage(app, (url) => url.startsWith('app://bolt/pages/error.html'), 15000)));
+  check('Fehlerseite bei nicht erreichbarer Adresse', !!(await findPage(app, (url) => url.startsWith('app://aurum/pages/error.html'), 15000)));
   check('Adresse zeigt die fehlgeschlagene Seite', await waitFor(async () => (await ui.inputValue('#address')) === 'http://localhost:9/', 4000), await ui.inputValue('#address'));
   await ui.click('#back');
   check('Zurueck von der Fehlerseite fuehrt zur vorigen Seite', await waitFor(async () => (await activeTitle(ui)) === 'Lokale Testseite', 6000), await activeTitle(ui));

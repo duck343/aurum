@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const work = mkdtempSync(join(tmpdir(), 'bolt-sleep-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-sleep-'));
 const profile = join(work, 'p');
 const checks = [];
 const check = (name, ok, detail = '') => {
@@ -36,9 +36,9 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const site = `http://127.0.0.1:${server.address().port}`;
 const liveUrls = () => app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((w) => !w.isDestroyed()).map((w) => w.getURL()));
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen', '--bolt-sleep-after=1500'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen', '--aurum-sleep-after=1500'], cwd: root, colorScheme: null });
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await sleep(600);
   const go = async (text) => { await ui.click('#address'); await ui.fill('#address', text); await ui.press('#address', 'Enter'); };
@@ -57,7 +57,7 @@ try {
   check('Standard ist aus: inaktiver Tab bleibt wach', (await liveUrls()).includes(`${site}/zwei`), JSON.stringify(await liveUrls()));
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
-  const settingsOn = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/settings.html')));
+  const settingsOn = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
   await settingsOn.waitForSelector('#sleep');
   check('Schalter zeigt aus', (await settingsOn.getAttribute('#sleep', 'aria-checked')) === 'false');
   await settingsOn.click('#sleep');
@@ -84,7 +84,7 @@ try {
 
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
-  const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/settings.html')));
+  const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
   await settings.waitForSelector('#sleep');
   await settings.click('#sleep');
   check('Schalter speichert "aus"', await waitFor(() => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).tabSleep === false, 4000));

@@ -35,8 +35,8 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const profile = join(work, 'p');
 mkdirSync(profile, { recursive: true });
 writeFileSync(join(profile, 'settings.json'), '{}');
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
-const tabCount = () => app.evaluate(() => globalThis.boltDebug.hub.windows[0].tabList().length);
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
+const tabCount = () => app.evaluate(() => globalThis.aurumDebug.hub.windows[0].tabList().length);
 const capture = async (name) => {
   await sleep(250);
   const data = await app.evaluate(async ({ desktopCapturer, BaseWindow }) => {
@@ -53,11 +53,11 @@ try {
     globalThis.__mainErrors = [];
     process.on('uncaughtException', (error) => globalThis.__mainErrors.push(String(error?.stack ?? error).slice(0, 300)));
   });
-  const ui = await waitFor(() => app.windows().find((page) => page.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((page) => page.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
-  await ui.evaluate((url) => window.bolt.openUrl(url, true), `${base}/a`);
+  await ui.evaluate((url) => window.aurum.openUrl(url, true), `${base}/a`);
   check('Neuer Tab gleitet ein', await waitFor(() => ui.evaluate(() => !!document.querySelector('.tab.is-entering')), 1500));
-  for (const path of ['/a', '/a', '/b']) await ui.evaluate((url) => window.bolt.openUrl(url, true), `${base}${path}`);
+  for (const path of ['/a', '/a', '/b']) await ui.evaluate((url) => window.aurum.openUrl(url, true), `${base}${path}`);
   await waitFor(async () => (await tabCount()) >= 5);
   const before = await tabCount();
   await ui.evaluate(() => {
@@ -66,7 +66,7 @@ try {
       if (document.querySelector('.tab.is-leaving')) window.__leaving = true;
     }).observe(document.getElementById('tabs'), { subtree: true, attributes: true, attributeFilter: ['class'] });
   });
-  await ui.evaluate(() => window.bolt.command('dedupe'));
+  await ui.evaluate(() => window.aurum.command('dedupe'));
   const toast = await waitFor(() => ui.evaluate(() => {
     const action = document.querySelector('#notice .toast-action');
     return action ? document.querySelector('#notice').textContent : null;
@@ -88,13 +88,13 @@ try {
   check('Leiste bleibt ruhig, wenn Download- und Musikknopf auftauchen', steady === moved, `${steady} -> ${moved}`);
   await ui.evaluate(() => { document.getElementById('downloads-button').hidden = true; document.getElementById('media-button').hidden = true; });
 
-  await ui.evaluate(() => window.bolt.command('find'));
+  await ui.evaluate(() => window.aurum.command('find'));
   await ui.waitForSelector('#find', { state: 'visible' });
   await ui.fill('#find', 'zzzkeintrefferzzz');
   check('Suche ohne Treffer wackelt und faerbt sich', await waitFor(() => ui.evaluate(() => document.getElementById('find-form').classList.contains('is-miss'))));
   await ui.press('#find', 'Escape');
 
-  await ui.evaluate(() => window.bolt.toggleBookmark());
+  await ui.evaluate(() => window.aurum.toggleBookmark());
   check('Lesezeichen-Stern ploppt beim Setzen', await waitFor(() => ui.evaluate(() => document.getElementById('bookmark').classList.contains('is-pop'))));
 
   await ui.evaluate(() => { document.getElementById('shields').hidden = false; });
@@ -108,7 +108,7 @@ try {
   }));
   check('Schutz-Panel waechst aus dem Schild-Knopf', !!origin, origin);
   await ui.keyboard.press('Escape');
-  await ui.evaluate(() => window.bolt.command('palette'));
+  await ui.evaluate(() => window.aurum.command('palette'));
   check('Zeilen in Strg+K blenden versetzt ein', await waitFor(() => ui.evaluate(() => {
     const rows = Array.from(document.querySelectorAll('#palette-list .is-staggered'));
     return rows.length >= 3 && rows[2].style.animationDelay === '32ms';

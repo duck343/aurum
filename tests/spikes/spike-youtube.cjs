@@ -76,7 +76,7 @@ spikes.youtube = async () => {
   const hellos = [];
   const injectErrors = [];
   let payloadInfo = null;
-  ipcMain.on('bolt:cosmetic', (event) => {
+  ipcMain.on('aurum:cosmetic', (event) => {
     if (mode !== 'treated') {
       event.returnValue = null;
       return;
@@ -88,10 +88,10 @@ spikes.youtube = async () => {
     if (frame && frame === frame.top && !payloadInfo) payloadInfo = { url: url.slice(0, 80), scriptBytes: payload.script.length, selectors: payload.selectors, generichide: payload.generichide };
     event.returnValue = { script: payload.script, css: payload.css };
   });
-  ipcMain.on('bolt:frame-hello', (event, info) => {
+  ipcMain.on('aurum:frame-hello', (event, info) => {
     if (hellos.length < 40) hellos.push({ main: info.main, syncMs: +info.syncMs.toFixed(3), url: info.url.slice(0, 70), scriptError: info.scriptError });
   });
-  ipcMain.on('bolt:inject-error', (event, message) => {
+  ipcMain.on('aurum:inject-error', (event, message) => {
     if (injectErrors.length < 8) injectErrors.push(String(message).slice(0, 200));
   });
 

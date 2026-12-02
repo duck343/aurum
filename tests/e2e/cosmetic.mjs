@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-cosmetic-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-cosmetic-'));
 mkdirSync(outDir, { recursive: true });
 
 const checks = [];
@@ -65,16 +65,16 @@ ${BLOCKS}
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const port = server.address().port;
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen', '--host-resolver-rules=MAP * 127.0.0.1'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen', '--host-resolver-rules=MAP * 127.0.0.1'], cwd: root, colorScheme: null });
 try {
-  const ui = await findPage(app, (url) => url === 'app://bolt/index.html');
+  const ui = await findPage(app, (url) => url === 'app://aurum/index.html');
   await ui.waitForSelector('#address');
   const go = async (text) => {
     await ui.click('#address');
     await ui.fill('#address', text);
     await ui.press('#address', 'Enter');
   };
-  await waitFor(() => app.evaluate(() => globalThis.boltDebug.shield.active), 8000);
+  await waitFor(() => app.evaluate(() => globalThis.aurumDebug.shield.active), 8000);
 
   await go(`http://seite.test:${port}/`);
   const page = await findPage(app, (url) => url === `http://seite.test:${port}/`);
@@ -90,7 +90,7 @@ try {
   facts.frames = frames;
   check('Ausblenden im eingebetteten Frame', !!frames && frames.kind.c1 === false && frames.kind.c3 === false && frames.kind.ok === true, JSON.stringify(frames?.kind));
   check('Ausblenden im srcdoc-Frame', !!frames && frames.srcdoc.c1 === false && frames.srcdoc.c3 === false && frames.srcdoc.ok === true, JSON.stringify(frames?.srcdoc));
-  check('Seite hat weiterhin keine Browser-API', await page.evaluate(() => typeof window.bolt === 'undefined' && typeof window.require === 'undefined' && typeof window.ipcRenderer === 'undefined'));
+  check('Seite hat weiterhin keine Browser-API', await page.evaluate(() => typeof window.aurum === 'undefined' && typeof window.require === 'undefined' && typeof window.ipcRenderer === 'undefined'));
 
   await ui.click('#shields');
   await ui.click('#shields-switch');
@@ -111,7 +111,7 @@ try {
   check('Scriptlet haelt den Wert gegen die Seite fest', !!script && script.after === false && script.now === false, JSON.stringify(script));
   check('Scriptlet-Funktionen sind fuer die Seite unsichtbar', scriptPage && (await scriptPage.evaluate(() => typeof window.setConstantFn === 'undefined' && typeof window.safeSelf === 'undefined' && typeof window.scriptletGlobals === 'undefined')));
 
-  facts.stats = await app.evaluate(() => globalThis.boltDebug.cosmetics.stats);
+  facts.stats = await app.evaluate(() => globalThis.aurumDebug.cosmetics.stats);
   facts.avgAnswerUs = facts.stats.answered ? +(facts.stats.answerUsTotal / Math.max(1, facts.stats.answered)).toFixed(1) : null;
 } catch (err) {
   check('Lauf ohne Abbruch', false, err.stack ?? err.message);

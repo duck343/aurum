@@ -27,7 +27,7 @@ const REWRITE = 3;
 const SAMPLE_SIZE = 4096;
 const URLS = ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'];
 const HTTP_URLS = ['http://*/*', 'https://*/*'];
-const SURROGATE_ORIGIN = 'bolt-res://r/';
+const SURROGATE_ORIGIN = 'aurum-res://r/';
 const MAX_SURROGATES = 256;
 const MAX_SITES = 4000;
 const GESTURE_MS = 1000;
@@ -92,7 +92,7 @@ export class Dispatcher {
       for (const [id, url] of this.tops) this.prefs.set(id, rules.forUrl(url));
     });
 
-    session.protocol.handle('bolt-res', (request) => {
+    session.protocol.handle('aurum-res', (request) => {
       const found = this.surrogates.get(request.url.slice(SURROGATE_ORIGIN.length));
       if (!found || request.method !== 'GET') return new Response(null, { status: 404 });
       return new Response(new Uint8Array(found.body), {

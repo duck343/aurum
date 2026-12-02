@@ -10,8 +10,8 @@ const CALL_TIMEOUT_MS = 90000;
 
 function endpoint() {
   const appData = process.env.APPDATA ?? '';
-  const override = process.env.AURUM_MCP_FILE ?? process.env.BOLT_MCP_FILE;
-  const candidates = override ? [override] : [path.join(appData, 'Bolt', 'mcp.json'), path.join(os.homedir(), '.aurum', 'mcp.json'), path.join(appData, 'Bolt-dev', 'mcp.json')];
+  const override = process.env.AURUM_MCP_FILE;
+  const candidates = override ? [override] : [path.join(appData, 'Aurum', 'mcp.json'), path.join(appData, 'Bolt', 'mcp.json'), path.join(os.homedir(), '.aurum', 'mcp.json'), path.join(appData, 'Aurum-dev', 'mcp.json'), path.join(appData, 'Bolt-dev', 'mcp.json')];
   let best = null;
   for (const file of candidates) {
     if (!existsSync(file)) continue;
@@ -19,7 +19,7 @@ function endpoint() {
       const info = JSON.parse(readFileSync(file, 'utf8'));
       process.kill(info.pid, 0);
       const mtime = statSync(file).mtimeMs;
-      const installed = !file.includes('Bolt-dev');
+      const installed = !/-dev[\\/]/.test(file);
       if (!best || (installed && !best.installed) || (installed === best.installed && mtime > best.mtime)) best = { ...info, mtime, installed };
     } catch {}
   }

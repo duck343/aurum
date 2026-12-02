@@ -1,11 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { CHANNEL, type BoltApi, type ExtensionActionState, type FindResult, type PanelKind, type ShellState, type Switcher } from '../shared/types';
+import { CHANNEL, type AurumApi, type ExtensionActionState, type FindResult, type PanelKind, type ShellState, type Switcher } from '../shared/types';
 
 const PARTITION = 'aurum-pages';
 const remote = (name: string, ...args: unknown[]) => ipcRenderer.invoke('crx-msg-remote', PARTITION, name, ...args);
 let observing = false;
 
-const api: BoltApi = {
+const api: AurumApi = {
   navigate: (input) => ipcRenderer.send(CHANNEL.navigate, input),
   back: () => ipcRenderer.send(CHANNEL.back),
   forward: () => ipcRenderer.send(CHANNEL.forward),
@@ -111,4 +111,4 @@ const api: BoltApi = {
   },
 };
 
-contextBridge.exposeInMainWorld('bolt', api);
+contextBridge.exposeInMainWorld('aurum', api);

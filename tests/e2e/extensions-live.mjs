@@ -37,11 +37,11 @@ const server = createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
 let ui = null;
 const shot = async (name) => {
   const data = await app.evaluate(async ({ desktopCapturer }) => {
-    const win = globalThis.boltDebug.hub.windows[0].win;
+    const win = globalThis.aurumDebug.hub.windows[0].win;
     const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 2560, height: 1600 } });
     const own = sources.find((s) => s.id === win.getMediaSourceId());
     return own && !own.thumbnail.isEmpty() ? own.thumbnail.toPNG().toString('base64') : null;
@@ -63,11 +63,11 @@ const popupText = async (id) => {
   }, 20000);
 };
 try {
-  ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'));
+  ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'));
   await ui.waitForSelector('#address');
   await sleep(1500);
   const storeUrl = `https://chromewebstore.google.com/detail/${DARK_READER}`;
-  await app.evaluate((_e, url) => globalThis.boltDebug.hub.windows[0].openFromHost(url, false), storeUrl);
+  await app.evaluate((_e, url) => globalThis.aurumDebug.hub.windows[0].openFromHost(url, false), storeUrl);
   const store = await waitFor(() => app.windows().find((p) => p.url().startsWith('https://chromewebstore.google.com/detail/')), 30000);
   check('Store-Seite geladen', !!store);
   const button = store ? await waitFor(async () => {
@@ -84,10 +84,10 @@ try {
     check('Abfrage nennt Dark Reader und Websites', /Dark Reader/i.test(askText) && /Website/.test(askText), askText);
     await shot('ext-live-abfrage.png');
     if (asked) await ui.click('#ext-ask-add');
-    const installed = await waitFor(() => app.evaluate((_e, id) => globalThis.boltDebug.hub.extensions.list().some((item) => item.id === id), DARK_READER), 60000);
+    const installed = await waitFor(() => app.evaluate((_e, id) => globalThis.aurumDebug.hub.extensions.list().some((item) => item.id === id), DARK_READER), 60000);
     check('Dark Reader installiert', !!installed);
   }
-  const page = await app.evaluate((_e, url) => globalThis.boltDebug.hub.windows[0].openFromHost(url, true).then(() => true), `${base}/hell`);
+  const page = await app.evaluate((_e, url) => globalThis.aurumDebug.hub.windows[0].openFromHost(url, true).then(() => true), `${base}/hell`);
   const tab = await waitFor(() => app.windows().find((p) => p.url() === `${base}/hell`));
   const dark = tab ? await waitFor(() => tab.evaluate(() => {
     const styled = document.querySelector('style.darkreader, style[class*="darkreader"]');
@@ -105,7 +105,7 @@ try {
 
   const bitwarden = await app.evaluate(async (_e, id) => {
     try {
-      await globalThis.boltDebug.hub.extensions.install(id);
+      await globalThis.aurumDebug.hub.extensions.install(id);
       return 'ok';
     } catch (error) {
       return String(error);
@@ -119,7 +119,7 @@ try {
     await shot('ext-live-bitwarden.png');
   }
   const removed = await app.evaluate(async (_e, ids) => {
-    const ext = globalThis.boltDebug.hub.extensions;
+    const ext = globalThis.aurumDebug.hub.extensions;
     for (const id of ids) await ext.remove(id);
     return ext.list().length;
   }, [DARK_READER, BITWARDEN]);

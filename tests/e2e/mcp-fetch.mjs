@@ -62,7 +62,7 @@ const server = createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen', '--bolt-mcp-test', '--bolt-no-extensions'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen', '--aurum-mcp-test', '--aurum-no-extensions'], cwd: root, colorScheme: null });
 const mcpFile = join(profile, 'mcp.json');
 const errors = [];
 let client;
@@ -80,7 +80,7 @@ try {
     process.on('uncaughtException', (e) => globalThis.__errors.push(String(e && e.stack || e)));
     void electronApp;
   });
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   check('Verbindungsdatei da', await waitFor(() => existsSync(mcpFile), 6000));
   client = new Client({ name: 'aurum-fetch-test', version: '1.0.0' });
@@ -90,7 +90,7 @@ try {
   check('aurum_fetch und aurum_eval angeboten', names.includes('aurum_fetch') && names.includes('aurum_eval'), names.join(','));
   check('Server erklaert Agenten den Weg', (client.getInstructions?.() ?? '').includes('aurum_fetch'));
 
-  const tabsBefore = await app.evaluate(() => globalThis.boltDebug.hub.windows.flatMap((w) => w.tabList()).length);
+  const tabsBefore = await app.evaluate(() => globalThis.aurumDebug.hub.windows.flatMap((w) => w.tabList()).length);
   const firms = [1, 2, 3, 4, 5, 6].map((n) => `${base}/firma/${n}`);
   const t0 = Date.now();
   const many = await tool('aurum_fetch', { urls: firms, eval: 'document.querySelector(".mail").innerText', extract: 'none' });
@@ -101,11 +101,11 @@ try {
   check('Parallel schneller als nacheinander', manyMs < 6 * 1500, `${manyMs} ms`);
   console.log(`     6 Seiten in ${manyMs} ms`);
   check('Leicht-Modus laedt keine Bilder', hits.image === 0, `${hits.image} Bilder`);
-  const tabsAfter = await app.evaluate(() => globalThis.boltDebug.hub.windows.flatMap((w) => w.tabList()).length);
+  const tabsAfter = await app.evaluate(() => globalThis.aurumDebug.hub.windows.flatMap((w) => w.tabList()).length);
   check('Keine Tabs geoeffnet', tabsAfter === tabsBefore, `${tabsBefore} -> ${tabsAfter}`);
   const leftovers = await app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((wc) => /\/firma\//.test(wc.getURL())).length);
   check('Unsichtbare Seiten wieder geschlossen', leftovers === 0, `${leftovers} uebrig`);
-  check('Keine Agentenseite mehr aktiv', (await app.evaluate(() => globalThis.boltDebug.hub.agent.active)) === 0);
+  check('Keine Agentenseite mehr aktiv', (await app.evaluate(() => globalThis.aurumDebug.hub.agent.active)) === 0);
 
   const links = await tool('aurum_fetch', { urls: [`${base}/`], extract: 'links' });
   const linkText = textOf(links);
@@ -128,13 +128,13 @@ try {
   check('Nicht erreichbare Seite meldet Fehler', /FAILED http:\/\/127\.0\.0\.1:1\//.test(mixedText), mixedText);
 
   const popup = await tool('aurum_fetch', { urls: [`${base}/dialog`] });
-  check('Popups aus unsichtbaren Seiten werden blockiert', textOf(popup).includes('Mit Popup') && (await app.evaluate(() => globalThis.boltDebug.hub.windows.flatMap((w) => w.tabList()).length)) === tabsBefore, textOf(popup));
+  check('Popups aus unsichtbaren Seiten werden blockiert', textOf(popup).includes('Mit Popup') && (await app.evaluate(() => globalThis.aurumDebug.hub.windows.flatMap((w) => w.tabList()).length)) === tabsBefore, textOf(popup));
 
   const broken = await tool('aurum_fetch', { urls: [`${base}/`], eval: 'nichtDa.foo', extract: 'none' });
   check('Fehler im Ausdruck wird gemeldet', textOf(broken).includes('eval:'), textOf(broken));
 
-  await ui.evaluate((u) => window.bolt.navigate(u), `${base}/`);
-  await waitFor(async () => (await app.evaluate(() => globalThis.boltDebug.hub.windows[0].currentTab().pageTitle)) === 'Verzeichnis', 8000);
+  await ui.evaluate((u) => window.aurum.navigate(u), `${base}/`);
+  await waitFor(async () => (await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].currentTab().pageTitle)) === 'Verzeichnis', 8000);
   const table = await tool('aurum_eval', { expression: '[...document.querySelectorAll("tr")].map(r => [...r.cells].map(c => c.innerText))' });
   check('aurum_eval liefert Tabelle als JSON', !table.isError && textOf(table).replace(/\s/g, '').includes('[["A","1"],["B","2"]]'), textOf(table));
   const asyncEval = await tool('aurum_eval', { expression: 'new Promise(r => setTimeout(() => r({ ok: document.title }), 50))' });
@@ -144,8 +144,8 @@ try {
   const fileB = join(work, 'paket-b.appx');
   writeFileSync(fileA, 'A'.repeat(1234));
   writeFileSync(fileB, 'B'.repeat(99));
-  await ui.evaluate((u) => window.bolt.navigate(u), `${base}/hoch`);
-  await waitFor(async () => (await app.evaluate(() => globalThis.boltDebug.hub.windows[0].currentTab().pageTitle)) === 'Hochladen', 8000);
+  await ui.evaluate((u) => window.aurum.navigate(u), `${base}/hoch`);
+  await waitFor(async () => (await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].currentTab().pageTitle)) === 'Hochladen', 8000);
   const up = await tool('aurum_act', { steps: [{ action: 'upload', selector: '#f', files: [fileA, fileB] }, { action: 'wait', wait_text: 'paket-b' }] });
   const upRead = await tool('aurum_read', { mode: 'text' });
   check('Upload setzt mehrere Dateien in verstecktes Feld', !up.isError && textOf(upRead).includes('f: paket-a.appx/1234,paket-b.appx/99'), textOf(up) + textOf(upRead));
@@ -157,7 +157,7 @@ try {
   check('Fehlende Datei wird gemeldet', upMissing.isError && textOf(upMissing).includes('nicht gefunden'), textOf(upMissing));
   const upRelative = await tool('aurum_act', { steps: [{ action: 'upload', selector: '#g', files: ['paket-a.appx'] }] });
   check('Relativer Pfad wird abgelehnt', upRelative.isError && textOf(upRelative).includes('absolut'), textOf(upRelative));
-  check('Debugger danach wieder frei', !(await app.evaluate(() => globalThis.boltDebug.hub.windows[0].currentTab().contents.debugger.isAttached())));
+  check('Debugger danach wieder frei', !(await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].currentTab().contents.debugger.isAttached())));
 
   const big = await tool('aurum_fetch', { urls: Array.from({ length: 51 }, (_, i) => `${base}/firma/${i}`) });
   check('Mehr als 50 Adressen abgelehnt', big.isError, textOf(big));

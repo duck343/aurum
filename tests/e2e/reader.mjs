@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-reader-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-reader-'));
 mkdirSync(outDir, { recursive: true });
 const checks = [];
 const check = (name, ok, detail = '') => {
@@ -51,29 +51,29 @@ const server = createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
 const pageContents = (url) => app.evaluate(({ webContents }, u) => webContents.getAllWebContents().find((w) => w.getURL().startsWith(u))?.id ?? null, url);
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await ui.click('#address');
   await ui.fill('#address', `${base}/kurz`);
   await ui.press('#address', 'Enter');
   const shortId = await waitFor(() => pageContents(`${base}/kurz`));
   await sleep(400);
-  const shortProbe = await app.evaluate(({ webContents }, id) => globalThis.boltDebug.reader.probe(webContents.fromId(id)), shortId);
+  const shortProbe = await app.evaluate(({ webContents }, id) => globalThis.aurumDebug.reader.probe(webContents.fromId(id)), shortId);
   check('Kurze Seite gilt nicht als lesbar', shortProbe === false, String(shortProbe));
   await ui.click('#address');
   await ui.fill('#address', `${base}/artikel`);
   await ui.press('#address', 'Enter');
   const id = await waitFor(() => pageContents(`${base}/artikel`));
   await sleep(400);
-  const probe = await app.evaluate(({ webContents }, wid) => globalThis.boltDebug.reader.probe(webContents.fromId(wid)), id);
+  const probe = await app.evaluate(({ webContents }, wid) => globalThis.aurumDebug.reader.probe(webContents.fromId(wid)), id);
   check('Artikel gilt als lesbar', probe === true, String(probe));
-  const target = await app.evaluate(({ webContents }, wid) => globalThis.boltDebug.reader.extract(webContents.fromId(wid)), id);
-  check('Extraktion liefert eine Leseadresse', typeof target === 'string' && target.startsWith('app://bolt/pages/reader.html#'), String(target));
+  const target = await app.evaluate(({ webContents }, wid) => globalThis.aurumDebug.reader.extract(webContents.fromId(wid)), id);
+  check('Extraktion liefert eine Leseadresse', typeof target === 'string' && target.startsWith('app://aurum/pages/reader.html#'), String(target));
   await app.evaluate(({ webContents }, [wid, url]) => webContents.fromId(wid).loadURL(url), [id, target]);
-  const page = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/reader.html')));
+  const page = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/reader.html')));
   await page.waitForSelector('#reader-text p');
   check('Titel steht oben', (await page.textContent('#reader-title')) === 'Neue Leitungen fuer die Altstadt', await page.textContent('#reader-title'));
   check('Seitenname aus og:site_name', (await page.textContent('#reader-site')) === 'Testzeitung', await page.textContent('#reader-site'));
@@ -109,7 +109,7 @@ try {
   }
   await page.click('#reader-face');
   const stale = target.replace(/id=[^&]+/, 'id=weg');
-  await app.evaluate(({ webContents }, wid) => webContents.fromId(wid).loadURL('app://bolt/pages/start.html'), id);
+  await app.evaluate(({ webContents }, wid) => webContents.fromId(wid).loadURL('app://aurum/pages/start.html'), id);
   await app.evaluate(({ webContents }, [wid, url]) => webContents.fromId(wid).loadURL(url), [id, stale]);
   check('Veraltete Leseadresse fuehrt zur Originalseite', await waitFor(async () => (await app.evaluate(({ webContents }, wid) => webContents.fromId(wid).getURL(), id)) === `${base}/artikel`, 6000));
 } catch (err) {

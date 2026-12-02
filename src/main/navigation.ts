@@ -4,9 +4,9 @@ import type { Security } from '../shared/types';
 import { readerSource } from './reader';
 import { untranslate } from './translate';
 
-export const START_URL = 'app://bolt/pages/start.html';
-export const ERROR_URL = 'app://bolt/pages/error.html';
-export const SETTINGS_URL = 'app://bolt/pages/settings.html';
+export const START_URL = 'app://aurum/pages/start.html';
+export const ERROR_URL = 'app://aurum/pages/error.html';
+export const SETTINGS_URL = 'app://aurum/pages/settings.html';
 let engine: Engine = ENGINES[0]!;
 
 export function setEngine(id: string): string {

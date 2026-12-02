@@ -29,19 +29,19 @@ async function waitFor(fn, timeout = 8000) {
   return null;
 }
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen', '--aurum-welcome'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen', '--aurum-welcome'], cwd: root, colorScheme: null });
 const shot = async (name) => {
   const data = await app.evaluate(async ({ desktopCapturer }) => {
-    const win = globalThis.boltDebug.hub.windows[0].win;
+    const win = globalThis.aurumDebug.hub.windows[0].win;
     const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 2560, height: 1600 } });
     const own = sources.find((s) => s.id === win.getMediaSourceId());
     return own && !own.thumbnail.isEmpty() ? own.thumbnail.toPNG().toString('base64') : null;
   }).catch(() => null);
   if (data) writeFileSync(join(outDir, name), Buffer.from(data, 'base64'));
 };
-const overlay = () => app.evaluate(() => globalThis.boltDebug.hub.windows[0].overlay);
+const overlay = () => app.evaluate(() => globalThis.aurumDebug.hub.windows[0].overlay);
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/index.html')), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/index.html')), 15000);
   check('Oberflaeche startet mit #welcome', ui.url().endsWith('#welcome'), ui.url());
   check('Willkommen liegt sofort ueber der Seite', await waitFor(() => overlay()));
   await ui.waitForSelector('.w-stage');
@@ -94,11 +94,11 @@ try {
   await shot('5-taste.png');
   check('Ueberspringen ist im letzten Schritt weg', await ui.evaluate(() => document.querySelector('.w-foot .w-link:last-child').hidden));
 
-  await app.evaluate(() => globalThis.boltDebug.hub.windows[0].ui.webContents.send('shell:palette', 'all'));
+  await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].ui.webContents.send('shell:palette', 'all'));
   const gone = await waitFor(() => ui.evaluate(() => !document.querySelector('.w-stage')), 5000);
   check('Strg+K beendet die Begruessung', !!gone);
   check('Befehlsleiste ist danach offen', await waitFor(() => ui.evaluate(() => !document.getElementById('palette').hidden)));
-  check('Begruessung als erledigt gespeichert', await waitFor(() => app.evaluate(() => globalThis.boltDebug.hub.showWelcome === false)));
+  check('Begruessung als erledigt gespeichert', await waitFor(() => app.evaluate(() => globalThis.aurumDebug.hub.showWelcome === false)));
   check('Einstellungsdatei existiert danach', existsSync(join(profile, 'settings.json')));
   await sleep(400);
   await shot('6-danach.png');
@@ -106,7 +106,7 @@ try {
   await sleep(300);
   check('Overlay wieder aus', await waitFor(async () => !(await overlay())));
 
-  await app.evaluate(() => globalThis.boltDebug.hub.windows[0].command('welcome'));
+  await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].command('welcome'));
   check('Befehl zeigt die Begruessung erneut', await waitFor(() => ui.evaluate(() => !!document.querySelector('.w-stage .w-hello.is-in')), 6000));
   await ui.keyboard.press('Escape');
   check('Esc ueberspringt', await waitFor(() => ui.evaluate(() => !document.querySelector('.w-stage')), 5000));

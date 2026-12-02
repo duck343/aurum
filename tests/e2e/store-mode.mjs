@@ -28,27 +28,27 @@ async function waitFor(fn, timeout = 10000) {
   return null;
 }
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen', '--aurum-store-test'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen', '--aurum-store-test'], cwd: root, colorScheme: null });
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   const server = await waitFor(() => existsSync(join(shared, 'aurum-mcp.mjs')) && readFileSync(join(shared, 'aurum-mcp.mjs')).length > 100000, 10000);
   check('MCP-Server nach ~/.aurum kopiert', !!server);
-  const shown = await app.evaluate(() => globalThis.boltDebug.hub.windows[0].settingsState().mcpServer);
+  const shown = await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].settingsState().mcpServer);
   check('Prompt zeigt den kopierten Server', shown === join(shared, 'aurum-mcp.mjs'), shown);
   const pid = await app.evaluate(async () => {
-    globalThis.boltDebug.hub.control.start();
+    globalThis.aurumDebug.hub.control.start();
     await new Promise((r) => setTimeout(r, 500));
     return process.pid;
   });
   const info = await waitFor(() => JSON.parse(readFileSync(join(shared, 'mcp.json'), 'utf8')));
   check('Verbindungsdatei in ~/.aurum mit eigener Prozess-ID', info && info.pid === pid && info.pipe && info.token, JSON.stringify(info));
   const state = await app.evaluate(async () => {
-    await globalThis.boltDebug.hub.checkDefault();
-    return globalThis.boltDebug.hub.defaultBrowser;
+    await globalThis.aurumDebug.hub.checkDefault();
+    return globalThis.aurumDebug.hub.defaultBrowser;
   });
   check('Standardbrowser-Status ohne Registry-Registrierung bestimmbar', state === 'yes' || state === 'no', state);
-  await app.evaluate(() => globalThis.boltDebug.hub.control.stop());
+  await app.evaluate(() => globalThis.aurumDebug.hub.control.stop());
   check('Ausschalten entfernt die Verbindungsdatei', await waitFor(() => !existsSync(join(shared, 'mcp.json')), 5000));
 } catch (error) {
   check('Ablauf ohne Ausnahme', false, error.stack ?? error.message);

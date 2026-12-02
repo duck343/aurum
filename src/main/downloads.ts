@@ -2,13 +2,14 @@ import { app, shell, type DownloadItem, type Session } from 'electron';
 import { existsSync, linkSync, renameSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { DownloadAction, DownloadPhase, DownloadState } from '../shared/types';
+import { adoptPart } from './legacy';
 import { readJson, writeJson, writeJsonNow } from './store';
 
 const NEVER_OPEN = new Set(['.exe', '.msi', '.msix', '.appx', '.bat', '.cmd', '.com', '.scr', '.pif', '.ps1', '.vbs', '.vbe', '.js', '.jse', '.wsf', '.wsh', '.hta', '.cpl', '.lnk', '.reg', '.jar', '.dll', '.iso', '.img', '.url']);
 const MAX_LISTED = 40;
 const FILE = 'downloads.json';
 const PUSH_MS = 250;
-const PART = '.bolt-teil';
+const PART = '.aurum-teil';
 const RESUME_DELAY_MS = 2500;
 
 export const DOWNLOAD_ACTIONS: ReadonlySet<string> = new Set<DownloadAction>(['open', 'show', 'cancel', 'remove', 'pause', 'resume', 'retry']);
@@ -71,6 +72,7 @@ export class Downloads {
     const raw = readJson<{ items?: unknown }>(FILE, {});
     for (const stored of Array.isArray(raw.items) ? (raw.items as Stored[]) : []) {
       if (!stored || typeof stored.file !== 'string' || typeof stored.name !== 'string') continue;
+      adoptPart(stored.file, PART);
       const resume = stored.resume && Array.isArray(stored.resume.urlChain) && existsSync(stored.file + PART) ? stored.resume : undefined;
       const phase: DownloadPhase = stored.phase === 'done' || stored.phase === 'cancelled' ? stored.phase : resume ? 'interrupted' : 'failed';
       const url = typeof stored.url === 'string' ? stored.url : '';

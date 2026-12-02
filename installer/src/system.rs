@@ -21,13 +21,15 @@ use winreg::RegKey;
 
 pub const APP_EXE: &str = "Aurum.exe";
 pub const UNINSTALLER: &str = "Uninstall Aurum.exe";
-pub const APP_ID: &str = "local.bolt.browser";
+pub const APP_ID: &str = "local.aurum.browser";
 pub const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\b87f858e-5beb-5002-b44e-26193b07a785";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CLIENT: &str = r"Software\Clients\StartMenuInternet\Bolt";
-const URL_CLASS: &str = r"Software\Classes\BoltURL";
-const HTML_CLASS: &str = r"Software\Classes\BoltHTML";
+const CLIENT: &str = r"Software\Clients\StartMenuInternet\Aurum";
+const URL_CLASS: &str = r"Software\Classes\AurumURL";
+const HTML_CLASS: &str = r"Software\Classes\AurumHTML";
 const REGISTERED: &str = r"Software\RegisteredApplications";
+const OLD_REGISTERED: &str = "Bolt";
+const OLD_KEYS: [&str; 3] = [r"Software\Clients\StartMenuInternet\Bolt", r"Software\Classes\BoltURL", r"Software\Classes\BoltHTML"];
 const HOMEPAGE: &str = "https://duck343.github.io/aurum/";
 const PKEY_APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY { fmtid: windows::core::GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 5 };
 
@@ -130,6 +132,7 @@ fn set(root: &RegKey, path: &str, name: &str, value: &str) -> io::Result<()> {
 
 pub fn register(dir: &Path, size_kb: u32) -> io::Result<()> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    drop_old(&hkcu);
     let exe = dir.join(APP_EXE);
     let exe_s = exe.to_string_lossy().to_string();
     let icon = format!("{exe_s},0");
@@ -146,16 +149,16 @@ pub fn register(dir: &Path, size_kb: u32) -> io::Result<()> {
     set(&hkcu, &format!(r"{CLIENT}\shell\open\command"), "", &format!("\"{exe_s}\""))?;
     let caps = format!(r"{CLIENT}\Capabilities");
     set(&hkcu, &caps, "ApplicationName", "Aurum")?;
-    set(&hkcu, &caps, "ApplicationDescription", "Browser mit dem Schutz von Brave")?;
+    set(&hkcu, &caps, "ApplicationDescription", "Der Browser ohne Ballast")?;
     set(&hkcu, &caps, "ApplicationIcon", &icon)?;
     for scheme in ["http", "https"] {
-        set(&hkcu, &format!(r"{caps}\URLAssociations"), scheme, "BoltURL")?;
+        set(&hkcu, &format!(r"{caps}\URLAssociations"), scheme, "AurumURL")?;
     }
     for ext in [".htm", ".html", ".pdf", ".svg"] {
-        set(&hkcu, &format!(r"{caps}\FileAssociations"), ext, "BoltHTML")?;
+        set(&hkcu, &format!(r"{caps}\FileAssociations"), ext, "AurumHTML")?;
     }
-    set(&hkcu, &format!(r"{caps}\StartMenu"), "StartMenuInternet", "Bolt")?;
-    set(&hkcu, REGISTERED, "Bolt", &caps)?;
+    set(&hkcu, &format!(r"{caps}\StartMenu"), "StartMenuInternet", "Aurum")?;
+    set(&hkcu, REGISTERED, "Aurum", &caps)?;
     let (uninstall, _) = hkcu.create_subkey(UNINSTALL_KEY)?;
     let uninstaller = dir.join(UNINSTALLER).to_string_lossy().to_string();
     uninstall.set_value("DisplayName", &"Aurum")?;
@@ -173,10 +176,20 @@ pub fn register(dir: &Path, size_kb: u32) -> io::Result<()> {
     Ok(())
 }
 
+fn drop_old(hkcu: &RegKey) {
+    if let Ok(key) = hkcu.open_subkey_with_flags(REGISTERED, KEY_ALL_ACCESS) {
+        let _ = key.delete_value(OLD_REGISTERED);
+    }
+    for path in OLD_KEYS {
+        let _ = hkcu.delete_subkey_all(path);
+    }
+}
+
 pub fn unregister() {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    drop_old(&hkcu);
     if let Ok(key) = hkcu.open_subkey_with_flags(REGISTERED, KEY_ALL_ACCESS) {
-        let _ = key.delete_value("Bolt");
+        let _ = key.delete_value("Aurum");
     }
     for path in [CLIENT, URL_CLASS, HTML_CLASS, UNINSTALL_KEY] {
         let _ = hkcu.delete_subkey_all(path);

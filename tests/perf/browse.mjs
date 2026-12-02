@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'perf', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-perf-browse-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-perf-browse-'));
 mkdirSync(outDir, { recursive: true });
 const TAB_COUNTS = [1, 5, 20];
 const SWITCHES = 20;
@@ -41,10 +41,10 @@ const server = createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const port = server.address().port;
 
-const app = await electron.launch({ executablePath: require('electron'), args: [process.env.APP_ROOT ?? root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen', '--host-resolver-rules=MAP *.test 127.0.0.1', ...(process.env.RAM_FLAGS ? process.env.RAM_FLAGS.split(' ') : [])], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [process.env.APP_ROOT ?? root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen', '--host-resolver-rules=MAP *.test 127.0.0.1', ...(process.env.RAM_FLAGS ? process.env.RAM_FLAGS.split(' ') : [])], cwd: root, colorScheme: null });
 const result = { date: new Date().toISOString(), tabs: {}, switch: null, scroll: null };
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'));
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'));
   await ui.waitForSelector('#address');
   await sleep(1500);
   const go = async (text) => { await ui.click('#address'); await ui.fill('#address', text); await ui.press('#address', 'Enter'); };

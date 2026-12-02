@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
 mkdirSync(outDir, { recursive: true });
-const work = mkdtempSync(join(tmpdir(), 'bolt-import-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-import-'));
 const checks = [];
 const check = (name, ok, detail = '') => {
   checks.push(!!ok);
@@ -59,15 +59,15 @@ writeFileSync(csvFile, '﻿name,url,username,password,note\r\nmoodle,https://moo
 const exportHtml = join(work, 'export.html');
 const exportCsv = join(work, 'export.csv');
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen', `--bolt-import-root=${fakeLocal}`], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen', `--aurum-import-root=${fakeLocal}`], cwd: root, colorScheme: null });
 const pickOpen = (file) => app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }); }, file);
 const pickSave = (file) => app.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }); }, file);
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
-  const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/settings.html')));
+  const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
   check('Gefundene Browser werden angeboten (nur Chrome im Testordner)', await waitFor(async () => (await settings.$('#bookmarks-import-chrome')) && !(await settings.$('#bookmarks-import-edge'))));
   await settings.click('#bookmarks-import-chrome');
   const note1 = await waitFor(async () => { const t = await settings.textContent('#io-note-bookmarks'); return t.includes('übernommen') ? t : null; });

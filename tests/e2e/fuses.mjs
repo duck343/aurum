@@ -27,9 +27,9 @@ for (const [name, want] of Object.entries(EXPECTED)) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} = ${got}`);
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'bolt-fuse-'));
+const dir = mkdtempSync(join(tmpdir(), 'aurum-fuse-'));
 const perf = join(dir, 'perf.json');
-const run = spawnSync(exe, ['-e', 'process.stdout.write("RAN_AS_NODE")', `--user-data-dir=${join(dir, 'profile')}`, `--bolt-perf=${perf}`, '--bolt-exit-after-paint'], {
+const run = spawnSync(exe, ['-e', 'process.stdout.write("RAN_AS_NODE")', `--user-data-dir=${join(dir, 'profile')}`, `--aurum-perf=${perf}`, '--aurum-exit-after-paint'], {
   env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: '--require=./does-not-exist.js' },
   encoding: 'utf8',
   timeout: 30000,

@@ -3,7 +3,7 @@ const path = require('node:path');
 const { spikes, serve, makeWindow, poll, arg } = require('./run.cjs');
 const { attach } = require('./engine.cjs');
 
-const MARK = 'window.__boltMark=(window.__boltMark||0)+1;window.__boltScriptsAtInject=document.scripts.length;';
+const MARK = 'window.__aurumMark=(window.__aurumMark||0)+1;window.__aurumScriptsAtInject=document.scripts.length;';
 
 spikes.frames = async () => {
   const variant = arg('variant', 'webprefs');
@@ -18,13 +18,13 @@ spikes.frames = async () => {
 
   const hellos = [];
   const injectErrors = [];
-  ipcMain.on('bolt:cosmetic', (event) => {
+  ipcMain.on('aurum:cosmetic', (event) => {
     event.returnValue = { script: MARK, css: '' };
   });
-  ipcMain.on('bolt:frame-hello', (event, info) => {
+  ipcMain.on('aurum:frame-hello', (event, info) => {
     hellos.push({ ...info, syncMs: +info.syncMs.toFixed(3), senderUrl: event.senderFrame ? event.senderFrame.url : null });
   });
-  ipcMain.on('bolt:inject-error', (event, message) => injectErrors.push(message));
+  ipcMain.on('aurum:inject-error', (event, message) => injectErrors.push(message));
 
   const hook = attach(ses, null, {
     record: true,
@@ -35,7 +35,7 @@ spikes.frames = async () => {
   const webPreferences = { nodeIntegrationInSubFrames: true };
   if (variant === 'registered') {
     try {
-      ses.registerPreloadScript({ type: 'frame', id: 'bolt-page', filePath: preload, matchOriginAsFallback: true });
+      ses.registerPreloadScript({ type: 'frame', id: 'aurum-page', filePath: preload, matchOriginAsFallback: true });
     } catch (err) {
       registerError = String(err);
     }

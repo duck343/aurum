@@ -32,7 +32,7 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
 const work = mkdtempSync(join(tmpdir(), 'aurum-ux-'));
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen', ...(process.env.UX_ARGS ? process.env.UX_ARGS.split(' ') : [])], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen', ...(process.env.UX_ARGS ? process.env.UX_ARGS.split(' ') : [])], cwd: root, colorScheme: null });
 const shot = async (name) => {
   await sleep(350);
   const data = await app.evaluate(async ({ desktopCapturer, BaseWindow }) => {
@@ -47,7 +47,7 @@ const shot = async (name) => {
 const size = (w, h) => app.evaluate(({ BaseWindow }, [w, h]) => BaseWindow.getAllWindows()[0].setContentSize(w, h), [w, h]);
 const theme = (t) => app.evaluate(({ nativeTheme }, t) => { nativeTheme.themeSource = t; }, t);
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   const go = async (url) => {
     await ui.click('#address');
@@ -64,12 +64,12 @@ try {
   }
   await theme('dark');
   for (let i = 1; i <= 4; i++) {
-    if (i > 1) await ui.evaluate(() => window.bolt.newTab());
+    if (i > 1) await ui.evaluate(() => window.aurum.newTab());
     await sleep(200);
     await go(`${base}/seite${i}`);
   }
   await app.evaluate(() => {
-    const w = globalThis.boltDebug.hub.windows[0];
+    const w = globalThis.aurumDebug.hub.windows[0];
     const tabs = w.tabList();
     const id = w.newGroup(tabs[1], true);
     w.groupAction('rename', id, 'Schule');
@@ -93,7 +93,7 @@ try {
   await ui.click('#menu-toggle');
   await shot('dark-menue.png');
   await escape();
-  await ui.evaluate(() => window.bolt.command('palette'));
+  await ui.evaluate(() => window.aurum.command('palette'));
   await sleep(300);
   await shot('dark-befehlsleiste.png');
   await ui.keyboard.type('12*7');
@@ -126,30 +126,30 @@ try {
   await theme('dark');
   await go(`${base}/seite1`);
   await sleep(1200);
-  await app.evaluate(() => globalThis.boltDebug.hub.windows[0].command('split'));
+  await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].command('split'));
   await sleep(900);
   await shot('dark-geteilt.png');
-  await app.evaluate(() => globalThis.boltDebug.hub.windows[0].command('unsplit'));
-  await app.evaluate(() => { const wc = globalThis.boltDebug.hub.windows[0].currentTab().contents; for (const [type, keyCode] of [['keyDown', 'Control'], ['keyDown', 'Tab'], ['keyUp', 'Tab'], ['keyDown', 'Tab']]) wc.sendInputEvent({ type, keyCode, modifiers: ['control'] }); });
+  await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].command('unsplit'));
+  await app.evaluate(() => { const wc = globalThis.aurumDebug.hub.windows[0].currentTab().contents; for (const [type, keyCode] of [['keyDown', 'Control'], ['keyDown', 'Tab'], ['keyUp', 'Tab'], ['keyDown', 'Tab']]) wc.sendInputEvent({ type, keyCode, modifiers: ['control'] }); });
   await sleep(500);
   await shot('dark-umschalter.png');
-  await app.evaluate(() => { const wc = globalThis.boltDebug.hub.windows[0].currentTab().contents; wc.sendInputEvent({ type: 'keyUp', keyCode: 'Control', modifiers: [] }); });
+  await app.evaluate(() => { const wc = globalThis.aurumDebug.hub.windows[0].currentTab().contents; wc.sendInputEvent({ type: 'keyUp', keyCode: 'Control', modifiers: [] }); });
   await sleep(300);
-  await ui.evaluate(() => window.bolt.command('palette'));
+  await ui.evaluate(() => window.aurum.command('palette'));
   await sleep(200);
   await ui.keyboard.type('10 km in mi');
   await shot('dark-befehlsleiste-einheiten.png');
   await escape();
-  await app.evaluate(() => globalThis.boltDebug.hub.windows[0].openPanel('history'));
+  await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].openPanel('history'));
   await sleep(700);
   await shot('dark-verlauf-rechts.png');
   await theme('light');
   await shot('light-verlauf-rechts.png');
   await theme('dark');
   await escape();
-  await ui.evaluate(() => window.bolt.newTab());
+  await ui.evaluate(() => window.aurum.newTab());
   await sleep(900);
-  const start = app.windows().filter((p) => p.url().startsWith('app://bolt/pages/start.html')).at(-1);
+  const start = app.windows().filter((p) => p.url().startsWith('app://aurum/pages/start.html')).at(-1);
   if (start) {
     await start.fill('#start-input', 'seite');
     await sleep(500);
@@ -159,10 +159,10 @@ try {
   await size(640, 720);
   await sleep(600);
   await shot('dark-schmal.png');
-  await ui.evaluate(() => window.bolt.setCollapsed(true));
+  await ui.evaluate(() => window.aurum.setCollapsed(true));
   await sleep(400);
   await shot('dark-schmal-eingeklappt.png');
-  await ui.evaluate(() => window.bolt.setCollapsed(false));
+  await ui.evaluate(() => window.aurum.setCollapsed(false));
   await size(1800, 1000);
   await sleep(600);
   await shot('dark-breit.png');

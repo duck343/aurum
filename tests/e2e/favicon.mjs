@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const work = mkdtempSync(join(tmpdir(), 'bolt-favicon-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-favicon-'));
 
 const checks = [];
 const check = (name, ok, detail = '') => {
@@ -27,9 +27,9 @@ async function waitFor(fn, timeout = 10000) {
   return null;
 }
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await sleep(800);
   const go = async (text) => { await ui.click('#address'); await ui.fill('#address', text); await ui.press('#address', 'Enter'); };
@@ -62,7 +62,7 @@ try {
 
   await sleep(2000);
   await ui.click('#new-tab');
-  const start = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/start.html')), 8000);
+  const start = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/start.html')), 8000);
   const tiles = await waitFor(async () => {
     await start.evaluate(() => window.dispatchEvent(new Event('focus')));
     await sleep(400);

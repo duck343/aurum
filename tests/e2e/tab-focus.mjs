@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { setTimeout as delay } from 'node:timers/promises';
 import { _electron as electron } from 'playwright-core';
 
-const profile = mkdtempSync(join(tmpdir(), 'bolt-focus-'));
+const profile = mkdtempSync(join(tmpdir(), 'aurum-focus-'));
 writeFileSync(join(profile, 'settings.json'), '{}');
 const app = await electron.launch({
   executablePath: createRequire(import.meta.url)('electron'),
@@ -27,10 +27,10 @@ try {
   let ui;
   const deadline = Date.now() + 15000;
   while (!ui && Date.now() < deadline) {
-    ui = app.windows().find(page => page.url() === 'app://bolt/index.html');
+    ui = app.windows().find(page => page.url() === 'app://aurum/index.html');
     if (!ui) await delay(20);
   }
-  assert.ok(ui, 'Bolt-Werkzeugleiste wurde nicht geladen');
+  assert.ok(ui, 'Aurum-Werkzeugleiste wurde nicht geladen');
   await ui.waitForSelector('#new-tab');
   await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].focus());
   await app.evaluate(async ({ webContents }) => {

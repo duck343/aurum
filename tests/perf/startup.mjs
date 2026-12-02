@@ -7,13 +7,13 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const exe = process.argv[2] ?? join(root, 'release', 'win-arm64-unpacked', 'Aurum.exe');
 const runs = Number(process.argv[3] ?? 6);
-const dir = mkdtempSync(join(tmpdir(), 'bolt-perf-'));
+const dir = mkdtempSync(join(tmpdir(), 'aurum-perf-'));
 const profile = join(dir, 'profile');
 const results = [];
 for (let i = 0; i < runs; i++) {
   const perf = join(dir, `perf-${i}.json`);
   const t0 = performance.now();
-  const run = spawnSync(exe, [`--user-data-dir=${profile}`, `--bolt-perf=${perf}`, '--bolt-exit-after-paint'], { timeout: 40000 });
+  const run = spawnSync(exe, [`--user-data-dir=${profile}`, `--aurum-perf=${perf}`, '--aurum-exit-after-paint'], { timeout: 40000 });
   try {
     results.push({ run: i, ...JSON.parse(readFileSync(perf, 'utf8')), processMs: Math.round(performance.now() - t0) });
   } catch {

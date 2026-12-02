@@ -5,9 +5,9 @@ import { ERROR_URL, SETTINGS_URL, START_URL, describe, isOpenable, resolveInput 
 import { isReaderUrl, reader, readerSource } from './reader';
 import { detectLanguage, isTranslated, translateUrl, untranslate } from './translate';
 
-const GO_PREFIX = 'app://bolt/pages/go?';
-const ALLOW_PREFIX = 'app://bolt/pages/allow?';
-const PAGES_PREFIX = 'app://bolt/pages/';
+const GO_PREFIX = 'app://aurum/pages/go?';
+const ALLOW_PREFIX = 'app://aurum/pages/allow?';
+const PAGES_PREFIX = 'app://aurum/pages/';
 const ERR_ABORTED = -3;
 const MAX_SAVED_ENTRIES = 25;
 const BLANK = '#ffffff';
@@ -304,7 +304,7 @@ export class Tab {
       const connection = code <= -100 && code > -300 && code !== -105 && code !== -106;
       const fallback = connection ? this.host.httpsFallback(validatedUrl) : null;
       this.failedUrl = fallback ?? validatedUrl;
-      const query = new URLSearchParams({ code: String(code), reason: fallback ? 'BOLT_HTTPS' : description, url: this.failedUrl });
+      const query = new URLSearchParams({ code: String(code), reason: fallback ? 'AURUM_HTTPS' : description, url: this.failedUrl });
       wc.loadURL(`${ERROR_URL}?${query.toString()}`).catch(() => {});
     });
     wc.on('will-frame-navigate', (event) => {

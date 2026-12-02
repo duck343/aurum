@@ -31,7 +31,7 @@ export class ControlServer {
     if (this.server) return;
     const token = randomBytes(32).toString('hex');
     this.token = Buffer.from(token);
-    const pipe = `\\\\.\\pipe\\bolt-mcp-${randomBytes(8).toString('hex')}`;
+    const pipe = `\\\\.\\pipe\\aurum-mcp-${randomBytes(8).toString('hex')}`;
     const server = createServer((socket) => this.accept(socket));
     server.on('error', () => this.stop());
     server.listen(pipe, () => {

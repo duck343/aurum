@@ -29,7 +29,7 @@ async function main() {
   execFileSync('node', [path.join(root, 'tests', 'unit', 'build-data.mjs')], { stdio: 'inherit', cwd: root });
   await app.whenReady();
   const { DataStore } = require(path.join(root, '.cache', 'unit', 'main', 'data.js'));
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bolt-data-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurum-data-'));
   const file = path.join(dir, 'data.sqlite');
   let store = new DataStore(file);
   const info = await store.ready;

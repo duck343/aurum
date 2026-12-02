@@ -46,7 +46,7 @@ const site = `http://privat.test:${port}`;
 const profile = join(work, 'p');
 mkdirSync(profile, { recursive: true });
 writeFileSync(join(profile, 'settings.json'), '{}');
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen', '--host-resolver-rules=MAP * 127.0.0.1'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen', '--host-resolver-rules=MAP * 127.0.0.1'], cwd: root, colorScheme: null });
 const capture = async (name) => {
   await sleep(350);
   const data = await app.evaluate(async ({ desktopCapturer, BaseWindow }) => {
@@ -68,11 +68,11 @@ try {
     globalThis.__mainErrors = [];
     process.on('uncaughtException', (error) => globalThis.__mainErrors.push(String(error?.stack ?? error).slice(0, 400)));
   });
-  const ui = await waitFor(() => app.windows().find((page) => page.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((page) => page.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   check('Knopf fuer privaten Tab in der Seitenleiste', await ui.isVisible('#new-private'));
   await app.evaluate(({ webContents }) => {
-    const target = webContents.getAllWebContents().find((wc) => wc.getURL() === 'app://bolt/index.html');
+    const target = webContents.getAllWebContents().find((wc) => wc.getURL() === 'app://aurum/index.html');
     target.sendInputEvent({ type: 'keyDown', keyCode: 'N', modifiers: ['control', 'shift'] });
     target.sendInputEvent({ type: 'keyUp', keyCode: 'N', modifiers: ['control', 'shift'] });
   });
@@ -85,7 +85,7 @@ try {
   await ui.press('#address', 'Enter');
   const page = await waitFor(() => app.windows().find((item) => item.url() === `${site}/set`));
   await page.waitForSelector('#weiter');
-  check('Cookie landet in der privaten Sitzung', (await waitFor(async () => (await cookies('bolt-private-tabs')).includes('geheim'), 4000)));
+  check('Cookie landet in der privaten Sitzung', (await waitFor(async () => (await cookies('aurum-private-tabs')).includes('geheim'), 4000)));
   check('Normales Profil sieht den Cookie nicht', !(await cookies(null)).includes('geheim'));
   await capture('privater-tab');
 
@@ -95,7 +95,7 @@ try {
   const sent = read ? await read.textContent('#c') : null;
   check('Privater Folge-Tab sendet den privaten Cookie', sent === 'geheim=1', sent);
 
-  await ui.evaluate(() => window.bolt.newTab());
+  await ui.evaluate(() => window.aurum.newTab());
   await waitFor(async () => (await ui.locator('.tab').count()) >= 3, 4000);
   await ui.click('#address');
   await ui.fill('#address', `${site}/read`);
@@ -107,16 +107,16 @@ try {
   const normalSent = normal ? await Promise.all(normal.map((item) => item.textContent('#c'))) : [];
   check('Normaler Tab bekommt keinen privaten Cookie', normalSent.includes(''), JSON.stringify(normalSent));
 
-  const history = await ui.evaluate(() => window.bolt.list('history', 'privat.test'));
+  const history = await ui.evaluate(() => window.aurum.list('history', 'privat.test'));
   const urls = history.map((entry) => entry.url);
   check('Verlauf enthaelt nur den normalen Besuch', urls.length >= 1 && !urls.some((url) => url.includes('/set')), JSON.stringify(urls));
-  const saved = await app.evaluate(() => globalThis.boltDebug.hub.windows[0].snapshot().tabs.map((tab) => tab.url));
+  const saved = await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].snapshot().tabs.map((tab) => tab.url));
   check('Private Tabs werden nicht in der Sitzung gespeichert', !saved.some((url) => url.includes('/set')), JSON.stringify(saved));
 
-  const ids = await app.evaluate(() => globalThis.boltDebug.hub.windows[0].tabList().filter((tab) => tab.isPrivate).map((tab) => tab.id));
-  for (const id of ids) await ui.evaluate((tabId) => window.bolt.closeTab(tabId), id);
+  const ids = await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].tabList().filter((tab) => tab.isPrivate).map((tab) => tab.id));
+  for (const id of ids) await ui.evaluate((tabId) => window.aurum.closeTab(tabId), id);
   check('Private Tabs geschlossen', await waitFor(async () => (await privateCount(ui)) === 0, 4000));
-  check('Daten der privaten Sitzung geloescht', await waitFor(async () => !(await cookies('bolt-private-tabs')).includes('geheim'), 5000));
+  check('Daten der privaten Sitzung geloescht', await waitFor(async () => !(await cookies('aurum-private-tabs')).includes('geheim'), 5000));
   check('Privat-Hinweis verschwindet im normalen Tab', await waitFor(() => ui.isHidden('#private-badge'), 3000));
 
   await ui.evaluate(() => document.getElementById('new-private').click());

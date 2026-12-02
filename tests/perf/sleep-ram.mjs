@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'perf', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-perf-sleep-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-perf-sleep-'));
 mkdirSync(outDir, { recursive: true });
 const TABS = 20;
 const SLEEP_AFTER = 4000;
@@ -36,10 +36,10 @@ const port = server.address().port;
 mkdirSync(join(work, 'p'), { recursive: true });
 writeFileSync(join(work, 'p', 'settings.json'), JSON.stringify({ tabSleep: true }));
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen', '--host-resolver-rules=MAP *.test 127.0.0.1', `--bolt-sleep-after=${SLEEP_AFTER}`], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen', '--host-resolver-rules=MAP *.test 127.0.0.1', `--aurum-sleep-after=${SLEEP_AFTER}`], cwd: root, colorScheme: null });
 const result = { date: new Date().toISOString(), tabs: TABS, sleepAfterMs: SLEEP_AFTER };
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'));
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'));
   await ui.waitForSelector('#address');
   await sleep(1000);
   const go = async (text) => { await ui.click('#address'); await ui.fill('#address', text); await ui.press('#address', 'Enter'); };

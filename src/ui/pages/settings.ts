@@ -6,7 +6,7 @@ document.documentElement.lang = LANG;
 
 declare global {
   interface Window {
-    boltSettings?: SettingsApi;
+    aurumSettings?: SettingsApi;
   }
 }
 
@@ -47,7 +47,7 @@ function site(origin: string): string {
   return origin.replace(/^https?:\/\/(www\.)?/, '');
 }
 
-const api = window.boltSettings;
+const api = window.aurumSettings;
 const nav = document.getElementById('nav') as HTMLElement;
 const content = document.getElementById('content') as HTMLElement;
 let state: SettingsState | null = null;

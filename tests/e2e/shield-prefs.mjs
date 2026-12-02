@@ -62,7 +62,7 @@ const site = `http://seite.test:${port}/`;
 const profile = join(work, 'p');
 mkdirSync(profile, { recursive: true });
 writeFileSync(join(profile, 'settings.json'), '{}');
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen', '--host-resolver-rules=MAP * 127.0.0.1'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen', '--host-resolver-rules=MAP * 127.0.0.1'], cwd: root, colorScheme: null });
 const capture = async (name) => {
   await sleep(350);
   const data = await app.evaluate(async ({ desktopCapturer, BaseWindow }) => {
@@ -96,9 +96,9 @@ try {
     globalThis.__mainErrors = [];
     process.on('uncaughtException', (error) => globalThis.__mainErrors.push(String(error?.stack ?? error).slice(0, 400)));
   });
-  const ui = await waitFor(() => app.windows().find((page) => page.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((page) => page.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
-  await waitFor(() => app.evaluate(() => globalThis.boltDebug.shield.active), 8000);
+  await waitFor(() => app.evaluate(() => globalThis.aurumDebug.shield.active), 8000);
   await ui.click('#address');
   await ui.fill('#address', site);
   await ui.press('#address', 'Enter');
@@ -162,10 +162,10 @@ try {
     return state && !state.ads ? state : null;
   }, 8000);
 
-  await app.evaluate(() => globalThis.boltDebug.shieldRules.setDefault('banners', false));
+  await app.evaluate(() => globalThis.aurumDebug.shieldRules.setDefault('banners', false));
   const defaults = await ui.$eval(row('banners'), (r) => r.getAttribute('aria-checked'));
   check('Standardwert wirkt auf die Seite', defaults === 'false', defaults);
-  await app.evaluate(() => globalThis.boltDebug.shieldRules.setDefault('banners', true));
+  await app.evaluate(() => globalThis.aurumDebug.shieldRules.setDefault('banners', true));
   await sleep(1500);
   const mainErrors = await app.evaluate(() => globalThis.__mainErrors);
   check('Keine Fehler im Hauptprozess', mainErrors.length === 0, mainErrors.join(' | '));

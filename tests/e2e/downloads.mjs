@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const work = mkdtempSync(join(tmpdir(), 'bolt-downloads-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-downloads-'));
 const profile = join(work, 'p');
 const downloadDir = join(work, 'downloads');
 const outDir = join(root, 'tests', 'e2e', 'out');
@@ -45,7 +45,7 @@ const server = createServer((req, res) => {
   const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
   let start = 0;
   let end = SIZE - 1;
-  const headers = { 'content-type': 'application/octet-stream', 'accept-ranges': 'bytes', etag: '"bolt-test-1"', 'last-modified': 'Wed, 01 Jan 2025 00:00:00 GMT', 'content-disposition': `attachment; filename="${name}"` };
+  const headers = { 'content-type': 'application/octet-stream', 'accept-ranges': 'bytes', etag: '"aurum-test-1"', 'last-modified': 'Wed, 01 Jan 2025 00:00:00 GMT', 'content-disposition': `attachment; filename="${name}"` };
   open++;
   peak = Math.max(peak, open);
   requests.push({ name, range: range ? range[0] : null });
@@ -77,12 +77,12 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const site = `http://127.0.0.1:${server.address().port}`;
 
 const launch = async () => {
-  const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+  const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
   await app.evaluate(({ app: electronApp, nativeTheme }, dir) => {
     electronApp.setPath('downloads', dir);
     nativeTheme.themeSource = 'dark';
   }, downloadDir);
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await sleep(600);
   return { app, ui };

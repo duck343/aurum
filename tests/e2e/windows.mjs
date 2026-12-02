@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-windows-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-windows-'));
 const profile = join(work, 'p');
 mkdirSync(outDir, { recursive: true });
 const checks = [];
@@ -41,8 +41,8 @@ const server = createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
-const launch = () => electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
-const uiPages = (app) => app.windows().filter((p) => p.url() === 'app://bolt/index.html');
+const launch = () => electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
+const uiPages = (app) => app.windows().filter((p) => p.url() === 'app://aurum/index.html');
 const windowCount = (app) => app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length);
 const key = (app, index, keyCode, modifiers = []) =>
   app.evaluate(({ BaseWindow }, [i, k, m]) => {
@@ -56,7 +56,7 @@ const openUrl = async (ui, url) => {
   await ui.fill('#address', url);
   await ui.press('#address', 'Enter');
 };
-const hubWindows = (app) => app.evaluate(() => globalThis.boltDebug.hub.windows.map((w) => ({ tabs: w.tabList().map((t) => ({ id: t.id, url: t.currentUrl, group: t.group })), groups: w.groups.map((g) => ({ ...g })) })));
+const hubWindows = (app) => app.evaluate(() => globalThis.aurumDebug.hub.windows.map((w) => ({ tabs: w.tabList().map((t) => ({ id: t.id, url: t.currentUrl, group: t.group })), groups: w.groups.map((g) => ({ ...g })) })));
 
 let app = await launch();
 try {
@@ -74,26 +74,26 @@ try {
   check('Zweites Fenster schliessen laesst das erste offen', await waitFor(async () => (await windowCount(app)) === 1));
 
   for (const name of ['b', 'c', 'd']) {
-    await ui.evaluate(() => window.bolt.newTab());
+    await ui.evaluate(() => window.aurum.newTab());
     await sleep(300);
     await openUrl(ui, `${base}/${name}`);
     await waitFor(() => app.windows().find((p) => p.url() === `${base}/${name}`));
   }
   const grouped = await app.evaluate(() => {
-    const w = globalThis.boltDebug.hub.windows[0];
+    const w = globalThis.aurumDebug.hub.windows[0];
     const tabs = w.tabList();
     const id = w.newGroup(tabs[1], true);
     w.joinGroup(tabs[3], id);
     return id;
   });
-  await ui.evaluate((id) => window.bolt.groupAction('rename', id, 'Arbeit'), grouped);
+  await ui.evaluate((id) => window.aurum.groupAction('rename', id, 'Arbeit'), grouped);
   check('Gruppenkopf erscheint mit Namen', await waitFor(async () => (await ui.textContent('#tabs .group .group-name')) === 'Arbeit'));
   let state = await hubWindows(app);
   check('Gruppenmitglieder stehen zusammen', state[0].tabs[1].group === grouped && state[0].tabs[2].group === grouped && state[0].tabs[3].group === null, JSON.stringify(state[0].tabs));
   check('Gruppierte Tabs tragen die Farbleiste', (await ui.$$('#tabs .tab.in-group')).length === 2);
-  await ui.evaluate(() => window.bolt.activateTab(-1));
+  await ui.evaluate(() => window.aurum.activateTab(-1));
   const firstId = state[0].tabs[0].id;
-  await ui.evaluate((id) => window.bolt.activateTab(id), firstId);
+  await ui.evaluate((id) => window.aurum.activateTab(id), firstId);
   await ui.click('#tabs .group');
   check('Klick auf den Kopf klappt die Gruppe zu', await waitFor(async () => (await ui.$$eval('#tabs .tab.in-group', (n) => n.filter((e) => !e.hidden).length)) === 0));
   check('Zugeklappte Gruppe zeigt die Anzahl', (await ui.textContent('#tabs .group .group-count')) === '2');
@@ -110,7 +110,7 @@ try {
     writeFileSync(join(outDir, `groups-${theme}.png`), Buffer.from(png, 'base64'));
   }
   const groupedTab = state[0].tabs[1].id;
-  await ui.evaluate(([id, tab]) => window.bolt.groupAction('add', id, String(tab)), [grouped, state[0].tabs[3].id]);
+  await ui.evaluate(([id, tab]) => window.aurum.groupAction('add', id, String(tab)), [grouped, state[0].tabs[3].id]);
   state = await hubWindows(app);
   check('Ziehen auf den Kopf fuegt den Tab der Gruppe hinzu', state[0].tabs.filter((t) => t.group === grouped).length === 3);
 
@@ -119,7 +119,7 @@ try {
     return wc ? wc.executeJavaScript('window.__keep = 42; 1').then(() => wc.id) : null;
   }, `${base}/d`);
   await app.evaluate((_e, url) => {
-    const w = globalThis.boltDebug.hub.windows[0];
+    const w = globalThis.aurumDebug.hub.windows[0];
     const tab = w.tabList().find((t) => t.currentUrl === url);
     w.moveToNewWindow(tab);
   }, `${base}/d`);
@@ -145,16 +145,16 @@ try {
   check('Gruppe mit Name und Mitgliedern ist wiederhergestellt', state && state[0].groups[0]?.name === 'Arbeit' && state[0].tabs.filter((t) => t.group === state[0].groups[0].id).length === 2, JSON.stringify(state));
 
   const mainUi = uiPages(app)[0];
-  await mainUi.evaluate(() => window.bolt.newTab());
+  await mainUi.evaluate(() => window.aurum.newTab());
   await sleep(300);
   await openUrl(mainUi, `${base}/artikel`);
   check('Lesemodus-Knopf erscheint auf einem Artikel', await waitFor(async () => !(await mainUi.$eval('#reader', (b) => b.hidden)), 8000));
   await mainUi.click('#reader');
-  check('Knopf oeffnet die Leseansicht', await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/reader.html'))));
+  check('Knopf oeffnet die Leseansicht', await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/reader.html'))));
   check('Adressleiste zeigt die Originaladresse', await waitFor(async () => (await mainUi.inputValue('#address')) === `${base}/artikel`));
   check('Knopf steht auf aktiv', await waitFor(async () => (await mainUi.getAttribute('#reader', 'aria-pressed')) === 'true'));
   await app.evaluate(() => {
-    const owner = globalThis.boltDebug.hub.windows.find((w) => w.currentTab().isReader);
+    const owner = globalThis.aurumDebug.hub.windows.find((w) => w.currentTab().isReader);
     const wc = owner.ui.webContents;
     wc.sendInputEvent({ type: 'keyDown', keyCode: 'F9' });
     wc.sendInputEvent({ type: 'keyUp', keyCode: 'F9' });

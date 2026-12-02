@@ -258,7 +258,7 @@ export interface SettingsApi {
   onChange(listener: (state: SettingsState) => void): void;
 }
 
-export interface BoltApi {
+export interface AurumApi {
   navigate(input: string): void;
   back(): void;
   forward(): void;

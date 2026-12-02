@@ -1,6 +1,7 @@
 import type { Session } from 'electron';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { OLD_HOST } from './legacy';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -27,7 +28,10 @@ export function registerAppProtocol(ses: Session, scope: Scope, dynamic: Record<
     } catch {
       return notFound();
     }
-    if (url.host !== 'bolt' || request.method !== 'GET') return notFound();
+    if (url.host === OLD_HOST && request.method === 'GET') {
+      return new Response(null, { status: 307, headers: { location: `app://aurum${url.pathname}${url.search}` } });
+    }
+    if (url.host !== 'aurum' || request.method !== 'GET') return notFound();
     let relative: string;
     try {
       relative = decodeURIComponent(url.pathname).replace(/^\/+/, '');

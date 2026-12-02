@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-gdrag-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-gdrag-'));
 mkdirSync(outDir, { recursive: true });
 const checks = [];
 const check = (name, ok, detail = '') => {
@@ -35,14 +35,14 @@ const server = createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
 const layout = () => app.evaluate(() => {
-  const w = globalThis.boltDebug.hub.windows[0];
+  const w = globalThis.aurumDebug.hub.windows[0];
   return { tabs: w.tabList().map((t) => ({ id: t.id, title: t.pageTitle, group: t.group })), groups: w.groups.map((g) => ({ ...g })), active: w.currentTab().id };
 });
 const names = (l) => l.tabs.map((t) => `${t.title || 'start'}${t.group ? '*' : ''}`).join(' ');
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   for (const [index, name] of ['a', 'b', 'c', 'd', 'e'].entries()) {
     if (index > 0) {
@@ -55,7 +55,7 @@ try {
     await waitFor(async () => (await layout()).tabs.some((t) => t.title === name));
   }
   const group = await app.evaluate(() => {
-    const w = globalThis.boltDebug.hub.windows[0];
+    const w = globalThis.aurumDebug.hub.windows[0];
     const tabs = w.tabList();
     const id = w.newGroup(tabs[1], true);
     w.joinGroup(tabs[2], id);
@@ -126,7 +126,7 @@ try {
   check('Plus am Gruppenkopf oeffnet einen leeren Tab in genau dieser Gruppe', added && added.group === group && l.active === added.id, l && names(l));
   check('Neuer Gruppen-Tab steht am Ende der Gruppe', l && names(l) === 'd e* a* start* c b', l && names(l));
 
-  await app.evaluate((_e, id) => globalThis.boltDebug.hub.windows[0].groupAction('new', id, null), group);
+  await app.evaluate((_e, id) => globalThis.aurumDebug.hub.windows[0].groupAction('new', id, null), group);
   l = await waitFor(async () => {
     const next = await layout();
     return next.tabs.length >= 6 ? next : null;

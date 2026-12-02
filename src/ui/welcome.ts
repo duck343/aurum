@@ -17,7 +17,7 @@ const BASE = 152;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 
-const bolt = window.bolt;
+const aurum = window.aurum;
 let stage: HTMLDivElement | null = null;
 let panel: HTMLDivElement | null = null;
 let duck: HTMLDivElement | null = null;
@@ -171,7 +171,7 @@ function look(): HTMLElement {
     { id: 'light', text: S.wThemeLight, swatch: 'light' },
   ], theme(), (id) => {
     if (settings) settings.theme = id as ThemeChoice;
-    void bolt.welcomeSet('theme', id);
+    void aurum.welcomeSet('theme', id);
     refreshLook();
   }, 'is-themes');
   const engineIds = [...QUICK_ENGINES];
@@ -179,7 +179,7 @@ function look(): HTMLElement {
   if (!engineIds.includes(current) && findEngine(current)) engineIds.push(current);
   const engines = radioGroup(S.wEngineLabel, engineIds.map((id) => ({ id, text: findEngine(id)?.name ?? id })), current, (id) => {
     if (settings) settings.engine = id;
-    void bolt.welcomeSet('engine', id);
+    void aurum.welcomeSet('engine', id);
     refreshLook();
   }, 'is-chips');
   const next = button('w-primary', S.wNext, () => go('setup'));
@@ -232,7 +232,7 @@ function setup(): HTMLElement {
     const action = state === 'done' ? status(S.wImportDone, true) : state === 'fail' ? status(S.wImportFail, false) : button('w-secondary', S.wImportGo, async () => {
       imported.set(source.id, 'busy');
       action.setAttribute('disabled', '');
-      const ok = await bolt.welcomeAct('bookmarks-import', source.id).catch(() => false);
+      const ok = await aurum.welcomeAct('bookmarks-import', source.id).catch(() => false);
       imported.set(source.id, ok ? 'done' : 'fail');
       refreshSetup();
     });
@@ -242,7 +242,7 @@ function setup(): HTMLElement {
   if (!sources.length) rows.append(make('p', 'w-row-hint w-none', S.wImportNone));
   const def = settings?.defaultBrowser;
   const defAction = def === 'yes' ? status(S.wDefaultDone, true) : settings?.defaultWaiting ? status(S.wDefaultWaiting, false) : button('w-secondary', S.wDefaultGo, async () => {
-    await bolt.welcomeAct('make-default').catch(() => false);
+    await aurum.welcomeAct('make-default').catch(() => false);
     await refreshSettings();
   });
   rows.append(row(S.wDefaultTitle, S.wDefaultText, defAction));
@@ -264,7 +264,7 @@ function refreshSetup(): void {
 }
 
 async function refreshSettings(): Promise<void> {
-  const next = await bolt.welcomeGet().catch(() => null);
+  const next = await aurum.welcomeGet().catch(() => null);
   if (!next) return;
   const before = settings ? `${settings.defaultBrowser}|${settings.defaultWaiting}|${settings.importSources.length}` : '';
   settings = next;
@@ -334,7 +334,7 @@ async function leave(palette: boolean): Promise<void> {
   if (!stage || leaving) return;
   leaving = true;
   window.clearInterval(poll);
-  bolt.welcomeDone();
+  aurum.welcomeDone();
   stage.classList.add('is-leaving');
   place('gone');
   await wait(520);
@@ -347,7 +347,7 @@ async function leave(palette: boolean): Promise<void> {
   window.removeEventListener('resize', onResize);
   window.dispatchEvent(new CustomEvent('aurum-welcome-closed'));
   if (palette) window.aurumOpenPalette?.();
-  else bolt.focusPage();
+  else aurum.focusPage();
 }
 
 function onResize(): void {

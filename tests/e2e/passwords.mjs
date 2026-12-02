@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-pw-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-pw-'));
 const profile = join(work, 'p');
 const SECRET = 'Geheim-Pass-7731!';
 mkdirSync(outDir, { recursive: true });
@@ -49,10 +49,10 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const port = server.address().port;
 const site = `http://127.0.0.1:${port}`;
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen', '--host-resolver-rules=MAP * 127.0.0.1'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen', '--host-resolver-rules=MAP * 127.0.0.1'], cwd: root, colorScheme: null });
 try {
   await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark'; });
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   const go = async (text) => { await ui.click('#address'); await ui.fill('#address', text); await ui.press('#address', 'Enter'); };
 
@@ -62,7 +62,7 @@ try {
   await page.fill('#p', SECRET);
   await page.click('#go');
   await findPage(app, (u) => u.includes('/willkommen'));
-  check('Nach dem Anmelden fragt Bolt', await waitFor(async () => (await ui.isVisible('#pw-pop')) && (await ui.textContent('#pw-title')) === 'Passwort speichern?', 5000));
+  check('Nach dem Anmelden fragt Aurum', await waitFor(async () => (await ui.isVisible('#pw-pop')) && (await ui.textContent('#pw-title')) === 'Passwort speichern?', 5000));
   check('Frage nennt Seite und Benutzer', (await ui.textContent('#pw-user')) === 'ada@example.com' && (await ui.textContent('#pw-site')).startsWith('127.0.0.1'), `${await ui.textContent('#pw-site')} | ${await ui.textContent('#pw-user')}`);
   const data = await app.evaluate(async ({ desktopCapturer, BaseWindow }) => {
     const win = BaseWindow.getAllWindows()[0];
@@ -164,7 +164,7 @@ try {
   const settings = await (async () => {
     await ui.click('#menu-toggle');
     await ui.click('#open-settings');
-    return findPage(app, (u) => u.startsWith('app://bolt/pages/settings.html'));
+    return findPage(app, (u) => u.startsWith('app://aurum/pages/settings.html'));
   })();
   check('Einstellungen listen Passwort und Ausnahme', await waitFor(async () => (await settings.textContent('#password-list')).includes('ada@example.com') && (await settings.textContent('#never-list')).includes('127.0.0.1'), 4000), await settings.textContent('#passwoerter').catch(() => ''));
   await settings.click('#never-list .button');
@@ -181,7 +181,7 @@ try {
   check('Abgeschaltetes Angebot fragt nicht', !(await ui.isVisible('#key')));
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
-  const again = await findPage(app, (u) => u.startsWith('app://bolt/pages/settings.html'));
+  const again = await findPage(app, (u) => u.startsWith('app://aurum/pages/settings.html'));
   await again.click('#password-offer');
   await waitFor(() => JSON.parse(readFileSync(file, 'utf8')).offer === true, 4000);
 

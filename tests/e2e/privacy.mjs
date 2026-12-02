@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-privacy-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-privacy-'));
 mkdirSync(outDir, { recursive: true });
 
 const checks = [];
@@ -74,12 +74,12 @@ const port80 = await new Promise((resolve) => {
 
 const app = await electron.launch({
   executablePath: require('electron'),
-  args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen', '--host-resolver-rules=MAP * 127.0.0.1, EXCLUDE example.com'],
+  args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen', '--host-resolver-rules=MAP * 127.0.0.1, EXCLUDE example.com'],
   cwd: root,
   colorScheme: null,
 });
 try {
-  const ui = await findPage(app, (url) => url === 'app://bolt/index.html');
+  const ui = await findPage(app, (url) => url === 'app://aurum/index.html');
   await ui.waitForSelector('#address');
   const go = async (text) => {
     await ui.click('#address');
@@ -87,7 +87,7 @@ try {
     await ui.press('#address', 'Enter');
   };
   const tabTitles = () => ui.$$eval('#tabs .tab .tab-title', (nodes) => nodes.map((node) => node.textContent));
-  await waitFor(() => app.evaluate(() => globalThis.boltDebug.shield.active), 8000);
+  await waitFor(() => app.evaluate(() => globalThis.aurumDebug.shield.active), 8000);
 
   await go(`http://seite.test:${port}/kekse`);
   const page = await findPage(app, (url) => url === `http://seite.test:${port}/kekse`);
@@ -113,7 +113,7 @@ try {
 
   seen.length = 0;
   await go(`http://popads.net:${port}/`);
-  const blocked = await findPage(app, (url) => url.startsWith('app://bolt/pages/error.html') && url.includes('ERR_BLOCKED_BY_CLIENT'), 8000);
+  const blocked = await findPage(app, (url) => url.startsWith('app://aurum/pages/error.html') && url.includes('ERR_BLOCKED_BY_CLIENT'), 8000);
   check('Werbe-Seite zeigt Warnseite', !!blocked && (await blocked.textContent('#error-title')) === 'Seite blockiert');
   check('Werbe-Server wird nicht kontaktiert', !seen.some((s) => s.host === 'popads.net'));
   if (blocked) {
@@ -126,7 +126,7 @@ try {
 
   seen.length = 0;
   await go('http://ohne-https.example/');
-  const fallback = await findPage(app, (url) => url.startsWith('app://bolt/pages/error.html') && url.includes('BOLT_HTTPS'), 15000);
+  const fallback = await findPage(app, (url) => url.startsWith('app://aurum/pages/error.html') && url.includes('AURUM_HTTPS'), 15000);
   check('Ohne HTTPS: Warnseite statt stillem Fehler', !!fallback && (await fallback.textContent('#error-title')) === 'Keine sichere Verbindung', app.windows().map((p) => p.url()).join(' | '));
   check('Adresse zeigt die http-Adresse', await waitFor(async () => (await ui.inputValue('#address')) === 'http://ohne-https.example/', 4000), await ui.inputValue('#address'));
   if (fallback && port80) {
@@ -157,7 +157,7 @@ try {
   await ui.click('#shields-popup-open');
   check('"Trotzdem oeffnen" holt das Popup nach', await waitFor(async () => (await tabTitles()).some((t) => t?.includes('neu-auto')), 6000), JSON.stringify(await tabTitles()));
 
-  facts.stats = await app.evaluate(() => globalThis.boltDebug.dispatcher.stats);
+  facts.stats = await app.evaluate(() => globalThis.aurumDebug.dispatcher.stats);
 } catch (err) {
   check('Lauf ohne Abbruch', false, err.stack ?? err.message);
 } finally {

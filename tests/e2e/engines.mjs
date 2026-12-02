@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-engines-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-engines-'));
 const theme = process.argv.find((a) => a.startsWith('--theme='))?.slice(8) ?? 'dark';
 const checks = [];
 const check = (name, ok, detail = '') => {
@@ -37,19 +37,19 @@ async function capture(app, name) {
   }).catch(() => null);
   if (data) writeFileSync(join(outDir, `${name}.png`), Buffer.from(data, 'base64'));
 }
-const launch = () => electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen', '--host-resolver-rules=MAP * ~NOTFOUND'], cwd: root, colorScheme: null });
+const launch = () => electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen', '--host-resolver-rules=MAP * ~NOTFOUND'], cwd: root, colorScheme: null });
 const tabUrl = (app) => app.evaluate(({ BaseWindow }) => {
   const views = BaseWindow.getAllWindows()[0].contentView.children;
-  return views.map((v) => v.webContents.getURL()).find((u) => !u.startsWith('app://bolt/index')) ?? '';
-}).then((u) => (u.startsWith('app://bolt/pages/error.html') ? new URL(u).searchParams.get('url') ?? u : u));
+  return views.map((v) => v.webContents.getURL()).find((u) => !u.startsWith('app://aurum/index')) ?? '';
+}).then((u) => (u.startsWith('app://aurum/pages/error.html') ? new URL(u).searchParams.get('url') ?? u : u));
 let app = await launch();
 try {
   if (theme !== 'system') await app.evaluate(({ nativeTheme }, t) => { nativeTheme.themeSource = t; }, theme);
-  let ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  let ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   const go = async (text) => { await ui.click('#address'); await ui.fill('#address', text); await ui.press('#address', 'Enter'); };
-  await go('bolt test');
-  check('Standard ist Brave Search', await waitFor(async () => (await tabUrl(app)).startsWith('https://search.brave.com/search?q=bolt%20test')), await tabUrl(app));
+  await go('aurum test');
+  check('Standard ist Brave Search', await waitFor(async () => (await tabUrl(app)).startsWith('https://search.brave.com/search?q=aurum%20test')), await tabUrl(app));
   await ui.click('#address');
   await ui.fill('#address', '@ddg katzen');
   check('Kuerzelvorschlag nennt Suchbegriff und DuckDuckGo', await waitFor(async () =>
@@ -62,9 +62,9 @@ try {
   check('KI-Kuerzel gibt es nicht mehr', await waitFor(async () => (await tabUrl(app)).startsWith('https://search.brave.com/search?q=%40claude')), await tabUrl(app));
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
-  const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/settings.html')), 8000);
+  const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')), 8000);
   check('Einstellungen oeffnen als eigener Tab', !!settings && await waitFor(async () => (await ui.textContent('.tab.is-active .tab-title')) === 'Einstellungen'));
-  check('Adressleiste benennt Bolt-Einstellungen', await waitFor(async () =>
+  check('Adressleiste benennt Aurum-Einstellungen', await waitFor(async () =>
     (await ui.textContent('#address-host')) === 'Aurum-Einstellungen'));
   check('Einstellungen zeigen Suchmaschinen', await waitFor(async () => {
     const shown = await settings.textContent('#content');
@@ -85,7 +85,7 @@ try {
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
   await sleep(500);
-  check('Zweiter Klick oeffnet keinen zweiten Tab', app.windows().filter((p) => p.url().startsWith('app://bolt/pages/settings.html')).length === 1);
+  check('Zweiter Klick oeffnet keinen zweiten Tab', app.windows().filter((p) => p.url().startsWith('app://aurum/pages/settings.html')).length === 1);
   await settings.click('.engine[data-id="duckduckgo"]');
   check('Auswahl markiert DuckDuckGo', await waitFor(() => settings.$eval('.engine[aria-checked="true"] .row-title', (n) => n.textContent === 'DuckDuckGo')));
   const other = theme === 'light' ? 'dark' : 'light';
@@ -107,7 +107,7 @@ try {
   await sleep(1800);
   await app.close();
   app = await launch();
-  ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await ui.click('#address'); await ui.fill('#address', 'nach neustart'); await ui.press('#address', 'Enter');
   check('Auswahl ueberlebt Neustart', await waitFor(async () => (await tabUrl(app)).startsWith('https://duckduckgo.com/?q=nach')), await tabUrl(app));

@@ -14,7 +14,7 @@ interface Article {
 
 
 const SIZES = [15, 16, 17, 18, 19, 20, 22, 24, 26, 28];
-const KEY = 'bolt-reader';
+const KEY = 'aurum-reader';
 const BLOCK = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'PRE', 'FIGURE', 'FIGCAPTION', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'CAPTION', 'HR', 'DL', 'DT', 'DD', 'DIV', 'SECTION', 'ARTICLE', 'ASIDE', 'HEADER', 'FOOTER', 'DETAILS', 'SUMMARY']);
 const INLINE = new Set(['A', 'IMG', 'EM', 'STRONG', 'B', 'I', 'U', 'S', 'CODE', 'KBD', 'SAMP', 'VAR', 'MARK', 'SMALL', 'SUB', 'SUP', 'BR', 'SPAN', 'ABBR', 'CITE', 'Q', 'TIME', 'DEL', 'INS', 'WBR']);
 const DROP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'FORM', 'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'SVG', 'MATH', 'CANVAS', 'VIDEO', 'AUDIO', 'LINK', 'META', 'TEMPLATE', 'SLOT', 'DIALOG']);

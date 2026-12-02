@@ -93,10 +93,10 @@ const server = createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
-const launch = (extra = []) => electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen', ...extra], cwd: root, colorScheme: null });
+const launch = (extra = []) => electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen', ...extra], cwd: root, colorScheme: null });
 let app = await launch();
 const uiOf = async () => {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   return ui;
 };
@@ -119,17 +119,17 @@ const shot = async (ui, name) => {
 let id = '';
 try {
   let ui = await uiOf();
-  await waitFor(() => app.evaluate(() => !!globalThis.boltDebug.hub.extensions));
+  await waitFor(() => app.evaluate(() => !!globalThis.aurumDebug.hub.extensions));
   const initial = await app.evaluate(() => {
-    const ext = globalThis.boltDebug.hub.extensions;
+    const ext = globalThis.aurumDebug.hub.extensions;
     return { present: !!ext, list: ext ? ext.list() : null };
   });
   check('Erweiterungsdienst laeuft, Liste leer', initial.present && Array.isArray(initial.list) && initial.list.length === 0, JSON.stringify(initial));
   check('Puzzle-Knopf versteckt ohne Erweiterung', await ui.isHidden('#ext-button'));
 
-  id = await app.evaluate(async (_e, dir) => globalThis.boltDebug.hub.extensions.loadUnpacked(dir), extDir);
+  id = await app.evaluate(async (_e, dir) => globalThis.aurumDebug.hub.extensions.loadUnpacked(dir), extDir);
   check('entpackte Erweiterung geladen', typeof id === 'string' && id.length === 32, id);
-  const listed = await waitFor(() => app.evaluate(() => globalThis.boltDebug.hub.extensions.list()[0]));
+  const listed = await waitFor(() => app.evaluate(() => globalThis.aurumDebug.hub.extensions.list()[0]));
   check('Liste nennt Name, Version, Optionen, Aktion, angeheftet', listed && listed.name === 'Aurum Testerweiterung' && listed.version === '1.2.0' && listed.options && listed.action && listed.pinned && listed.unpacked && listed.icon.startsWith('data:image/png'), JSON.stringify(listed).slice(0, 200));
   check('Puzzle-Knopf sichtbar', await waitFor(() => ui.isVisible('#ext-button')));
   check('keine einzelnen Erweiterungsknoepfe in der Leiste', (await ui.locator('#bar .ext-action, #ext-bar').count()) === 0);
@@ -175,22 +175,22 @@ try {
   }
 
   const menuLabels = await app.evaluate(() => {
-    const hub = globalThis.boltDebug.hub;
+    const hub = globalThis.aurumDebug.hub;
     const wc = hub.windows[0].currentTab().contents;
     return hub.extensions.menuItems(wc, { mediaType: 'none', linkURL: '', srcURL: '', selectionText: '', isEditable: false, pageURL: wc.getURL(), frameURL: '', editFlags: {} }).map((item) => item.label);
   });
   check('Kontextmenue enthaelt Eintrag der Erweiterung', menuLabels.includes('Aurum Testmenue'), JSON.stringify(menuLabels));
 
-  const before = await app.evaluate(() => globalThis.boltDebug.hub.windows[0].tabList().length);
+  const before = await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].tabList().length);
   const target = `${base}/von-erweiterung`;
   await page.evaluate((url) => window.postMessage({ aurumOpen: url }, '*'), target);
-  const opened = await waitFor(() => app.evaluate((_e, url) => globalThis.boltDebug.hub.windows[0].tabList().find((t) => t.pageUrl === url)?.id ?? null, target));
-  check('chrome.tabs.create oeffnet Aurum-Tab', !!opened && (await app.evaluate(() => globalThis.boltDebug.hub.windows[0].tabList().length)) === before + 1);
+  const opened = await waitFor(() => app.evaluate((_e, url) => globalThis.aurumDebug.hub.windows[0].tabList().find((t) => t.pageUrl === url)?.id ?? null, target));
+  check('chrome.tabs.create oeffnet Aurum-Tab', !!opened && (await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].tabList().length)) === before + 1);
   const openedPage = await waitFor(() => app.windows().find((p) => p.url() === target));
   if (openedPage) {
     await waitFor(() => openedPage.evaluate(() => document.documentElement.dataset.aurumExt === 'ok'));
     await openedPage.evaluate(() => window.postMessage({ aurumClose: true }, '*'));
-    const gone = await waitFor(() => app.evaluate((_e, url) => !globalThis.boltDebug.hub.windows[0].tabList().some((t) => t.pageUrl === url), target));
+    const gone = await waitFor(() => app.evaluate((_e, url) => !globalThis.aurumDebug.hub.windows[0].tabList().some((t) => t.pageUrl === url), target));
     check('chrome.tabs.remove schliesst Aurum-Tab', !!gone);
   } else {
     check('chrome.tabs.remove schliesst Aurum-Tab', false, 'Seite nicht gefunden');
@@ -198,24 +198,24 @@ try {
 
   const sleepTarget = `${base}/schlaf`;
   const second = await app.evaluate(async (_e, url) => {
-    const w = globalThis.boltDebug.hub.windows[0];
+    const w = globalThis.aurumDebug.hub.windows[0];
     const tab = await w.openFromHost(url, true);
     return tab.id;
   }, sleepTarget);
   await waitFor(() => app.windows().find((p) => p.url() === sleepTarget));
-  await waitFor(() => app.evaluate((_e, tabId) => { const t = globalThis.boltDebug.hub.windows[0].tabList().find((x) => x.id === tabId); return t && !t.isLoading; }, second));
+  await waitFor(() => app.evaluate((_e, tabId) => { const t = globalThis.aurumDebug.hub.windows[0].tabList().find((x) => x.id === tabId); return t && !t.isLoading; }, second));
   const slept = await app.evaluate((_e, [tabId, url]) => {
-    const w = globalThis.boltDebug.hub.windows[0];
+    const w = globalThis.aurumDebug.hub.windows[0];
     const first = w.tabList().find((t) => t.pageUrl === url && t.id !== tabId);
     const tab = w.tabList().find((t) => t.id === tabId);
     w.showTab(first ?? w.tabList()[0]);
     return tab.discard();
   }, [second, pageUrl]);
   await sleep(600);
-  const alive = await app.evaluate((_e, tabId) => globalThis.boltDebug.hub.windows[0].tabList().some((t) => t.id === tabId), second);
+  const alive = await app.evaluate((_e, tabId) => globalThis.aurumDebug.hub.windows[0].tabList().some((t) => t.id === tabId), second);
   check('schlafender Tab bleibt erhalten', slept && alive, JSON.stringify({ slept, alive }));
   await app.evaluate((_e, tabId) => {
-    const w = globalThis.boltDebug.hub.windows[0];
+    const w = globalThis.aurumDebug.hub.windows[0];
     w.showTab(w.tabList().find((t) => t.id === tabId));
   }, second);
   const woke = await waitFor(() => app.windows().find((p) => p.url() === sleepTarget));
@@ -223,7 +223,7 @@ try {
   check('geweckter Tab bekommt Inhaltsskript und Tab-Daten', wokeMarked === sleepTarget, wokeMarked);
 
   const moved = await app.evaluate(async (_e, tabId) => {
-    const hub = globalThis.boltDebug.hub;
+    const hub = globalThis.aurumDebug.hub;
     const w = hub.windows[0];
     const tab = w.tabList().find((t) => t.id === tabId);
     w.moveToNewWindow(tab);
@@ -233,13 +233,13 @@ try {
   }, second);
   check('Tab in neues Fenster verschoben bleibt offen', moved.windows === 2 && moved.inNew && moved.live, JSON.stringify(moved));
   await app.evaluate(() => {
-    const hub = globalThis.boltDebug.hub;
+    const hub = globalThis.aurumDebug.hub;
     hub.windows[1]?.win.close();
   });
-  await waitFor(() => app.evaluate(() => globalThis.boltDebug.hub.windows.length === 1));
+  await waitFor(() => app.evaluate(() => globalThis.aurumDebug.hub.windows.length === 1));
 
   await app.evaluate((_e, extId) => {
-    const w = globalThis.boltDebug.hub.windows[0];
+    const w = globalThis.aurumDebug.hub.windows[0];
     return w.settingsAction('extension-options', extId);
   }, id);
   const options = await waitFor(() => app.windows().find((p) => p.url() === `chrome-extension://${id}/options.html`));
@@ -259,22 +259,22 @@ try {
   check('Esc schliesst Erweiterungsfenster', await waitFor(() => ui.isHidden('#ext-pop')));
 
   const ask = { id: 'abcdefghijklmnopabcdefghijklmnop', name: 'Probe', icon: listed.icon, allSites: true, sites: [], moreSites: 0, apis: ['tabs', 'storage', 'clipboardRead'], limited: true };
-  const answerAdd = app.evaluate((_e, value) => globalThis.boltDebug.hub.windows[0].askExtension(value), ask);
+  const answerAdd = app.evaluate((_e, value) => globalThis.aurumDebug.hub.windows[0].askExtension(value), ask);
   check('Abfrage vor dem Hinzufuegen erscheint', await waitFor(() => ui.isVisible('#ext-ask')));
   const askText = await ui.textContent('#ext-ask');
   check('Abfrage nennt Name, alle Seiten, Tabs, Zwischenablage, Einschraenkung', askText.includes('Probe') && askText.includes('allen Websites') && askText.includes('Tabs') && askText.includes('Zwischenablage') && askText.includes('eingeschränkt'), askText);
   await shot(ui, 'ext-abfrage.png');
   await ui.click('#ext-ask-add');
   check('Hinzufuegen bestaetigt', (await answerAdd) === true);
-  const answerEsc = app.evaluate((_e, value) => globalThis.boltDebug.hub.windows[0].askExtension(value), { ...ask, id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' });
+  const answerEsc = app.evaluate((_e, value) => globalThis.aurumDebug.hub.windows[0].askExtension(value), { ...ask, id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' });
   await waitFor(() => ui.isVisible('#ext-ask'));
   await ui.keyboard.press('Escape');
   check('Esc lehnt ab', (await answerEsc) === false);
 
-  const settings = await app.evaluate(() => globalThis.boltDebug.hub.windows[0].settingsState().extensions?.length);
+  const settings = await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].settingsState().extensions?.length);
   check('Einstellungen kennen die Erweiterung', settings === 1);
-  await app.evaluate(() => globalThis.boltDebug.hub.windows[0].openSettings('erweiterungen'));
-  const settingsPage = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/settings.html')));
+  await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].openSettings('erweiterungen'));
+  const settingsPage = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
   const settingsRow = settingsPage ? await waitFor(() => settingsPage.evaluate(() => document.querySelector('#extension-list .ext-row .row-title')?.textContent)) : null;
   check('Einstellungsseite listet die Erweiterung', settingsRow === 'Aurum Testerweiterung', settingsRow);
   await shot(ui, 'ext-einstellungen.png');
@@ -282,13 +282,13 @@ try {
   await app.close();
   app = await launch();
   ui = await uiOf();
-  const reloaded = await waitFor(() => app.evaluate(() => globalThis.boltDebug.hub.extensions.list().map((item) => `${item.name}:${item.pinned}`).join()), 10000);
+  const reloaded = await waitFor(() => app.evaluate(() => globalThis.aurumDebug.hub.extensions.list().map((item) => `${item.name}:${item.pinned}`).join()), 10000);
   check('nach Neustart wieder geladen und angeheftet', reloaded === 'Aurum Testerweiterung:true', reloaded);
   const again = await go(ui, `${base}/zwei`);
   check('Inhaltsskript nach Neustart', !!(again && (await waitFor(() => again.evaluate(() => document.documentElement.dataset.aurumExt === 'ok')))));
 
   const removed = await app.evaluate(async (_e, extId) => {
-    const ext = globalThis.boltDebug.hub.extensions;
+    const ext = globalThis.aurumDebug.hub.extensions;
     await ext.remove(extId);
     return ext.list().length;
   }, id);
@@ -298,14 +298,14 @@ try {
   app = await launch();
   ui = await uiOf();
   await sleep(1200);
-  await waitFor(() => app.evaluate(() => !!globalThis.boltDebug.hub.extensions));
-  const after = await app.evaluate(() => globalThis.boltDebug.hub.extensions.list().length);
+  await waitFor(() => app.evaluate(() => !!globalThis.aurumDebug.hub.extensions));
+  const after = await app.evaluate(() => globalThis.aurumDebug.hub.extensions.list().length);
   check('entfernt bleibt entfernt nach Neustart', after === 0);
   await app.close();
 
-  app = await launch(['--bolt-no-extensions']);
+  app = await launch(['--aurum-no-extensions']);
   ui = await uiOf();
-  check('Schalter ohne Erweiterungen: kein Dienst, Menue versteckt', (await app.evaluate(() => globalThis.boltDebug.hub.extensions === null)) && (await ui.isHidden('#open-extensions')));
+  check('Schalter ohne Erweiterungen: kein Dienst, Menue versteckt', (await app.evaluate(() => globalThis.aurumDebug.hub.extensions === null)) && (await ui.isHidden('#open-extensions')));
 } catch (error) {
   check('Ablauf ohne Ausnahme', false, error.stack ?? error.message);
 } finally {

@@ -55,23 +55,23 @@ const port = server.address().port;
 const base = `http://127.0.0.1:${port}`;
 const other = `http://localhost:${port}`;
 
-const launch = () => electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+const launch = () => electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
 let app = await launch();
 const uiOf = async () => {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   return ui;
 };
 const shell = () => app.evaluate(() => {
-  const w = globalThis.boltDebug.hub.windows[0];
+  const w = globalThis.aurumDebug.hub.windows[0];
   return { active: w.currentTab().id, tabs: w.tabList().map((t) => ({ id: t.id, url: t.pageUrl, title: t.pageTitle, view: !!t.view })) };
 });
 const keys = (target, list) => app.evaluate(({ webContents }, [target, list]) => {
-  const hub = globalThis.boltDebug.hub.windows[0];
+  const hub = globalThis.aurumDebug.hub.windows[0];
   const wc = target === 'ui' ? hub.ui.webContents : hub.currentTab().contents;
   for (const [type, keyCode, modifiers] of list) wc.sendInputEvent({ type, keyCode, modifiers: modifiers ?? [] });
 }, [target, list]);
-const command = (name) => app.evaluate((_e, name) => globalThis.boltDebug.hub.windows[0].command(name), name);
+const command = (name) => app.evaluate((_e, name) => globalThis.aurumDebug.hub.windows[0].command(name), name);
 const clipText = () => app.evaluate(({ clipboard }) => clipboard.readText());
 const clipImage = () => app.evaluate(async ({ clipboard, nativeImage }) => {
   const items = await clipboard.read();
@@ -95,13 +95,13 @@ try {
   };
   await go(`${base}/a`);
   for (const name of ['b', 'c']) {
-    await ui.evaluate(() => window.bolt.newTab());
+    await ui.evaluate(() => window.aurum.newTab());
     await sleep(200);
     await go(`${base}/${name}`);
   }
   let s = await shell();
   const [ta, tb, tc] = s.tabs;
-  await app.evaluate((_e, ids) => { const w = globalThis.boltDebug.hub.windows[0]; for (const id of ids) w.activate(w.tabList().find((t) => t.id === id)); }, [tb.id, ta.id, tc.id]);
+  await app.evaluate((_e, ids) => { const w = globalThis.aurumDebug.hub.windows[0]; for (const id of ids) w.activate(w.tabList().find((t) => t.id === id)); }, [tb.id, ta.id, tc.id]);
   await keys('page', [['keyDown', 'Control', ['control']], ['keyDown', 'Tab', ['control']], ['keyUp', 'Tab', ['control']], ['keyUp', 'Control']]);
   s = await waitFor(async () => { const x = await shell(); return x.active !== tc.id ? x : null; }, 3000);
   check('Strg+Tab springt zum zuletzt benutzten Tab statt zum naechsten', s?.active === ta.id, JSON.stringify(s?.active));
@@ -145,13 +145,13 @@ try {
   }
   await ui.keyboard.press('Escape');
 
-  await ui.evaluate(() => window.bolt.newTab());
+  await ui.evaluate(() => window.aurum.newTab());
   await sleep(200);
   await go(`${base}/gleich?x=1`);
-  await ui.evaluate(() => window.bolt.newTab());
+  await ui.evaluate(() => window.aurum.newTab());
   await sleep(200);
   await go(`${base}/gleich?x=2`);
-  await ui.evaluate(() => window.bolt.newTab());
+  await ui.evaluate(() => window.aurum.newTab());
   await sleep(200);
   await go(`${base}/a`);
   const hints = await ui.$$eval('#tabs .tab', (nodes) => nodes.map((n) => [n.querySelector('.tab-title')?.textContent, n.querySelector('.tab-hint')?.hidden ? '' : n.querySelector('.tab-hint')?.textContent]));
@@ -162,12 +162,12 @@ try {
   check('Doppelte Tabs schliessen entfernt genau den doppelten', s && s.tabs.length === before - 1 && s.tabs.filter((t) => t.url === `${base}/a`).length === 1 && s.tabs.find((t) => t.id === s.active)?.url === `${base}/a`, JSON.stringify(s?.tabs.map((t) => t.url)));
   check('Hinweis "geschlossen" erscheint', await waitFor(async () => (await ui.textContent('#notice'))?.includes('doppelter Tab')));
 
-  const info = await ui.evaluate(async (id) => window.bolt.tabInfo(id), (await shell()).active);
+  const info = await ui.evaluate(async (id) => window.aurum.tabInfo(id), (await shell()).active);
   check('Tab-Info liefert Arbeitsspeicher in MB', info && typeof info.memoryMB === 'number' && info.memoryMB > 5, JSON.stringify(info));
   const sleeper = (await shell()).tabs.find((t) => t.url === `${base}/b`);
-  await app.evaluate((_e, id) => { const w = globalThis.boltDebug.hub.windows[0]; w.tabList().find((t) => t.id === id).discard(); w.push(); }, sleeper.id);
+  await app.evaluate((_e, id) => { const w = globalThis.aurumDebug.hub.windows[0]; w.tabList().find((t) => t.id === id).discard(); w.push(); }, sleeper.id);
   check('Schlafender Tab ist abgedunkelt', await waitFor(() => ui.evaluate((id) => document.querySelector(`#tabs .tab[data-tab="${id}"]`)?.classList.contains('is-sleeping'), sleeper.id)));
-  check('Tab-Info meldet Schlaf', (await ui.evaluate(async (id) => window.bolt.tabInfo(id), sleeper.id))?.sleeping === true);
+  check('Tab-Info meldet Schlaf', (await ui.evaluate(async (id) => window.aurum.tabInfo(id), sleeper.id))?.sleeping === true);
 
   await go(`${base}/lang`);
   await command('screenshot');
@@ -184,34 +184,34 @@ try {
   const activeBefore = (await shell()).active;
   await command('split');
   const bounds = await waitFor(() => app.evaluate(() => {
-    const w = globalThis.boltDebug.hub.windows[0];
+    const w = globalThis.aurumDebug.hub.windows[0];
     const visible = w.tabList().filter((t) => t.view && w.win.contentView.children.includes(t.view));
     return visible.length === 2 ? visible.map((t) => ({ id: t.id, ...t.view.getBounds() })).sort((a, b) => a.x - b.x) : null;
   }));
-  if (!bounds || bounds[0].width < 100) console.log('debug split', JSON.stringify(await app.evaluate(() => { const w = globalThis.boltDebug.hub.windows[0]; return { size: w.win.getContentSize(), cur: w.currentTab().id, split: w.split?.map((t) => t.id), collapsed: w.collapsed, narrow: w.narrow, dock: w.dock }; })));
+  if (!bounds || bounds[0].width < 100) console.log('debug split', JSON.stringify(await app.evaluate(() => { const w = globalThis.aurumDebug.hub.windows[0]; return { size: w.win.getContentSize(), cur: w.currentTab().id, split: w.split?.map((t) => t.id), collapsed: w.collapsed, narrow: w.narrow, dock: w.dock }; })));
   check('Geteilte Ansicht zeigt zwei Seiten nebeneinander', bounds && bounds[0].y === bounds[1].y && Math.abs(bounds[0].width - bounds[1].width) <= 1 && bounds[0].x + bounds[0].width < bounds[1].x, JSON.stringify(bounds));
   check('Beide Tabs sind als geteilt markiert', await waitFor(async () => (await ui.$$('#tabs .tab.in-split')).length === 2));
   const splitIds = bounds ? bounds.map((b) => b.id) : [];
   const activeNow = (await shell()).active;
   const otherPane = splitIds.find((id) => id !== activeNow);
-  await app.evaluate((_e, id) => { const wc = globalThis.boltDebug.hub.windows[0].tabList().find((t) => t.id === id).contents; wc.sendInputEvent({ type: 'mouseDown', x: 40, y: 40, button: 'left', clickCount: 1 }); wc.sendInputEvent({ type: 'mouseUp', x: 40, y: 40, button: 'left', clickCount: 1 }); }, otherPane);
+  await app.evaluate((_e, id) => { const wc = globalThis.aurumDebug.hub.windows[0].tabList().find((t) => t.id === id).contents; wc.sendInputEvent({ type: 'mouseDown', x: 40, y: 40, button: 'left', clickCount: 1 }); wc.sendInputEvent({ type: 'mouseUp', x: 40, y: 40, button: 'left', clickCount: 1 }); }, otherPane);
   check('Klick in die andere Seite macht sie aktiv', await waitFor(async () => (await shell()).active === otherPane));
-  const paneBounds = await app.evaluate((_e, id) => globalThis.boltDebug.hub.windows[0].tabList().find((t) => t.id === id).view.getBounds(), otherPane);
+  const paneBounds = await app.evaluate((_e, id) => globalThis.aurumDebug.hub.windows[0].tabList().find((t) => t.id === id).view.getBounds(), otherPane);
   check('Goldene Leiste markiert die aktive Seite', await waitFor(() => ui.evaluate((b) => { const bar = document.getElementById('split-bar'); const r = bar.getBoundingClientRect(); return !bar.hidden && Math.abs(r.left - b.x) < 2 && Math.abs(r.width - b.width) < 2 && r.bottom <= b.y; }, paneBounds)), JSON.stringify(paneBounds));
   check('Adressleiste folgt der aktiven Seite', await waitFor(async () => (await ui.inputValue('#address')) !== ''));
   const outsider = (await shell()).tabs.find((t) => !splitIds.includes(t.id));
-  await ui.evaluate((id) => window.bolt.activateTab(id), outsider.id);
+  await ui.evaluate((id) => window.aurum.activateTab(id), outsider.id);
   const single = await waitFor(() => app.evaluate(() => {
-    const w = globalThis.boltDebug.hub.windows[0];
+    const w = globalThis.aurumDebug.hub.windows[0];
     const n = w.tabList().filter((t) => t.view && w.win.contentView.children.includes(t.view)).length;
     return n === 1 ? n : null;
   }));
   check('Wechsel zu anderem Tab zeigt nur diesen', single === 1);
-  await ui.evaluate((id) => window.bolt.activateTab(id), splitIds[0]);
-  check('Zurueck zeigt die geteilte Ansicht wieder', await waitFor(() => app.evaluate(() => { const w = globalThis.boltDebug.hub.windows[0]; return w.tabList().filter((t) => t.view && w.win.contentView.children.includes(t.view)).length === 2; })));
+  await ui.evaluate((id) => window.aurum.activateTab(id), splitIds[0]);
+  check('Zurueck zeigt die geteilte Ansicht wieder', await waitFor(() => app.evaluate(() => { const w = globalThis.aurumDebug.hub.windows[0]; return w.tabList().filter((t) => t.view && w.win.contentView.children.includes(t.view)).length === 2; })));
   await command('unsplit');
   check('Markierung verschwindet nach dem Beenden', await waitFor(() => ui.isHidden('#split-bar')));
-  check('Geteilte Ansicht beenden', await waitFor(() => app.evaluate(() => { const w = globalThis.boltDebug.hub.windows[0]; return w.tabList().filter((t) => t.view && w.win.contentView.children.includes(t.view)).length === 1; })));
+  check('Geteilte Ansicht beenden', await waitFor(() => app.evaluate(() => { const w = globalThis.aurumDebug.hub.windows[0]; return w.tabList().filter((t) => t.view && w.win.contentView.children.includes(t.view)).length === 1; })));
   void activeBefore;
 
   await go(`${base}/medien`);
@@ -240,11 +240,11 @@ try {
 
   await keys('ui', [['keyDown', 'H', ['control']], ['keyUp', 'H', ['control']]]);
   check('Strg+H oeffnet Verlauf rechts angedockt', await waitFor(() => ui.evaluate(() => { const p = document.getElementById('panel'); return !p.hidden && p.classList.contains('is-docked') && p.getBoundingClientRect().right >= window.innerWidth - 1; })));
-  const docked = await waitFor(() => app.evaluate(() => { const w = globalThis.boltDebug.hub.windows[0]; const b = w.currentTab().view.getBounds(); const [cw] = w.win.getContentSize(); return cw - (b.x + b.width) >= 280 ? b : null; }));
+  const docked = await waitFor(() => app.evaluate(() => { const w = globalThis.aurumDebug.hub.windows[0]; const b = w.currentTab().view.getBounds(); const [cw] = w.win.getContentSize(); return cw - (b.x + b.width) >= 280 ? b : null; }));
   check('Seite macht Platz fuer das Panel', !!docked);
   await ui.screenshot({ path: join(outDir, 'verlauf-rechts.png') }).catch(() => {});
   await ui.keyboard.press('Escape');
-  check('Esc schliesst das Panel und gibt Platz frei', await waitFor(() => app.evaluate(() => { const w = globalThis.boltDebug.hub.windows[0]; const b = w.currentTab().view.getBounds(); const [cw] = w.win.getContentSize(); return cw - (b.x + b.width) < 4; })));
+  check('Esc schliesst das Panel und gibt Platz frei', await waitFor(() => app.evaluate(() => { const w = globalThis.aurumDebug.hub.windows[0]; const b = w.currentTab().view.getBounds(); const [cw] = w.win.getContentSize(); return cw - (b.x + b.width) < 4; })));
 
   await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(760, 700));
   check('Schmales Fenster klappt die Seitenleiste automatisch ein', await waitFor(() => ui.evaluate(() => document.body.classList.contains('is-collapsed') && document.body.classList.contains('is-compact'))));
@@ -255,8 +255,8 @@ try {
   await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1280, 800));
   check('Breites Fenster zeigt die Seitenleiste wieder', await waitFor(() => ui.evaluate(() => !document.body.classList.contains('is-collapsed'))));
 
-  await ui.evaluate(() => window.bolt.newTab());
-  const start = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/start.html') && p.url() !== ''), 8000);
+  await ui.evaluate(() => window.aurum.newTab());
+  const start = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/start.html') && p.url() !== ''), 8000);
   await start.waitForSelector('#start-input');
   await start.fill('#start-input', 'seite');
   check('Startseite zeigt Vorschlaege aus dem Verlauf', await waitFor(async () => (await start.textContent('#start-suggest'))?.includes('127.0.0.1')));
@@ -278,7 +278,7 @@ try {
   await ui.click('#address');
   await ui.fill('#address', `${base}/zoom`);
   await ui.press('#address', 'Enter');
-  check('Gespeicherter Zoom gilt nach Neustart', await waitFor(() => app.evaluate(() => Math.round(globalThis.boltDebug.hub.windows[0].currentTab().contents.getZoomFactor() * 100) === 125), 8000));
+  check('Gespeicherter Zoom gilt nach Neustart', await waitFor(() => app.evaluate(() => Math.round(globalThis.aurumDebug.hub.windows[0].currentTab().contents.getZoomFactor() * 100) === 125), 8000));
 } catch (err) {
   check('Lauf ohne Abbruch', false, err.stack ?? err.message);
 } finally {

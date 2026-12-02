@@ -4,10 +4,12 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { OLD_PRIVATE_PREFIX } from './legacy';
 
-const PREFIX = 'bolt-private-';
+const PREFIX = 'aurum-private-';
+const PREFIXES = [PREFIX, OLD_PRIVATE_PREFIX];
 
-export const isPrivate = process.argv.includes('--bolt-private');
+export const isPrivate = process.argv.includes('--aurum-private');
 
 function remove(dir: string): void {
   const doomed = `${dir}-weg`;
@@ -26,9 +28,9 @@ export function openPrivateWindow(settings: Record<string, unknown>, url?: strin
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ ...settings, restore: false, mcp: false }));
   writeFileSync(path.join(dir, 'passwords.json'), JSON.stringify({ version: 1, never: [], items: [], offer: false, fill: false }));
-  const passOn = !app.isPackaged ? process.argv.filter((arg) => arg === '--bolt-test-offscreen') : [];
+  const passOn = !app.isPackaged ? process.argv.filter((arg) => arg === '--aurum-test-offscreen') : [];
   const start = url && /^https?:\/\//i.test(url) ? [url] : [];
-  const args = [...(app.isPackaged ? [] : [app.getAppPath()]), `--user-data-dir=${dir}`, '--bolt-private', ...passOn, ...start];
+  const args = [...(app.isPackaged ? [] : [app.getAppPath()]), `--user-data-dir=${dir}`, '--aurum-private', ...passOn, ...start];
   const child = spawn(process.execPath, args, { detached: true, stdio: 'ignore' });
   child.on('exit', () => setTimeout(() => remove(dir), 1500));
   child.unref();
@@ -43,8 +45,9 @@ export function sweepPrivate(): void {
     return;
   }
   for (const name of names) {
-    if (name.startsWith(PREFIX)) remove(path.join(os.tmpdir(), name.replace(/-weg$/, '')));
-    if (name.startsWith(PREFIX) && name.endsWith('-weg')) {
+    const ours = PREFIXES.some((prefix) => name.startsWith(prefix));
+    if (ours) remove(path.join(os.tmpdir(), name.replace(/-weg$/, '')));
+    if (ours && name.endsWith('-weg')) {
       try {
         rmSync(path.join(os.tmpdir(), name), { recursive: true, force: true });
       } catch {}

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-mcp-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-mcp-'));
 const profile = join(work, 'p');
 mkdirSync(outDir, { recursive: true });
 
@@ -51,13 +51,13 @@ const server = createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const page = `http://127.0.0.1:${server.address().port}/`;
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen', '--bolt-mcp-test'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen', '--aurum-mcp-test'], cwd: root, colorScheme: null });
 const mcpFile = join(profile, 'mcp.json');
 let client;
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
-  check('Bolt legt Verbindungsdatei an', await waitFor(() => existsSync(mcpFile), 6000));
+  check('Aurum legt Verbindungsdatei an', await waitFor(() => existsSync(mcpFile), 6000));
 
   const bad = await new Promise((resolve) => {
     const info = JSON.parse(readFileSync(mcpFile, 'utf8'));
@@ -69,7 +69,7 @@ try {
   });
   check('Falsches Passwort wird abgewiesen', bad === '', bad);
 
-  client = new Client({ name: 'bolt-test', version: '1.0.0' });
+  client = new Client({ name: 'aurum-test', version: '1.0.0' });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(root, 'dist', 'mcp', 'aurum-mcp.mjs')], env: { ...process.env, AURUM_MCP_FILE: mcpFile }, cwd: root }));
   const tools = (await client.listTools()).tools.map((t) => t.name).sort();
   check('Zehn Werkzeuge angeboten', tools.join(',') === 'aurum_act,aurum_eval,aurum_fetch,aurum_open,aurum_read,aurum_screenshot,aurum_tab,aurum_tabs,aurum_window,aurum_windows', tools.join(','));
@@ -119,7 +119,7 @@ try {
   const shot = await timed('aurum_screenshot', { max_width: 960 });
   const image = shot.content.find((c) => c.type === 'image');
   check('aurum_screenshot liefert ein Bild', image && image.data.length > 2000, JSON.stringify(shot.content.map((c) => c.type)));
-  const tabIds = (await app.evaluate(() => globalThis.boltDebug.hub.windows.flatMap((w) => w.tabList().map((t) => t.id))));
+  const tabIds = (await app.evaluate(() => globalThis.aurumDebug.hub.windows.flatMap((w) => w.tabList().map((t) => t.id))));
   const started = Date.now();
   const many = await Promise.all([...tabIds, ...tabIds, ...tabIds].slice(0, 6).map((tab) => client.callTool({ name: 'aurum_screenshot', arguments: { tab, max_width: 480 } }).catch((error) => ({ isError: true, content: [{ type: 'text', text: String(error) }] }))));
   check('Parallele Bildschirmfotos kommen alle an', many.every((r) => !r.isError && r.content.some((c) => c.type === 'image')) && Date.now() - started < 20000, JSON.stringify(many.map((r) => r.isError)) + ' ' + (Date.now() - started));
@@ -188,7 +188,7 @@ try {
 
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
-  const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/settings.html')), 8000);
+  const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')), 8000);
   await settings.click('#mcp');
   check('Ausschalten trennt und loescht die Verbindungsdatei', await waitFor(async () => !existsSync(mcpFile) && !(await ui.isVisible('#remote')), 4000));
   const after = await client.callTool({ name: 'aurum_tabs', arguments: {} });

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-export const READER_URL = 'app://bolt/pages/reader.html';
+export const READER_URL = 'app://aurum/pages/reader.html';
 const WORLD = 1201;
 const MAX_ARTICLES = 40;
 const MAX_HTML = 4 * 1024 * 1024;

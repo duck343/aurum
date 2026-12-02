@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
-const work = mkdtempSync(join(tmpdir(), 'bolt-lang-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-lang-'));
 const profile = join(work, 'p');
 mkdirSync(outDir, { recursive: true });
 const checks = [];
@@ -44,14 +44,14 @@ const server = createServer((req, res) => {
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
-const launch = (extra = []) => electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen', ...extra], cwd: root, colorScheme: null });
+const launch = (extra = []) => electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen', ...extra], cwd: root, colorScheme: null });
 const uiOf = async (app) => {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   return ui;
 };
 
-let app = await launch(['--bolt-lang=en']);
+let app = await launch(['--aurum-lang=en']);
 try {
   let ui = await uiOf(app);
   check('Englisch: Adressleiste', (await ui.getAttribute('#address', 'placeholder')) === 'Search or enter address');
@@ -60,12 +60,12 @@ try {
   check('Englisch: html lang', (await ui.getAttribute('html', 'lang')) === 'en');
   const menu = await ui.$$eval('#app-menu [role="menuitem"]', (nodes) => nodes.map((n) => n.textContent.trim()));
   check('Englisch: Menue', menu.includes('New windowCtrl+N') && menu.includes('Reader viewF9') && menu.includes('Settings'), JSON.stringify(menu));
-  const start = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/start.html')));
+  const start = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/start.html')));
   check('Englisch: Startseite', (await start.getAttribute('#start-input', 'placeholder')) === 'Search the web');
   check('Startseite ohne Hinweis zu Strg+L', !(await start.$('#start-hint')) && !(await start.textContent('body')).includes('Strg+L') && !(await start.textContent('body')).includes('Ctrl+L'));
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
-  const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://bolt/pages/settings.html')));
+  const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
   await settings.waitForSelector('#lang-system');
   check('Englisch: Einstellungen', (await settings.textContent('body')).includes('General') && (await settings.textContent('body')).includes('Language'));
   check('Neustart-Hinweis anfangs verborgen', await settings.isHidden('#lang-restart'));
@@ -75,7 +75,7 @@ try {
   for (const theme of ['dark']) {
     await app.evaluate(({ nativeTheme }, t) => { nativeTheme.themeSource = t; }, theme);
     await sleep(250);
-    const png = await app.evaluate(async ({ webContents }) => (await webContents.getAllWebContents().find((w) => w.getURL().startsWith('app://bolt/pages/settings.html')).capturePage()).toPNG().toString('base64'));
+    const png = await app.evaluate(async ({ webContents }) => (await webContents.getAllWebContents().find((w) => w.getURL().startsWith('app://aurum/pages/settings.html')).capturePage()).toPNG().toString('base64'));
     writeFileSync(join(outDir, `settings-language-${theme}.png`), Buffer.from(png, 'base64'));
   }
   await app.close();
@@ -103,13 +103,13 @@ try {
   check('Klick laedt die Seite ueber Google Uebersetzer', !!went, String(went));
 
   const grouped = await app.evaluate(() => {
-    const w = globalThis.boltDebug.hub.windows[0];
+    const w = globalThis.aurumDebug.hub.windows[0];
     const tabs = w.tabList();
     const id = w.newGroup(tabs[0], true);
     w.groupAction('rename', id, 'Arbeit');
     return id;
   });
-  await ui.evaluate(() => window.bolt.newTab());
+  await ui.evaluate(() => window.aurum.newTab());
   await sleep(300);
   await ui.click('#tabs .group');
   check('Zugeklappte Gruppe zeigt Namen und Anzahl', await waitFor(async () => (await ui.isVisible('#tabs .group .group-name')) && (await ui.textContent('#tabs .group .group-name')) === 'Arbeit' && (await ui.textContent('#tabs .group .group-count')) === '1'));

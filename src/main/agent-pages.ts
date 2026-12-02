@@ -197,7 +197,7 @@ export class AgentPages {
           out.error = `eval: ${error instanceof Error ? error.message : String(error)}`;
         }
       }
-      if (wc.getURL().startsWith('app://bolt/pages/')) out.error = out.error ?? 'Seite wurde von Aurum blockiert oder ist nicht erreichbar';
+      if (wc.getURL().startsWith('app://aurum/pages/')) out.error = out.error ?? 'Seite wurde von Aurum blockiert oder ist nicht erreichbar';
       out.ms = Date.now() - started;
       return out;
     } catch (error) {

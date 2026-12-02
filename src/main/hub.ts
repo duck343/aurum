@@ -7,6 +7,7 @@ import { automationHandlers } from './automation';
 import { ControlServer, type ControlStatus } from './control';
 import { defaultStatus, openDefaultsPage, registerSelf } from './default-browser';
 import { Downloads } from './downloads';
+import { currentUrls } from './legacy';
 import { START_URL, setEngine } from './navigation';
 import { PasswordVault } from './passwords';
 import type { ShieldRules } from './shield-rules';
@@ -93,7 +94,7 @@ export class Hub {
   restore = this.saved.restore !== false;
   language: LanguageChoice = this.saved.language === 'de' || this.saved.language === 'en' ? this.saved.language : 'system';
   readonly languageAtStart = this.language;
-  showWelcome = process.argv.includes('--aurum-welcome') || (!process.argv.includes('--bolt-test-offscreen') && ![SETTINGS_FILE, SESSION_FILE].some((name) => existsSync(path.join(app.getPath('userData'), name))));
+  showWelcome = process.argv.includes('--aurum-welcome') || (!process.argv.includes('--aurum-test-offscreen') && ![SETTINGS_FILE, SESSION_FILE].some((name) => existsSync(path.join(app.getPath('userData'), name))));
   sleep = this.saved.tabSleep === true;
   sleepMinutes = SLEEP_CHOICES.includes(this.saved.sleepMinutes ?? 0) ? this.saved.sleepMinutes! : 5;
   mcpStatus: ControlStatus = 'off';
@@ -293,7 +294,7 @@ export class Hub {
   }
 
   readSession(): WindowSnapshot[] {
-    const saved = readJson<SavedSession | null>(SESSION_FILE, null);
+    const saved = currentUrls(readJson<SavedSession | null>(SESSION_FILE, null));
     if (!saved) return [];
     if (saved.version === 2 && Array.isArray(saved.windows)) return saved.windows.filter((window) => window && Array.isArray(window.tabs));
     if (saved.version === 1 && Array.isArray(saved.tabs)) return [{ tabs: saved.tabs, active: saved.active ?? 0, collapsed: !!saved.collapsed, groups: [] }];

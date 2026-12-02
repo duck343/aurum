@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
 mkdirSync(outDir, { recursive: true });
-const work = mkdtempSync(join(tmpdir(), 'bolt-palette-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-palette-'));
 const checks = [];
 const check = (name, ok, detail = '') => {
   checks.push(!!ok);
@@ -35,7 +35,7 @@ const server = createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const site = `http://127.0.0.1:${server.address().port}/`;
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
 const keys = (code, modifiers) => app.evaluate(({ webContents }, [c, m]) => {
   const wc = webContents.getAllWebContents().find((w) => w.getURL().startsWith('http'));
   wc.sendInputEvent({ type: 'keyDown', keyCode: c, modifiers: m });
@@ -43,7 +43,7 @@ const keys = (code, modifiers) => app.evaluate(({ webContents }, [c, m]) => {
 }, [code, modifiers]);
 const activeTitle = (ui) => ui.$eval('#tabs .tab[aria-selected="true"]', (n) => n.textContent).catch(() => '');
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   const go = async (text) => { await ui.click('#address'); await ui.fill('#address', text); await ui.press('#address', 'Enter'); };
   for (const [i, name] of ['eins', 'zwei', 'drei'].entries()) {

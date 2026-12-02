@@ -734,7 +734,7 @@ function exposeSettings(): void {
       ipcRenderer.on(PAGE_CHANNEL.settingsChanged, (_event, state: SettingsState) => listener(state));
     },
   };
-  contextBridge.exposeInMainWorld('boltSettings', api);
+  contextBridge.exposeInMainWorld('aurumSettings', api);
 }
 
 function exposeStart(): void {
@@ -749,8 +749,8 @@ const extensionPage = location.protocol === 'chrome-extension:';
 if (process.isMainFrame && !extensionPage) {
   startPasswords();
   startBackground();
-  if (location.href.startsWith('app://bolt/pages/settings.html')) exposeSettings();
-  if (location.href.startsWith('app://bolt/pages/start.html')) exposeStart();
+  if (location.href.startsWith('app://aurum/pages/settings.html')) exposeSettings();
+  if (location.href.startsWith('app://aurum/pages/start.html')) exposeStart();
 }
 
 const PASSKEY_SCRIPT = "(()=>{try{const P=window.PublicKeyCredential;if(!P)return;const put=(o,k,v)=>Object.defineProperty(o,k,{value:v,writable:true,configurable:true,enumerable:true});if(typeof P.isConditionalMediationAvailable==='function')put(P,'isConditionalMediationAvailable',function isConditionalMediationAvailable(){return Promise.resolve(false)});const caps=P.getClientCapabilities;if(typeof caps==='function')put(P,'getClientCapabilities',function getClientCapabilities(){return caps.call(P).then((c)=>Object.assign({},c,{conditionalGet:false,conditionalCreate:false}))});const C=window.CredentialsContainer&&window.CredentialsContainer.prototype;if(!C)return;const get=C.get;put(C,'get',function(options){if(options&&options.mediation==='conditional'&&options.publicKey){const signal=options.signal;return new Promise((resolve,reject)=>{if(!signal)return;const stop=()=>reject(signal.reason);if(signal.aborted)stop();else signal.addEventListener('abort',stop,{once:true})})}return get.apply(this,arguments)})}catch(e){}})();";

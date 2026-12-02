@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'tests', 'e2e', 'out');
 mkdirSync(outDir, { recursive: true });
-const work = mkdtempSync(join(tmpdir(), 'bolt-perm-'));
+const work = mkdtempSync(join(tmpdir(), 'aurum-perm-'));
 const profile = join(work, 'p');
 const checks = [];
 const check = (name, ok, detail = '') => {
@@ -40,9 +40,9 @@ const site = `http://127.0.0.1:${server.address().port}/`;
 const stored = () => (existsSync(join(profile, 'site-permissions.json')) ? JSON.parse(readFileSync(join(profile, 'site-permissions.json'), 'utf8')) : {});
 const origin = site.slice(0, -1);
 
-const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--bolt-test-offscreen'], cwd: root, colorScheme: null });
+const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${profile}`, '--aurum-test-offscreen'], cwd: root, colorScheme: null });
 try {
-  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://bolt/index.html'), 15000);
+  const ui = await waitFor(() => app.windows().find((p) => p.url() === 'app://aurum/index.html'), 15000);
   await ui.waitForSelector('#address');
   await ui.click('#address');
   await ui.fill('#address', site);
@@ -51,7 +51,7 @@ try {
   await page.waitForLoadState('load');
   check('Ohne Entscheidung steht Mitteilungen auf "default"', (await page.evaluate(() => Notification.permission)) === 'default');
   await page.click('#notify');
-  check('Bolt fragt nach (statt still abzulehnen)', await waitFor(async () => (await ui.isVisible('#perm-pop')) && (await ui.textContent('#perm-title')).includes('Mitteilungen senden')), await ui.textContent('#perm-title').catch(() => ''));
+  check('Aurum fragt nach (statt still abzulehnen)', await waitFor(async () => (await ui.isVisible('#perm-pop')) && (await ui.textContent('#perm-title')).includes('Mitteilungen senden')), await ui.textContent('#perm-title').catch(() => ''));
   await ui.screenshot({ path: join(outDir, 'berechtigung-frage.png') }).catch(() => {});
   await ui.click('#perm-allow');
   check('Erlauben gibt die Berechtigung', await waitFor(async () => (await page.textContent('#out')) === 'notify:granted'), await page.textContent('#out'));

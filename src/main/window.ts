@@ -24,7 +24,7 @@ const TOOLBAR_HEIGHT = 44;
 const SIDEBAR_WIDTH = 248;
 const SIDEBAR_COLLAPSED = 56;
 const BOTTOM_INSET = 8;
-const UI_URL = 'app://bolt/index.html';
+const UI_URL = 'app://aurum/index.html';
 const BOUNDS_FILE = 'window.json';
 const WINDOW_OFFSET = 32;
 const SLEEP_BUSY_TABS = 8;
@@ -234,7 +234,7 @@ export class Shell implements HubWindow {
       this.forgetPrivateIfDone();
     });
     nativeTheme.on('updated', this.applyTheme);
-    const sleepOverride = !app.isPackaged ? Number(process.argv.find((arg) => arg.startsWith('--bolt-sleep-after='))?.split('=')[1]) || 0 : 0;
+    const sleepOverride = !app.isPackaged ? Number(process.argv.find((arg) => arg.startsWith('--aurum-sleep-after='))?.split('=')[1]) || 0 : 0;
     const sleeper = setInterval(() => this.sleepTabs(sleepOverride), sleepOverride ? Math.min(SLEEP_CHECK_MS, sleepOverride) : SLEEP_CHECK_MS);
     sleeper.unref();
     this.win.on('closed', () => clearInterval(sleeper));
@@ -1350,7 +1350,7 @@ export class Shell implements HubWindow {
   snapshot(): WindowSnapshot | null {
     if (!this.current || this.closing || this.win.isDestroyed()) return null;
     const tabs = this.tabs.filter((tab) => !tab.isEmptyStartPage && !tab.isPrivate);
-    // If the user closes Bolt on an empty page, restore the last real tab.
+    // If the user closes Aurum on an empty page, restore the last real tab.
     const target = this.current.isEmptyStartPage || this.current.isPrivate
       ? tabs.reduce<Tab | undefined>((latest, tab) => !latest || tab.lastActive > latest.lastActive ? tab : latest, undefined)
       : this.current;
@@ -1814,7 +1814,7 @@ export class Shell implements HubWindow {
 
   private fromUi(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
     const frame = event.senderFrame;
-    return !!frame && !this.ui.webContents.isDestroyed() && frame === this.ui.webContents.mainFrame && frame.url.startsWith('app://bolt/');
+    return !!frame && !this.ui.webContents.isDestroyed() && frame === this.ui.webContents.mainFrame && frame.url.startsWith('app://aurum/');
   }
 
   private readonly handlers: Array<[string, (...args: unknown[]) => void]> = [
