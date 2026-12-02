@@ -288,6 +288,9 @@ export const DE = {
   errorTitle: 'Seite nicht erreichbar',
   retry: 'Erneut versuchen',
   errorUnknown: 'Die Seite konnte nicht geladen werden.',
+  crashTitle: 'Seite abgestürzt',
+  crashText: 'Die Seite wurde unerwartet beendet. Deine anderen Tabs laufen weiter.',
+  crashMemoryText: 'Der Seite ist der Arbeitsspeicher ausgegangen. Deine anderen Tabs laufen weiter.',
   errors: {
     ERR_NAME_NOT_RESOLVED: 'Der Server wurde nicht gefunden. Prüfe, ob die Adresse richtig geschrieben ist.',
     ERR_INTERNET_DISCONNECTED: 'Keine Internetverbindung. Prüfe WLAN oder Netzwerkkabel.',

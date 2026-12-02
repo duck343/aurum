@@ -9,6 +9,7 @@ const GO_PREFIX = 'app://aurum/pages/go?';
 const ALLOW_PREFIX = 'app://aurum/pages/allow?';
 const PAGES_PREFIX = 'app://aurum/pages/';
 const ERR_ABORTED = -3;
+const CRASH_QUIET_MS = 10000;
 const MAX_SAVED_ENTRIES = 25;
 const BLANK = '#ffffff';
 const BRAVE_SEARCH_RESULTS = /^https:\/\/search\.brave\.com\/search(?:[?#]|$)/;
@@ -131,6 +132,7 @@ export class Tab {
   private favicon: string | null;
   private pending: { entries: NavigationEntry[]; index: number } | null;
   private failedUrl: string | null = null;
+  private crashedAt = 0;
   private loading = false;
   private documentReady = false;
   private typed = false;
@@ -305,6 +307,20 @@ export class Tab {
       const fallback = connection ? this.host.httpsFallback(validatedUrl) : null;
       this.failedUrl = fallback ?? validatedUrl;
       const query = new URLSearchParams({ code: String(code), reason: fallback ? 'AURUM_HTTPS' : description, url: this.failedUrl });
+      wc.loadURL(`${ERROR_URL}?${query.toString()}`).catch(() => {});
+    });
+    wc.on('render-process-gone', (_event, details) => {
+      if (details.reason === 'clean-exit' || wc.isDestroyed() || this.contents !== wc) return;
+      const repeated = Date.now() - this.crashedAt < CRASH_QUIET_MS;
+      this.crashedAt = Date.now();
+      const url = wc.getURL();
+      if (!url || url.startsWith(ERROR_URL)) return;
+      if (url.startsWith('app://')) {
+        if (!repeated) wc.reload();
+        return;
+      }
+      this.failedUrl = url;
+      const query = new URLSearchParams({ code: String(details.exitCode), reason: 'AURUM_CRASH', kind: details.reason, url });
       wc.loadURL(`${ERROR_URL}?${query.toString()}`).catch(() => {});
     });
     wc.on('will-frame-navigate', (event) => {

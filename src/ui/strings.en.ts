@@ -290,6 +290,9 @@ export const EN: typeof DE = {
   errorTitle: 'Page not reachable',
   retry: 'Try again',
   errorUnknown: 'The page could not be loaded.',
+  crashTitle: 'This page crashed',
+  crashText: 'The page stopped unexpectedly. Your other tabs keep running.',
+  crashMemoryText: 'The page ran out of memory. Your other tabs keep running.',
   errors: {
     ERR_NAME_NOT_RESOLVED: 'The server could not be found. Check that the address is spelled correctly.',
     ERR_INTERNET_DISCONNECTED: 'No internet connection. Check Wi-Fi or the network cable.',
