@@ -58,6 +58,8 @@ const ICONS = {
   book: '<path d="M2.25 3.4c2-.55 3.95-.3 5.75.9 1.8-1.2 3.75-1.45 5.75-.9v9.1c-2-.55-3.95-.3-5.75.9-1.8-1.2-3.75-1.45-5.75-.9z"/><path d="M8 4.3v9.1"/>',
   window: '<rect x="2" y="3" width="12" height="10" rx="1.75"/><path d="M2 6.25h12"/>',
   split: '<rect x="2" y="3" width="12" height="10" rx="1.75"/><path d="M8 3v10"/>',
+  windowPrivate: '<rect x="2" y="3" width="12" height="10" rx="1.75"/><path d="M2 6.25h12"/><circle cx="6" cy="9.7" r="1.25"/><circle cx="10" cy="9.7" r="1.25"/><path d="M7.25 9.6h1.5"/>',
+  zoom: '<circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3 3M5.25 7h3.5M7 5.25v3.5"/>',
   camera: '<path d="M2.5 5.5a1 1 0 0 1 1-1h1.75l1-1.5h3.5l1 1.5h1.75a1 1 0 0 1 1 1v6.25a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><circle cx="8" cy="8.5" r="2.25"/>',
   pip: '<rect x="1.75" y="3" width="12.5" height="10" rx="1.5"/><rect x="8" y="8" width="4.5" height="3.25" rx=".6"/>',
   music: '<path d="M6 12V3.75l7-1.5v8.25"/><circle cx="4.25" cy="12" r="1.75"/><circle cx="11.25" cy="10.5" r="1.75"/>',
@@ -519,7 +521,7 @@ function paletteActions(): PaletteItem[] {
     [S.actNewTab, 'plus', 'Strg+T', () => aurum.newTab()],
     [S.menuWindow, 'window', 'Strg+N', () => aurum.command('new-window')],
     [S.newPrivateTab, 'incognito', 'Strg+Umschalt+N', () => aurum.newPrivateTab()],
-    [S.menuPrivate, 'window', undefined, () => aurum.command('private')],
+    [S.menuPrivate, 'windowPrivate', undefined, () => aurum.command('private')],
     [S.actReopen, 'retry', 'Strg+Umschalt+T', () => aurum.command('reopen')],
     [S.bookmarks, 'bookmark', 'Strg+Umschalt+B', () => openPanel('bookmarks')],
     [S.history, 'clock', 'Strg+H', () => openPanel('history')],
@@ -532,7 +534,7 @@ function paletteActions(): PaletteItem[] {
     [S.menuSave, 'save', 'Strg+S', () => aurum.command('save')],
     [S.zoomIn, 'plus', 'Strg+Plus', () => aurum.command('zoom-in')],
     [S.zoomOut, 'minus', 'Strg+Minus', () => aurum.command('zoom-out')],
-    [S.zoomReset, 'search', 'Strg+0', () => aurum.command('zoom-reset')],
+    [S.zoomReset, 'zoom', 'Strg+0', () => aurum.command('zoom-reset')],
     [S.actSidebar, 'sidebar', 'Strg+B', () => aurum.setCollapsed(!(state?.collapsed ?? false))],
     [shieldsOn ? S.actShieldsOff : S.actShieldsOn, 'shield', undefined, () => aurum.setShields(!shieldsOn)],
     [S.menuDevtools, 'code', 'F12', () => aurum.command('devtools')],
@@ -651,7 +653,7 @@ const privateBadge = byId<HTMLSpanElement>('private-badge');
 privateBadge.textContent = S.privateBadge;
 privateBadge.title = S.privateHint;
 const menuZoomValue = byId<HTMLButtonElement>('menu-zoom-value');
-byId<HTMLSpanElement>('menu-zoom-label').append(icon('search'), make('span', '', S.zoomTitle));
+byId<HTMLSpanElement>('menu-zoom-label').append(icon('zoom'), make('span', '', S.zoomTitle));
 const menuZoomOut = byId<HTMLButtonElement>('menu-zoom-out');
 const menuZoomIn = byId<HTMLButtonElement>('menu-zoom-in');
 menuZoomOut.append(icon('minus'));
@@ -665,7 +667,7 @@ menuZoomValue.addEventListener('click', () => aurum.command('zoom-reset'));
 const menuCommands: Array<[string, IconName, string, string, MenuCommand]> = [
   ['menu-window', 'window', S.menuWindow, 'Strg+N', 'new-window'],
   ['menu-private-tab', 'incognito', S.newPrivateTab, 'Strg+Umschalt+N', 'private-tab'],
-  ['menu-private', 'window', S.menuPrivate, '', 'private'],
+  ['menu-private', 'windowPrivate', S.menuPrivate, '', 'private'],
   ['menu-reader', 'book', S.menuReader, 'F9', 'reader'],
   ['menu-split', 'split', S.splitView, '', 'split'],
   ['menu-screenshot', 'camera', S.screenshot, 'Strg+Umschalt+S', 'screenshot'],
