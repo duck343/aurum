@@ -2860,7 +2860,20 @@ findClose.addEventListener('click', () => {
 });
 
 aurum.onState(render);
+let typedAheadAt = 0;
+window.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.key.length !== 1) return;
+  if (document.activeElement && document.activeElement !== document.body) return;
+  if (!state || !state.active.url.startsWith('app://aurum/pages/start.html') || welcomeOpen || overlayOn) return;
+  closeFind();
+  if (!editing) input.value = '';
+  editing = true;
+  form.classList.remove('is-resting');
+  input.focus();
+  typedAheadAt = performance.now();
+}, true);
 aurum.onFocusAddress(() => {
+  if (document.activeElement === input && performance.now() - typedAheadAt < 500) return;
   closeFind();
   input.focus();
   editing = true;
