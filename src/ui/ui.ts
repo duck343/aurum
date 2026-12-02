@@ -2,7 +2,7 @@ import type { NoticeAction } from '../shared/types';
 import type { AurumApi, DownloadAction, ExtensionActionState, ExtensionItem, MenuCommand, DownloadState, FindResult, ListEntry, MediaTab, PanelKind, PasswordEntry, ShellState, SuggestionItem, Switcher, TabGroup, TabSummary } from '../shared/types';
 import type { ShieldKey } from '../shared/types';
 import { calculate } from '../shared/calc';
-import { ENGINES, QUICK_ENGINES, findEngine, keywordSearch } from '../shared/engines';
+import { ENGINES, QUICK_ENGINES, findEngine, keywordSearch, setCustomEngines } from '../shared/engines';
 import { LANG, LOCALE, S, keyName } from './strings';
 
 declare global {
@@ -1750,6 +1750,7 @@ function render(next: ShellState): void {
     setPeek(false);
   }
   body.classList.toggle('is-compact', next.compact);
+  setCustomEngines(next.customEngines);
   renderUpdate(next);
   splitBar.hidden = !next.splitBar;
   if (next.splitBar) {

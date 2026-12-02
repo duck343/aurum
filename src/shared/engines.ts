@@ -19,13 +19,51 @@ export const ENGINES: Engine[] = [
 
 export const QUICK_ENGINES = ['brave', 'duckduckgo', 'startpage', 'google'];
 
+export const MAX_CUSTOM_ENGINES = 20;
+let custom: Engine[] = [];
+
+export function setCustomEngines(list: Engine[]): void {
+  custom = list;
+}
+
+export function allEngines(): Engine[] {
+  return [...ENGINES, ...custom];
+}
+
+export function cleanEngine(input: unknown, taken: Engine[]): Engine | null {
+  if (!input || typeof input !== 'object') return null;
+  const raw = input as Record<string, unknown>;
+  const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 40) : '';
+  const url = typeof raw.url === 'string' ? raw.url.trim().slice(0, 500) : '';
+  const keyword = typeof raw.keyword === 'string' ? raw.keyword.trim().replace(/^@/, '').toLowerCase() : '';
+  if (!name || !/^[a-z0-9-]{1,16}$/.test(keyword) || url.split('%s').length !== 2) return null;
+  try {
+    const parsed = new URL(url.replace('%s', 'x'));
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+  } catch {
+    return null;
+  }
+  const id = `custom-${keyword}`;
+  if (taken.some((engine) => engine.keyword === keyword || engine.id === keyword || engine.id === id)) return null;
+  return { id, name, url, keyword, ai: false };
+}
+
+export function cleanEngines(input: unknown): Engine[] {
+  const list: Engine[] = [];
+  for (const item of Array.isArray(input) ? input.slice(0, MAX_CUSTOM_ENGINES * 2) : []) {
+    const engine = cleanEngine(item, [...ENGINES, ...list]);
+    if (engine && list.length < MAX_CUSTOM_ENGINES) list.push(engine);
+  }
+  return list;
+}
+
 export function findEngine(id: string | null | undefined): Engine | undefined {
-  return ENGINES.find((engine) => engine.id === id);
+  return allEngines().find((engine) => engine.id === id);
 }
 
 export function byKeyword(keyword: string): Engine | undefined {
   const wanted = keyword.toLowerCase();
-  return ENGINES.find((engine) => engine.keyword === wanted || engine.id === wanted);
+  return allEngines().find((engine) => engine.keyword === wanted || engine.id === wanted);
 }
 
 export function keywordSearch(text: string): { engine: Engine; query: string } | undefined {

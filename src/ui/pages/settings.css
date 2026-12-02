@@ -399,6 +399,15 @@ button.row:focus-visible {
   gap: 6px;
 }
 
+.engine-own {
+  padding: 0 8px 0 0;
+}
+
+.engine-own > .engine {
+  flex: 1;
+  min-width: 0;
+}
+
 .form {
   display: grid;
   grid-template-columns: 1fr 1fr;

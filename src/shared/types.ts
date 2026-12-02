@@ -201,6 +201,14 @@ export interface UpdateState {
   store: boolean;
 }
 
+export interface CustomEngine {
+  id: string;
+  name: string;
+  url: string;
+  keyword: string;
+  ai: boolean;
+}
+
 export interface ShellState {
   private: boolean;
   extensions: ExtensionItem[] | null;
@@ -225,6 +233,7 @@ export interface ShellState {
   downloadsUnseen: boolean;
   welcome: boolean;
   update: UpdateState;
+  customEngines: CustomEngine[];
 }
 
 export interface FindResult {
@@ -292,11 +301,12 @@ export interface SettingsState {
   extensions: ExtensionItem[] | null;
   mcpServer: string;
   update: UpdateState;
+  customEngines: CustomEngine[];
 }
 
 export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | 'spelling' | 'downloadDir' | 'downloadAsk' | 'autofill' | 'danger' | `shield.${ShieldKey}`;
 
-export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove';
+export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove' | 'engine-add' | 'engine-remove';
 
 export interface SettingsApi {
   get(): Promise<SettingsState | null>;

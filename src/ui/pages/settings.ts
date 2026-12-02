@@ -232,17 +232,84 @@ function search(): void {
   const list = card();
   list.setAttribute('role', 'radiogroup');
   list.setAttribute('aria-label', S.engineTitle);
-  for (const engine of ENGINES) {
+  const engineRow = (engine: { id: string; name: string; keyword: string }, removable: boolean): HTMLElement => {
     const row = make('button', 'row is-tight engine');
     row.type = 'button';
     row.dataset.id = engine.id;
     row.setAttribute('role', 'radio');
+    row.setAttribute('aria-checked', String(state?.engine === engine.id));
     row.append(make('span', 'mark'), textBox(engine.name), make('span', 'keyword', `@${engine.keyword}`));
     row.addEventListener('click', () => set('engine', engine.id));
-    updaters.push((next) => row.setAttribute('aria-checked', String(next.engine === engine.id)));
-    list.append(row);
+    if (!removable) return row;
+    const wrap = make('div', 'row is-tight engine-own');
+    const remove = make('button', 'icon-button');
+    remove.type = 'button';
+    remove.title = S.engineRemove;
+    remove.setAttribute('aria-label', S.engineRemove);
+    remove.dataset.action = 'remove';
+    remove.append(icon('trash'));
+    remove.addEventListener('click', () => void act('engine-remove', engine.id));
+    wrap.append(row, remove);
+    return wrap;
+  };
+  let engineKey = '';
+  updaters.push((next) => {
+    const key = JSON.stringify(next.customEngines);
+    if (key !== engineKey) {
+      engineKey = key;
+      list.replaceChildren(...ENGINES.map((engine) => engineRow(engine, false)), ...next.customEngines.map((engine) => engineRow(engine, true)));
+    }
+    for (const row of list.querySelectorAll<HTMLElement>('.engine')) row.setAttribute('aria-checked', String(next.engine === row.dataset.id));
+  });
+
+  const form = make('form', 'card form');
+  form.id = 'engine-form';
+  form.hidden = true;
+  form.noValidate = true;
+  const inputs: Record<string, HTMLInputElement> = {};
+  for (const [key, label, hint, wide] of [['name', S.engineName, '', false], ['keyword', S.engineKeyword, S.engineKeywordExample, false], ['url', S.engineUrl, S.engineUrlExample, true]] as const) {
+    const field = make('label', wide ? 'form-field is-wide' : 'form-field');
+    const input = make('input', 'text-input');
+    input.type = 'text';
+    input.name = key;
+    input.placeholder = hint;
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    field.append(make('span', '', label), input);
+    inputs[key] = input;
+    form.append(field);
   }
-  section('suche', S.setSearch, 'search', S.searchNote, list, make('p', 'section-note is-after', S.engineHint));
+  const error = make('p', 'form-error');
+  error.setAttribute('role', 'alert');
+  const actions = make('div', 'form-actions');
+  const cancel = make('button', 'button', S.afCancel);
+  cancel.type = 'button';
+  const save = make('button', 'button', S.afSave);
+  save.type = 'submit';
+  actions.append(cancel, save);
+  form.append(error, actions);
+  const close = () => {
+    form.hidden = true;
+    error.textContent = '';
+    for (const input of Object.values(inputs)) input.value = '';
+  };
+  cancel.addEventListener('click', close);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (await act('engine-add', JSON.stringify({ name: inputs.name!.value, url: inputs.url!.value, keyword: inputs.keyword!.value }))) close();
+    else error.textContent = S.engineInvalid;
+  });
+  const addRow = make('div', 'row');
+  const add = make('button', 'button', S.engineAdd);
+  add.type = 'button';
+  add.id = 'engine-add';
+  add.addEventListener('click', () => {
+    form.hidden = false;
+    inputs.name!.focus();
+    form.scrollIntoView({ block: 'nearest' });
+  });
+  addRow.append(make('div', 'row-text'), add);
+  section('suche', S.setSearch, 'search', S.searchNote, list, make('p', 'section-note is-after', S.engineHint), card(addRow), form);
 }
 
 function shield(): void {

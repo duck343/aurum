@@ -9,6 +9,7 @@ import { ControlServer, type ControlStatus } from './control';
 import { defaultStatus, openDefaultsPage, registerSelf } from './default-browser';
 import { Downloads } from './downloads';
 import { currentUrls } from './legacy';
+import { ENGINES, cleanEngine, cleanEngines, setCustomEngines, type Engine } from '../shared/engines';
 import { START_URL, setEngine } from './navigation';
 import { PasswordVault } from './passwords';
 import type { ShieldRules } from './shield-rules';
@@ -92,7 +93,8 @@ export class Hub {
   readonly closed: TabSnapshot[] = [];
   private readonly zoom = new Map<string, number>(Object.entries(readJson<Record<string, number>>(ZOOM_FILE, {})).filter(([, value]) => typeof value === 'number' && value >= 0.25 && value <= 5));
   readonly hiddenTiles = new Set<string>(readJson<{ hidden?: string[] }>(TILES_FILE, {}).hidden ?? []);
-  private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string; updates?: boolean; spelling?: boolean; downloadDir?: string; downloadAsk?: boolean; danger?: boolean }>(SETTINGS_FILE, {});
+  private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string; updates?: boolean; spelling?: boolean; downloadDir?: string; downloadAsk?: boolean; danger?: boolean; engines?: unknown }>(SETTINGS_FILE, {});
+  customEngines: Engine[] = this.loadEngines();
   engine = setEngine(this.saved.engine ?? 'brave');
   theme: ThemeChoice = this.saved.theme === 'light' || this.saved.theme === 'dark' ? this.saved.theme : 'system';
   restore = this.saved.restore !== false;
@@ -275,7 +277,31 @@ export class Hub {
   }
 
   saveSettings(): void {
-    writeJson(SETTINGS_FILE, { engine: this.engine, mcp: this.mcpStatus !== 'off', theme: this.theme, restore: this.restore, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, language: this.language, updates: this.updates, spelling: this.spelling, downloadDir: this.downloadDir, downloadAsk: this.downloadAsk, danger: this.danger });
+    writeJson(SETTINGS_FILE, { engine: this.engine, mcp: this.mcpStatus !== 'off', theme: this.theme, restore: this.restore, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, language: this.language, updates: this.updates, spelling: this.spelling, downloadDir: this.downloadDir, downloadAsk: this.downloadAsk, danger: this.danger, engines: this.customEngines.map(({ name, url, keyword }) => ({ name, url, keyword })) });
+  }
+
+  private loadEngines(): Engine[] {
+    const list = cleanEngines(this.saved.engines);
+    setCustomEngines(list);
+    return list;
+  }
+
+  addEngine(input: unknown): boolean {
+    const engine = cleanEngine(input, [...ENGINES, ...this.customEngines]);
+    if (!engine || this.customEngines.length >= 20) return false;
+    this.customEngines = [...this.customEngines, engine];
+    setCustomEngines(this.customEngines);
+    this.saveSettings();
+    return true;
+  }
+
+  removeEngine(id: string): boolean {
+    if (!this.customEngines.some((engine) => engine.id === id)) return false;
+    this.customEngines = this.customEngines.filter((engine) => engine.id !== id);
+    setCustomEngines(this.customEngines);
+    if (this.engine === id) this.engine = setEngine('brave');
+    this.saveSettings();
+    return true;
   }
 
   downloadsDir(): string {

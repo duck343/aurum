@@ -256,7 +256,7 @@ export class Shell implements HubWindow {
   }
 
   openPrivateWindow(url?: string): number | null {
-    return this.options.openPrivate({ engine: this.hub.engine, theme: this.hub.theme, sleep: this.hub.sleep, sleepMinutes: this.hub.sleepMinutes, language: this.hub.language, spelling: this.hub.spelling, downloadDir: this.hub.downloadDir, downloadAsk: this.hub.downloadAsk }, url);
+    return this.options.openPrivate({ engine: this.hub.engine, theme: this.hub.theme, sleep: this.hub.sleep, sleepMinutes: this.hub.sleepMinutes, language: this.hub.language, engines: this.hub.customEngines, spelling: this.hub.spelling, downloadDir: this.hub.downloadDir, downloadAsk: this.hub.downloadAsk }, url);
   }
 
   get isPrivate(): boolean {
@@ -952,6 +952,7 @@ export class Shell implements HubWindow {
       downloads: this.hub.downloads.list(),
       downloadsUnseen: this.hub.downloads.unseen,
       update: this.hub.updateState(),
+      customEngines: this.hub.customEngines,
     };
   }
 
@@ -1094,6 +1095,7 @@ export class Shell implements HubWindow {
       extensions: this.hub.extensions?.list() ?? null,
       mcpServer: mcpServerPath(),
       update: this.hub.updateState(),
+      customEngines: this.hub.customEngines,
     };
   }
 
@@ -1180,6 +1182,19 @@ export class Shell implements HubWindow {
         return (await shell.openPath(app.getPath('userData'))) === '';
       case 'open-downloads':
         return (await shell.openPath(this.hub.downloadsDir())) === '';
+      case 'engine-add': {
+        let parsed: unknown = null;
+        try {
+          parsed = JSON.parse(text);
+        } catch {}
+        if (!this.hub.addEngine(parsed)) return false;
+        this.hub.pushAll();
+        break;
+      }
+      case 'engine-remove':
+        if (!this.hub.removeEngine(text)) return false;
+        this.hub.pushAll();
+        break;
       case 'address-save':
       case 'card-save': {
         let parsed: unknown = null;

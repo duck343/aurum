@@ -6,7 +6,7 @@ import { AgentPages } from './agent-pages';
 import { DataStore } from './data';
 import { startDrm } from './drm';
 import { FaviconCache } from './favicons';
-import { ENGINES } from '../shared/engines';
+import { allEngines } from '../shared/engines';
 import { adoptDatabase, profileDir } from './legacy';
 import { isOpenable, resolveInput } from './navigation';
 import { Cosmetics } from './net/cosmetic';
@@ -142,12 +142,13 @@ if (!app.requestSingleInstanceLock()) {
       });
     });
     registerAppProtocol(uiSession, 'ui');
-    const engineHosts = new Set(ENGINES.map((engine) => new URL(engine.url.replace('%s', 'x')).hostname));
+    const engineHosts = (): Set<string> => new Set(allEngines().map((engine) => new URL(engine.url.replace('%s', 'x')).hostname));
     registerAppProtocol(pageSession, 'pages', {
       'pages/reader.json': async (url) => reader.get(url.searchParams.get('id')),
       'pages/top.json': async () => {
         if (!store) return [];
         const seen = new Set<string>();
+        const searchHosts = engineHosts();
         const tiles: Array<{ url: string; title: string; icon?: string | null }> = [];
         for (const row of await store.top(40)) {
           let host = '';
@@ -155,7 +156,7 @@ if (!app.requestSingleInstanceLock()) {
             const url = new URL(row.url);
             if (url.protocol !== 'https:' && url.protocol !== 'http:') continue;
             host = url.hostname.replace(/^www\./, '');
-            if (engineHosts.has(url.hostname)) continue;
+            if (searchHosts.has(url.hostname)) continue;
           } catch {
             continue;
           }
