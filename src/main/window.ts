@@ -947,6 +947,7 @@ export class Shell implements HubWindow {
       welcome: this.welcoming,
       downloads: this.hub.downloads.list(),
       downloadsUnseen: this.hub.downloads.unseen,
+      update: this.hub.updateState(),
     };
   }
 
@@ -1081,6 +1082,7 @@ export class Shell implements HubWindow {
       downloadsDir: app.getPath('downloads'),
       extensions: this.hub.extensions?.list() ?? null,
       mcpServer: mcpServerPath(),
+      update: this.hub.updateState(),
     };
   }
 
@@ -1101,6 +1103,9 @@ export class Shell implements HubWindow {
       this.hub.language = value;
     } else if (key === 'restore' && typeof value === 'boolean') {
       this.hub.restore = value;
+    } else if (key === 'updates' && typeof value === 'boolean') {
+      this.hub.updates = value;
+      this.hub.updater?.setAuto(value);
     } else if (key === 'sleep' && typeof value === 'boolean') {
       this.hub.sleep = value;
     } else if (key === 'sleepMinutes' && typeof value === 'number' && SLEEP_CHOICES.includes(value)) {
@@ -1152,6 +1157,11 @@ export class Shell implements HubWindow {
         return (await shell.openPath(app.getPath('userData'))) === '';
       case 'open-downloads':
         return (await shell.openPath(app.getPath('downloads'))) === '';
+      case 'update-check':
+        await this.hub.updater?.check(true);
+        break;
+      case 'update-install':
+        return (await this.hub.updater?.install()) ?? false;
       case 'refresh-about':
         void this.measureCache();
         break;
@@ -1415,6 +1425,7 @@ export class Shell implements HubWindow {
     else if (name === 'translate') this.current.toggleTranslate(isGerman() ? 'de' : 'en');
     else if (name === 'new-window') this.hub.openWindow();
     else if (name === 'private') this.openPrivateWindow();
+    else if (name === 'update') void this.hub.updater?.install();
     else if (name === 'private-tab') this.openPrivateTab();
     else if (name === 'undo-close') this.undoClose();
     else if (name === 'screenshot') void this.screenshot(false);

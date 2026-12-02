@@ -432,6 +432,9 @@ fn main() {
     }
     if silent {
         let result = work(mode, &exe, payload.as_ref(), &dir, system, |_| {});
+        if result.is_ok() && mode == Mode::Install && args.iter().any(|arg| arg == "--launch") {
+            let _ = Command::new(dir.join(system::APP_EXE)).current_dir(&dir).creation_flags(DETACHED).spawn();
+        }
         if temp_copy {
             remove_self_later(&exe);
         }

@@ -600,6 +600,37 @@ function about(): void {
   refresh.addEventListener('click', () => void act('refresh-about', ''));
   memoryRow.append(memoryText, refresh);
 
+  const updateRow = make('div', 'row');
+  const updateText = textBox(S.updateTitle, ' ');
+  const updateHint = updateText.lastElementChild as HTMLElement;
+  updateHint.id = 'update-status';
+  const updateButton = make('button', 'button', S.updateCheck);
+  updateButton.type = 'button';
+  updateButton.id = 'update-button';
+  let updateAction: SettingsAction = 'update-check';
+  updateButton.addEventListener('click', () => void act(updateAction, ''));
+  updateRow.append(updateText, updateButton);
+  const autoRow = switchRow('updates', S.updateAutoTitle, S.updateAutoHint, 'updates', (next) => next.update.auto);
+  updaters.push((next) => {
+    const update = next.update;
+    const texts: Record<typeof update.phase, string> = {
+      off: update.store ? S.updateStore : S.updateOff,
+      idle: S.updateIdle,
+      checking: S.updateChecking,
+      current: S.updateCurrent,
+      available: S.updateAvailable(update.version ?? ''),
+      downloading: S.updateDownloading(Math.round(update.progress * 100)),
+      installing: S.updateInstalling,
+      failed: S.updateFailed,
+    };
+    updateHint.textContent = texts[update.phase];
+    updateButton.hidden = update.phase === 'off';
+    autoRow.hidden = update.phase === 'off';
+    updateAction = update.phase === 'available' ? 'update-install' : 'update-check';
+    updateButton.textContent = update.phase !== 'available' ? S.updateCheck : update.installable ? S.updateInstall : S.updatePage;
+    updateButton.disabled = update.phase === 'checking' || update.phase === 'downloading' || update.phase === 'installing';
+  });
+
   const folder = (title: string, action: SettingsAction, read: (next: SettingsState) => string): HTMLDivElement => {
     const row = make('div', 'row');
     const info = textBox(title, ' ');
@@ -620,7 +651,7 @@ function about(): void {
     memoryTitle.textContent = S.aboutMemory(next.memoryMB, next.processes);
     memoryHint.textContent = S.aboutTabs(next.tabs, next.sleepingTabs);
   });
-  section('ueber', S.setAbout, 'info', null, card(box, memoryRow, folder(S.aboutProfile, 'open-profile', (next) => next.profileDir), folder(S.aboutDownloads, 'open-downloads', (next) => next.downloadsDir)));
+  section('ueber', S.setAbout, 'info', null, card(box, updateRow, autoRow, memoryRow, folder(S.aboutProfile, 'open-profile', (next) => next.profileDir), folder(S.aboutDownloads, 'open-downloads', (next) => next.downloadsDir)));
 }
 
 function render(next: SettingsState): void {

@@ -163,6 +163,17 @@ export interface ExtensionActionState {
   actions: ExtensionAction[];
 }
 
+export type UpdatePhase = 'off' | 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'installing' | 'failed';
+
+export interface UpdateState {
+  phase: UpdatePhase;
+  version: string | null;
+  installable: boolean;
+  progress: number;
+  auto: boolean;
+  store: boolean;
+}
+
 export interface ShellState {
   private: boolean;
   extensions: ExtensionItem[] | null;
@@ -186,6 +197,7 @@ export interface ShellState {
   downloads: DownloadState[];
   downloadsUnseen: boolean;
   welcome: boolean;
+  update: UpdateState;
 }
 
 export interface FindResult {
@@ -245,11 +257,12 @@ export interface SettingsState {
   downloadsDir: string;
   extensions: ExtensionItem[] | null;
   mcpServer: string;
+  update: UpdateState;
 }
 
-export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | `shield.${ShieldKey}`;
+export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | `shield.${ShieldKey}`;
 
-export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text';
+export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install';
 
 export interface SettingsApi {
   get(): Promise<SettingsState | null>;
@@ -332,7 +345,7 @@ export interface AurumApi {
 
 export type NoticeAction = 'undo-close';
 
-export type MenuCommand = 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'find' | 'print' | 'save' | 'devtools' | 'private' | 'reopen' | 'palette' | 'new-window' | 'reader' | 'translate' | 'screenshot' | 'screenshot-full' | 'split' | 'unsplit' | 'dedupe' | 'pip' | 'close-idle' | 'group-site' | 'theme-dark' | 'theme-light' | 'theme-system' | 'copy-url' | 'copy-markdown' | 'downloads-folder' | 'welcome' | 'private-tab' | 'undo-close';
+export type MenuCommand = 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'find' | 'print' | 'save' | 'devtools' | 'private' | 'reopen' | 'palette' | 'new-window' | 'reader' | 'translate' | 'screenshot' | 'screenshot-full' | 'split' | 'unsplit' | 'dedupe' | 'pip' | 'close-idle' | 'group-site' | 'theme-dark' | 'theme-light' | 'theme-system' | 'copy-url' | 'copy-markdown' | 'downloads-folder' | 'welcome' | 'private-tab' | 'undo-close' | 'update';
 
 export const CHANNEL = {
   navigate: 'ui:navigate',

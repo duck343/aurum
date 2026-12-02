@@ -1113,7 +1113,8 @@ svg {
   outline: none;
 }
 
-:is(#menu-toggle, #downloads-button, .menu-action).has-news::after {
+:is(#menu-toggle, #downloads-button, .menu-action).has-news::after,
+#menu-toggle.has-update::after {
   content: "";
   position: absolute;
   top: 7px;
@@ -1122,6 +1123,10 @@ svg {
   height: 6px;
   border-radius: 50%;
   background: var(--progress);
+}
+
+.menu-update svg {
+  color: var(--progress);
 }
 
 .menu-action.has-news::after {

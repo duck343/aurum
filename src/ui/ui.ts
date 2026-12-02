@@ -1728,6 +1728,7 @@ function render(next: ShellState): void {
     setPeek(false);
   }
   body.classList.toggle('is-compact', next.compact);
+  renderUpdate(next);
   splitBar.hidden = !next.splitBar;
   if (next.splitBar) {
     splitBar.style.left = `${next.splitBar.x}px`;
@@ -2345,6 +2346,42 @@ function openFind(): void {
   findInput.focus();
   findInput.select();
   if (findInput.value) aurum.find(findInput.value, true, false);
+}
+
+let updateItem: HTMLButtonElement | null = null;
+let updateRule: HTMLDivElement | null = null;
+
+function renderUpdate(next: ShellState): void {
+  const update = next.update;
+  const shown = update.phase === 'available' || update.phase === 'downloading' || update.phase === 'installing';
+  menuToggle.classList.toggle('has-update', shown);
+  if (!shown) {
+    updateItem?.remove();
+    updateRule?.remove();
+    updateItem = null;
+    updateRule = null;
+    return;
+  }
+  if (!updateItem) {
+    updateItem = make('button', 'menu-action menu-update');
+    updateItem.type = 'button';
+    updateItem.id = 'menu-update';
+    updateItem.tabIndex = -1;
+    updateItem.setAttribute('role', 'menuitem');
+    updateItem.append(icon('download'), make('span', ''));
+    updateItem.addEventListener('click', () => {
+      setMenuOpen(false);
+      aurum.command('update');
+    });
+    updateRule = make('div', 'menu-rule');
+    updateRule.setAttribute('role', 'separator');
+    appMenu.prepend(updateItem, updateRule);
+  }
+  const version = update.version ?? '';
+  const text = update.phase === 'downloading' ? S.updateDownloading(Math.round(update.progress * 100)) : update.phase === 'installing' ? S.updateInstalling : update.installable ? S.updateMenu(version) : S.updateMenuPage(version);
+  const span = updateItem.lastElementChild as HTMLElement;
+  if (span.textContent !== text) span.textContent = text;
+  updateItem.disabled = update.phase !== 'available';
 }
 
 function setMenuOpen(open: boolean): void {

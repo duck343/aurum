@@ -19,6 +19,7 @@ import { registerAppProtocol } from './protocol';
 import { shareMcpServer, storeBuild } from './store-mode';
 import { reader } from './reader';
 import { ShieldRules } from './shield-rules';
+import { Updater } from './updater';
 import { SitePermissions } from './site-permissions';
 import { readJson } from './store';
 import type { Extensions as ExtensionService, ExtensionHost } from './extensions';
@@ -221,6 +222,17 @@ if (!app.requestSingleInstanceLock()) {
     let painted = false;
     hub = new Hub(pageSession, shieldRules, !isPrivate && !app.isPackaged && process.argv.includes('--aurum-mcp-test'));
     if (privateSession !== pageSession) hub.downloads.watch(privateSession, true);
+    const updateFeed = !app.isPackaged ? option('aurum-update-feed') : null;
+    hub.updater = new Updater({
+      supported: !isPrivate && process.platform === 'win32' && (updateFeed !== null || (app.isPackaged && !storeBuild)),
+      store: storeBuild,
+      auto: hub.updates,
+      feed: updateFeed ?? undefined,
+      run: updateFeed ? (file, args) => void writeFile(path.join(app.getPath('userData'), 'update-run.json'), JSON.stringify({ file, args })).catch(() => {}) : undefined,
+      open: (url) => hub?.focused()?.open(url),
+      onChange: () => hub?.pushAll(),
+    });
+    hub.updater.start();
     if (!isPrivate) hub.agent = new AgentPages(pageSession, dispatcher);
     const offscreen = !app.isPackaged && process.argv.includes('--aurum-test-offscreen');
     const common = {

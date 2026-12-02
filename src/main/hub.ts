@@ -1,7 +1,7 @@
 import { app, type BaseWindow, type Session, type WebContents } from 'electron';
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { LanguageChoice, SettingsState, TabGroup, ThemeChoice } from '../shared/types';
+import type { LanguageChoice, SettingsState, TabGroup, ThemeChoice, UpdateState } from '../shared/types';
 import type { AgentPages } from './agent-pages';
 import { automationHandlers } from './automation';
 import { ControlServer, type ControlStatus } from './control';
@@ -14,6 +14,7 @@ import type { ShieldRules } from './shield-rules';
 import { readJson, writeJson } from './store';
 import type { Extensions } from './extensions';
 import type { Tab, TabSnapshot } from './tabs';
+import type { Updater } from './updater';
 
 const SESSION_FILE = 'session.json';
 const ZOOM_FILE = 'zoom.json';
@@ -88,10 +89,12 @@ export class Hub {
   readonly closed: TabSnapshot[] = [];
   private readonly zoom = new Map<string, number>(Object.entries(readJson<Record<string, number>>(ZOOM_FILE, {})).filter(([, value]) => typeof value === 'number' && value >= 0.25 && value <= 5));
   readonly hiddenTiles = new Set<string>(readJson<{ hidden?: string[] }>(TILES_FILE, {}).hidden ?? []);
-  private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string }>(SETTINGS_FILE, {});
+  private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string; updates?: boolean }>(SETTINGS_FILE, {});
   engine = setEngine(this.saved.engine ?? 'brave');
   theme: ThemeChoice = this.saved.theme === 'light' || this.saved.theme === 'dark' ? this.saved.theme : 'system';
   restore = this.saved.restore !== false;
+  updates = this.saved.updates !== false;
+  updater: Updater | null = null;
   language: LanguageChoice = this.saved.language === 'de' || this.saved.language === 'en' ? this.saved.language : 'system';
   readonly languageAtStart = this.language;
   showWelcome = process.argv.includes('--aurum-welcome') || (!process.argv.includes('--aurum-test-offscreen') && ![SETTINGS_FILE, SESSION_FILE].some((name) => existsSync(path.join(app.getPath('userData'), name))));
@@ -263,7 +266,11 @@ export class Hub {
   }
 
   saveSettings(): void {
-    writeJson(SETTINGS_FILE, { engine: this.engine, mcp: this.mcpStatus !== 'off', theme: this.theme, restore: this.restore, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, language: this.language });
+    writeJson(SETTINGS_FILE, { engine: this.engine, mcp: this.mcpStatus !== 'off', theme: this.theme, restore: this.restore, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, language: this.language, updates: this.updates });
+  }
+
+  updateState(): UpdateState {
+    return this.updater?.state ?? { phase: 'off', version: null, installable: false, progress: 0, auto: this.updates, store: false };
   }
 
   zoomFor(url: string): number | null {
