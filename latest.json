@@ -1,0 +1,15 @@
+{
+  "version": "0.1.8",
+  "files": {
+    "arm64": {
+      "url": "https://github.com/duck343/aurum/releases/download/v0.1.8/Aurum-Setup-arm64.exe",
+      "sha256": "073667be596fc4f77b63189065d9bb081a3f0c2757cefdb4489a6a7069249163",
+      "size": 133424744
+    },
+    "x64": {
+      "url": "https://github.com/duck343/aurum/releases/download/v0.1.8/Aurum-Setup-x64.exe",
+      "sha256": "0a844e16c0ec5f92d66551dfab04923b4340dab9bfe2f731d30ec146c8b61060",
+      "size": 136257409
+    }
+  }
+}
