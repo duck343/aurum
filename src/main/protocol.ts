@@ -46,11 +46,12 @@ export function registerAppProtocol(ses: Session, scope: Scope, dynamic: Record<
         headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
       });
     }
-    const inPages = relative.startsWith('pages/');
-    if ((scope === 'ui') === inPages) return notFound();
     const file = path.normalize(path.join(base, relative));
     const type = TYPES[path.extname(file)];
     if (!type || !file.startsWith(base + path.sep)) return notFound();
+    relative = path.relative(base, file).split(path.sep).join('/');
+    const inPages = relative.startsWith('pages/');
+    if ((scope === 'ui') === inPages) return notFound();
     try {
       const data = await readFile(file);
       return new Response(new Uint8Array(data), {

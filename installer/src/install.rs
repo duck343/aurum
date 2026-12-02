@@ -62,6 +62,9 @@ fn dir_size(dir: &Path) -> u64 {
 
 pub fn install(exe: &Path, payload: &Payload, options: &Options, mut progress: impl FnMut(f32)) -> io::Result<()> {
     let target = &options.dir;
+    if target.is_dir() && !target.join(system::APP_EXE).exists() && fs::read_dir(target)?.next().is_some() {
+        return Err(io::Error::other("target folder is in use by something else"));
+    }
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }

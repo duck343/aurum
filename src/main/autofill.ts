@@ -3,10 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { PAGE_CHANNEL } from '../shared/page';
 import type { AutofillAddress, AutofillCard } from '../shared/types';
 import { loginOrigin } from './passwords';
+import { realInputWithin } from './real-input';
 import { readJson, writeJson } from './store';
 
 const FILE = 'autofill.json';
 const MAX_ENTRIES = 30;
+const INPUT_WINDOW_MS = 10000;
 const ADDRESS_KEYS = ['name', 'company', 'street', 'postal', 'city', 'country', 'email', 'phone'] as const;
 const LIMITS: Record<(typeof ADDRESS_KEYS)[number], number> = { name: 120, company: 120, street: 200, postal: 20, city: 120, country: 80, email: 200, phone: 40 };
 
@@ -78,7 +80,7 @@ export class Autofill {
     };
 
     ipcMain.handle(PAGE_CHANNEL.autofillList, (event, kind: unknown): AutofillSuggestion[] => {
-      if (event.sender.session !== this.session || !this.usable(kind) || !loginOrigin(event.senderFrame)) return [];
+      if (event.sender.session !== this.session || !this.usable(kind) || !loginOrigin(event.senderFrame) || !realInputWithin(event.sender.id, INPUT_WINDOW_MS)) return [];
       if (kind === 'card') {
         return this.cards().map((card) => ({ id: card.id, title: masked(card.last4), detail: [card.holder, expiry(card)].filter(Boolean).join(' · ') }));
       }
@@ -86,7 +88,7 @@ export class Autofill {
     });
 
     ipcMain.handle(PAGE_CHANNEL.autofillGet, (event, kind: unknown, id: unknown): AddressFields | CardFields | null => {
-      if (event.sender.session !== this.session || !this.usable(kind) || typeof id !== 'string' || !loginOrigin(event.senderFrame)) return null;
+      if (event.sender.session !== this.session || !this.usable(kind) || typeof id !== 'string' || !loginOrigin(event.senderFrame) || !realInputWithin(event.sender.id, INPUT_WINDOW_MS)) return null;
       const item = this.data.items.find((entry) => entry.id === id && entry.kind === kind);
       const fields = item ? this.reveal<AddressFields | CardFields>(item) : null;
       if (!item || !fields) return null;

@@ -5,7 +5,7 @@ import type { DownloadAction, DownloadPhase, DownloadState } from '../shared/typ
 import { adoptPart } from './legacy';
 import { readJson, writeJson, writeJsonNow } from './store';
 
-const NEVER_OPEN = new Set(['.exe', '.msi', '.msix', '.appx', '.bat', '.cmd', '.com', '.scr', '.pif', '.ps1', '.vbs', '.vbe', '.js', '.jse', '.wsf', '.wsh', '.hta', '.cpl', '.lnk', '.reg', '.jar', '.dll', '.iso', '.img', '.url']);
+const NEVER_OPEN = new Set(['.exe', '.msi', '.msix', '.appx', '.bat', '.cmd', '.com', '.scr', '.pif', '.ps1', '.vbs', '.vbe', '.js', '.jse', '.wsf', '.wsh', '.hta', '.cpl', '.lnk', '.reg', '.jar', '.dll', '.iso', '.img', '.url', '.appinstaller', '.appref-ms', '.application', '.msixbundle', '.appxbundle', '.msp', '.mst', '.chm', '.scf', '.search-ms', '.searchconnector-ms', '.library-ms', '.settingcontent-ms', '.vhd', '.vhdx', '.xll', '.msc', '.psm1', '.psd1', '.ps1xml', '.wsc', '.sct', '.inf', '.diagcab', '.jnlp', '.py', '.pyw', '.gadget', '.msh', '.vb', '.ws', '.website', '.theme', '.themepack']);
 const MAX_LISTED = 40;
 const FILE = 'downloads.json';
 const PUSH_MS = 250;
@@ -55,7 +55,7 @@ function uniquePath(directory: string, name: string): string {
   return candidate;
 }
 
-const openable = (file: string) => !NEVER_OPEN.has(path.extname(file).toLowerCase());
+const openable = (file: string) => !NEVER_OPEN.has(path.extname(file.replace(/[. ]+$/, '')).toLowerCase());
 const retryable = (url: string) => /^https?:/i.test(url);
 
 export interface DownloadTarget {

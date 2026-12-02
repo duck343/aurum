@@ -51,7 +51,7 @@ export async function registerSelf(exe: string): Promise<boolean> {
     await reg(['delete', key, '/f']);
   }
   const icon = `${exe},0`;
-  const open = `"${exe}" "%1"`;
+  const open = `"${exe}" -- "%1"`;
   const writes: Array<[string, string, string]> = [
     [`${CLASSES}\\${URL_CLASS}`, '', `${NAME} URL`],
     [`${CLASSES}\\${URL_CLASS}`, 'URL Protocol', ''],

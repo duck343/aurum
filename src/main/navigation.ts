@@ -60,7 +60,10 @@ export function describe(url: string, failedUrl: string | null): { displayUrl: s
   if (original) {
     return { displayUrl: original, host: hostOf(original), security: original.startsWith('https:') ? 'secure' : 'insecure' };
   }
-  if (url.startsWith('app://') || url === '' || url === 'about:blank') {
+  if (url === 'about:blank') {
+    return { displayUrl: url, host: '', security: 'internal' };
+  }
+  if (url.startsWith('app://') || url === '') {
     return { displayUrl: '', host: '', security: 'internal' };
   }
   if (url.startsWith('chrome-extension://')) {

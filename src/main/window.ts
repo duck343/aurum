@@ -2099,7 +2099,7 @@ export class Shell implements HubWindow {
     }],
     [CHANNEL.permissionAnswer, (id, choice) => {
       const wc = this.current.contents;
-      if (wc && typeof id === 'number' && (choice === 'allow' || choice === 'block' || choice === 'dismiss')) this.options.sites.answer(wc.id, id, choice);
+      if (wc && typeof id === 'number' && (choice === 'allow' || choice === 'block' || choice === 'dismiss')) this.options.sites.answer(wc.id, id, choice, !this.current.isPrivate);
     }],
     [CHANNEL.permissionReset, () => {
       this.options.sites.reset(this.current.pageUrl);

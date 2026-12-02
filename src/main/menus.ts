@@ -56,8 +56,10 @@ export function showPageMenu(window: BaseWindow, tab: Tab, params: ContextMenuPa
   const wc = tab.contents;
   if (!wc) return;
   const items: Array<MenuItemConstructorOptions | MenuItem> = [];
-  const link = params.linkURL && isOpenable(params.linkURL) ? params.linkURL : '';
-  const image = params.mediaType === 'image' && isOpenable(params.srcURL) ? params.srcURL : '';
+  const local = wc.getURL().startsWith('file:');
+  const reachable = (url: string): boolean => isOpenable(url) && (local || !url.toLowerCase().startsWith('file:'));
+  const link = params.linkURL && reachable(params.linkURL) ? params.linkURL : '';
+  const image = params.mediaType === 'image' && reachable(params.srcURL) ? params.srcURL : '';
   const selection = params.selectionText.trim();
 
   if (link) {

@@ -456,7 +456,7 @@ const handlers: Handlers = {
     d.exec('BEGIN');
     try {
       for (const item of a.items.slice(0, 20000)) {
-        if (typeof item.url !== 'string' || !/^(https?|file|ftp):/i.test(item.url) || item.url.length > 4096) continue;
+        if (typeof item.url !== 'string' || !/^(https?|file|ftp):/i.test(item.url) || /^file:\/\/[^/]/i.test(item.url) || item.url.length > 4096) continue;
         const title = String(item.title ?? '').slice(0, 500);
         const folder = String(item.folder ?? '').slice(0, 300);
         added += Number(s.bookmarkAdd.run(item.url, title, item.addedAt && item.addedAt > 0 ? item.addedAt : Date.now(), ++pos, folder).changes);

@@ -143,10 +143,10 @@ export class SitePermissions {
     return entry ? { ...entry.ask, kinds: [...entry.ask.kinds] } : null;
   }
 
-  answer(webContentsId: number, id: number, choice: 'allow' | 'block' | 'dismiss'): void {
+  answer(webContentsId: number, id: number, choice: 'allow' | 'block' | 'dismiss', keep = true): void {
     const entry = this.pending.get(webContentsId);
     if (!entry || entry.ask.id !== id) return;
-    if (choice !== 'dismiss') {
+    if (choice !== 'dismiss' && keep) {
       const site = (this.decisions[entry.ask.origin] ??= {});
       for (const kind of entry.ask.kinds) site[kind] = choice;
       writeJson(FILE, this.decisions);

@@ -136,7 +136,7 @@ pub fn register(dir: &Path, size_kb: u32) -> io::Result<()> {
     let exe = dir.join(APP_EXE);
     let exe_s = exe.to_string_lossy().to_string();
     let icon = format!("{exe_s},0");
-    let open = format!("\"{exe_s}\" \"%1\"");
+    let open = format!("\"{exe_s}\" -- \"%1\"");
     set(&hkcu, URL_CLASS, "", "Aurum URL")?;
     set(&hkcu, URL_CLASS, "URL Protocol", "")?;
     set(&hkcu, &format!(r"{URL_CLASS}\DefaultIcon"), "", &icon)?;

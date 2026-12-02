@@ -3,6 +3,7 @@ import { WebContentsView, type ContextMenuParams, type Input, type NavigationEnt
 import type { ActiveTab, FindResult, ShieldPrefs, TabSummary } from '../shared/types';
 import { ERROR_URL, SETTINGS_URL, START_URL, describe, isOpenable, resolveInput } from './navigation';
 import { isReaderUrl, reader, readerSource } from './reader';
+import { noteRealInput } from './real-input';
 import { detectLanguage, isTranslated, translateUrl, untranslate } from './translate';
 
 const GO_PREFIX = 'app://aurum/pages/go?';
@@ -326,7 +327,9 @@ export class Tab {
     });
     wc.on('will-frame-navigate', (event) => {
       if (!event.url.startsWith('app:')) return;
-      const fromPages = event.isMainFrame && wc.getURL().startsWith(PAGES_PREFIX);
+      const own = wc.mainFrame;
+      const by = event.initiator;
+      const fromPages = event.isMainFrame && wc.getURL().startsWith(PAGES_PREFIX) && !!by && by.processId === own.processId && by.routingId === own.routingId;
       if (!fromPages) {
         event.preventDefault();
         return;
@@ -370,12 +373,16 @@ export class Tab {
     });
     wc.on('before-mouse-event', (_event, mouse) => {
       if (mouse.type !== 'mouseDown') return;
+      noteRealInput(wc);
       this.host.onGesture(wc.id);
       this.host.onFocus(this);
     });
     wc.on('before-input-event', (event, input) => {
       if (this.host.onShortcut(input)) event.preventDefault();
-      else if (input.type === 'keyDown') this.host.onGesture(wc.id);
+      else if (input.type === 'keyDown') {
+        noteRealInput(wc);
+        this.host.onGesture(wc.id);
+      }
     });
     wc.on('enter-html-full-screen', () => this.host.onFullscreen(this, true));
     wc.on('leave-html-full-screen', () => this.host.onFullscreen(this, false));
@@ -493,7 +500,7 @@ export class Tab {
       const next = direction > 0 ? ZOOM_STEPS.find((step) => step > current + 0.005) : [...ZOOM_STEPS].reverse().find((step) => step < current - 0.005);
       if (next) wc.setZoomFactor(next);
     }
-    if (/^https?:/i.test(wc.getURL())) this.host.onZoom(wc.getURL(), wc.getZoomFactor());
+    if (!this.isPrivate && /^https?:/i.test(wc.getURL())) this.host.onZoom(wc.getURL(), wc.getZoomFactor());
     this.changed();
   }
 

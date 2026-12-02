@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { BookmarkEntry, BookmarkImport } from '../shared/data';
 
 const WINDOWS_EPOCH_OFFSET_MS = 11644473600000;
+const MAX_IMPORT_CHARS = 48 * 1024 * 1024;
 
 export interface ImportSource {
   id: string;
@@ -71,7 +72,7 @@ function decode(text: string): string {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
-    .replace(/&#(\d+);/g, (_m, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&#(\d{1,7});/g, (_m, code: string) => (Number(code) > 0 && Number(code) <= 0x10ffff ? String.fromCodePoint(Number(code)) : ''))
     .replace(/&amp;/g, '&')
     .trim();
 }
@@ -84,7 +85,8 @@ export function parseNetscape(html: string, label: string): BookmarkImport[] {
   const out: BookmarkImport[] = [];
   const stack: string[] = [label];
   let pending: string | null = null;
-  const token = /<h3[^>]*>([\s\S]*?)<\/h3>|<a\s([^>]*)>([\s\S]*?)<\/a>|<dl[^>]*>|<\/dl>/gi;
+  const token = /<h3[^>]*>([^<]*)<\/h3>|<a\s([^>]*)>([^<]*)<\/a>|<dl[^>]*>|<\/dl>/gi;
+  if (html.length > MAX_IMPORT_CHARS) html = html.slice(0, MAX_IMPORT_CHARS);
   let match: RegExpExecArray | null;
   let depth = 0;
   while ((match = token.exec(html)) && out.length < 20000) {
