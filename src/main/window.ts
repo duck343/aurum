@@ -259,7 +259,7 @@ export class Shell implements HubWindow {
   }
 
   openPrivateWindow(url?: string): number | null {
-    return this.options.openPrivate({ engine: this.hub.engine, theme: this.hub.theme, sleep: this.hub.sleep, sleepMinutes: this.hub.sleepMinutes, language: this.hub.language, engines: this.hub.customEngines, spelling: this.hub.spelling, downloadDir: this.hub.downloadDir, downloadAsk: this.hub.downloadAsk }, url);
+    return this.options.openPrivate({ engine: this.hub.engine, theme: this.hub.theme, sleep: this.hub.sleep, sleepMinutes: this.hub.sleepMinutes, language: this.hub.language, engines: this.hub.customEngines, spelling: this.hub.spelling, dense: this.hub.dense, downloadDir: this.hub.downloadDir, downloadAsk: this.hub.downloadAsk }, url);
   }
 
   get isPrivate(): boolean {
@@ -962,6 +962,7 @@ export class Shell implements HubWindow {
       splitGap: this.splitGap(),
       media: this.mediaTabs(),
       compact: this.narrow,
+      dense: this.hub.dense,
       active: (() => {
         const prefs = this.hub.shields.forUrl(tab.pageUrl);
         const { on, ...shieldPrefs } = prefs;
@@ -1096,6 +1097,7 @@ export class Shell implements HubWindow {
       clearOnExit: { ...this.hub.clearOnExit },
       danger: this.hub.danger,
       spelling: this.hub.spelling,
+      dense: this.hub.dense,
       sleep: this.hub.sleep,
       sleepMinutes: this.hub.sleepMinutes,
       mcp: this.hub.mcpStatus,
@@ -1166,6 +1168,8 @@ export class Shell implements HubWindow {
     } else if (key === 'downloadDir' && typeof value === 'string') {
       if (value !== '' && !(path.isAbsolute(value) && existsSync(value) && statSync(value).isDirectory())) return;
       this.hub.downloadDir = value;
+    } else if (key === 'dense' && typeof value === 'boolean') {
+      this.hub.dense = value;
     } else if (key === 'spelling' && typeof value === 'boolean') {
       this.hub.spelling = value;
       this.hub.applySpelling();

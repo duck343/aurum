@@ -319,6 +319,8 @@ export const DE = {
     'zoom-out': 'Verkleinern',
     'zoom-reset': 'Zoom zurücksetzen',
   } as Record<string, string>,
+  denseTitle: 'Kompakte Tableiste',
+  denseHint: 'Tabs in der Seitenleiste rücken enger zusammen, so passen mehr untereinander.',
   spellingTitle: 'Rechtschreibprüfung',
   spellingHint: 'Markiert Tippfehler in Textfeldern. Vorschläge bekommst du per Rechtsklick auf das Wort.',
   searchNote: 'Wird für Eingaben in der Adressleiste und auf der Startseite benutzt.',

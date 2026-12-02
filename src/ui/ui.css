@@ -2997,3 +2997,25 @@ body.is-peek {
   z-index: 999;
   background: var(--chrome);
 }
+
+.is-dense .tab {
+  height: 30px;
+  margin-bottom: 1px;
+}
+
+.is-dense :is(.new-tab, .new-private) {
+  height: 30px;
+}
+
+.is-dense .pin {
+  height: 32px;
+}
+
+.is-dense .group {
+  height: 24px;
+  margin-top: 4px;
+}
+
+.is-dense .group:first-child {
+  margin-top: 0;
+}

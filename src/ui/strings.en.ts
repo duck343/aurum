@@ -321,6 +321,8 @@ export const EN: typeof DE = {
     'zoom-out': 'Zoom out',
     'zoom-reset': 'Reset zoom',
   } as Record<string, string>,
+  denseTitle: 'Compact tab list',
+  denseHint: 'Tabs in the sidebar sit closer together, so more of them fit.',
   spellingTitle: 'Spell check',
   spellingHint: 'Marks typos in text fields. Right-click a word for suggestions.',
   searchNote: 'Used for input in the address bar and on the start page.',

@@ -1770,6 +1770,7 @@ function render(next: ShellState): void {
 
   if (next.welcome && !welcomeOpen) openWelcome();
   body.classList.toggle('is-collapsed', next.collapsed && !peeking);
+  body.classList.toggle('is-dense', next.dense);
   if (peeking && !next.collapsed) {
     window.clearTimeout(peekTimer);
     setPeek(false);

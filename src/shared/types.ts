@@ -241,6 +241,7 @@ export interface ShellState {
   splitGap: { x: number; left: number; width: number } | null;
   media: MediaTab[];
   compact: boolean;
+  dense: boolean;
   collapsed: boolean;
   downloads: DownloadState[];
   downloadsUnseen: boolean;
@@ -281,6 +282,7 @@ export interface SettingsState {
   clearOnExit: { history: boolean; site: boolean; cache: boolean };
   danger: boolean;
   spelling: boolean;
+  dense: boolean;
   sleep: boolean;
   sleepMinutes: number;
   mcp: 'off' | 'waiting' | 'connected';
@@ -322,7 +324,7 @@ export interface SettingsState {
   keyNote: KeyNote | null;
 }
 
-export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | 'spelling' | 'downloadDir' | 'downloadAsk' | 'autofill' | 'danger' | 'exitHistory' | 'exitSite' | 'exitCache' | `shield.${ShieldKey}`;
+export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | 'spelling' | 'dense' | 'downloadDir' | 'downloadAsk' | 'autofill' | 'danger' | 'exitHistory' | 'exitSite' | 'exitCache' | `shield.${ShieldKey}`;
 
 export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove' | 'engine-add' | 'engine-remove' | 'key-record' | 'key-cancel' | 'key-reset' | 'key-reset-all';
 
