@@ -226,6 +226,7 @@ export interface ShellState {
   active: ActiveTab;
   split: number[] | null;
   splitBar: { x: number; width: number } | null;
+  splitGap: { x: number; left: number; width: number } | null;
   media: MediaTab[];
   compact: boolean;
   collapsed: boolean;
@@ -370,6 +371,7 @@ export interface AurumApi {
   mediaAction(id: number, action: MediaAction): void;
   preconnect(url: string): void;
   setDock(width: number): void;
+  setSplit(ratio: number): void;
   extensionState(): Promise<ExtensionActionState | null>;
   extensionActivate(id: string, tabId: number, anchor: { x: number; y: number; width: number; height: number }): void;
   extensionMenu(id: string): void;
@@ -448,6 +450,7 @@ export const CHANNEL = {
   mediaAction: 'ui:media-action',
   preconnect: 'ui:preconnect',
   dock: 'ui:dock',
+  splitRatio: 'ui:split-ratio',
   extensionMenu: 'ui:extension-menu',
   extensionPin: 'ui:extension-pin',
   extensionAnswer: 'ui:extension-answer',

@@ -32,6 +32,7 @@ export interface WindowSnapshot {
   active: number;
   collapsed: boolean;
   groups: TabGroup[];
+  split?: { tabs: number[]; ratio: number };
   bounds?: { x: number; y: number; width: number; height: number; maximized: boolean };
 }
 

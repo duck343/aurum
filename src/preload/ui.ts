@@ -60,6 +60,7 @@ const api: AurumApi = {
   mediaAction: (id, action) => ipcRenderer.send(CHANNEL.mediaAction, id, action),
   preconnect: (url) => ipcRenderer.send(CHANNEL.preconnect, url),
   setDock: (width) => ipcRenderer.send(CHANNEL.dock, width),
+  setSplit: (ratio) => ipcRenderer.send(CHANNEL.splitRatio, ratio),
   extensionState: () => {
     if (!observing) {
       observing = true;

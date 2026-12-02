@@ -37,6 +37,7 @@ const SLEEP_CHECK_MS = 30 * 1000;
 const NARROW_WIDTH = 900;
 const SPLIT_GAP = 6;
 const SPLIT_BAR = 3;
+const SPLIT_MIN = 240;
 const SWITCHER_DELAY_MS = 140;
 const MEDIA_KEEP_MS = 30 * 60 * 1000;
 const FULL_SHOT_MAX = 16384;
@@ -150,6 +151,7 @@ export class Shell implements HubWindow {
   private switcherTimer: NodeJS.Timeout | null = null;
   private switcherShown = false;
   private split: [Tab, Tab] | null = null;
+  private splitRatio = 0.5;
   private narrowExpanded = false;
   private dock = 0;
   private wasNarrow = false;
@@ -373,6 +375,15 @@ export class Shell implements HubWindow {
     const restored = snapshots.map((snapshot) => this.makeTab({ ...snapshot, url: isOpenable(snapshot.url) || snapshot.url === SETTINGS_URL || isReaderUrl(snapshot.url) ? snapshot.url : START_URL }));
     const wanted = wantedSnapshot ? restored[snapshots.indexOf(wantedSnapshot)] ?? null : null;
     this.tabs.push(...restored);
+    const pair = saved?.split;
+    if (pair && Array.isArray(pair.tabs) && pair.tabs.length === 2) {
+      const members = pair.tabs.map((index) => (Number.isInteger(index) && usable[index] ? restored[snapshots.indexOf(usable[index]!)] : undefined));
+      const [first, second] = members;
+      if (first && second && first !== second) {
+        this.split = [first, second];
+        if (typeof pair.ratio === 'number' && Number.isFinite(pair.ratio)) this.splitRatio = Math.min(Math.max(pair.ratio, 0.1), 0.9);
+      }
+    }
     this.sortPinned();
     this.normalizeGroups();
     let target = wanted;
@@ -809,7 +820,7 @@ export class Shell implements HubWindow {
     const tall = Math.max(0, height - top - BOTTOM_INSET);
     const pane = this.panes();
     if (pane.length === 2) {
-      const first = Math.floor((area - SPLIT_GAP) / 2);
+      const first = this.splitFirst(area);
       const y = top + SPLIT_BAR;
       const h = Math.max(0, tall - SPLIT_BAR);
       pane[0]!.view?.setBounds({ x: left, y, width: Math.max(0, first), height: h });
@@ -818,6 +829,20 @@ export class Shell implements HubWindow {
       return;
     }
     view.setBounds({ x: left, y: top, width: area, height: tall });
+  }
+
+  private splitFirst(area: number): number {
+    const room = Math.max(0, area - SPLIT_GAP);
+    const least = Math.min(SPLIT_MIN, Math.floor(room / 2));
+    return Math.min(Math.max(Math.round(room * this.splitRatio), least), room - least);
+  }
+
+  private splitGap(): { x: number; left: number; width: number } | null {
+    if (!this.partner() || this.chromeHidden) return null;
+    const [width = 0] = this.win.getContentSize();
+    const left = this.sidebarCollapsed ? SIDEBAR_COLLAPSED : SIDEBAR_WIDTH;
+    const area = Math.max(0, width - left - Math.min(this.dock, Math.max(0, width - left - 240)));
+    return { x: left + this.splitFirst(area), left, width: area };
   }
 
   private singleBounds(): { x: number; y: number; width: number; height: number } {
@@ -933,6 +958,7 @@ export class Shell implements HubWindow {
       activeId: tab.id,
       split: this.split ? this.split.map((item) => item.id) : null,
       splitBar: this.partner() && !this.chromeHidden && tab.view ? (({ x, width }) => ({ x, width }))(tab.view.getBounds()) : null,
+      splitGap: this.splitGap(),
       media: this.mediaTabs(),
       compact: this.narrow,
       active: (() => {
@@ -962,7 +988,14 @@ export class Shell implements HubWindow {
     setImmediate(() => {
       this.pushQueued = false;
       if (this.closing || !this.current || this.win.isDestroyed()) return;
-      const state = this.state();
+      let state: ShellState;
+      try {
+        state = this.state();
+      } catch (error) {
+        if (this.closing || this.win.isDestroyed()) return;
+        throw error;
+      }
+      if (this.win.isDestroyed()) return;
       const name = this.options.private ? M().privateTitle : 'Aurum';
       this.win.setTitle(state.active.title ? `${state.active.title} - ${name}` : name);
       if (this.uiReady && !this.ui.webContents.isDestroyed()) this.ui.webContents.send(CHANNEL.state, state);
@@ -1428,6 +1461,7 @@ export class Shell implements HubWindow {
       active: target ? Math.max(0, tabs.indexOf(target)) : 0,
       collapsed: this.collapsed,
       groups: this.groups.filter((group) => tabs.some((tab) => tab.group === group.id)).map((group) => ({ ...group })),
+      split: this.split && this.split.every((tab) => tabs.includes(tab)) ? { tabs: [tabs.indexOf(this.split[0]), tabs.indexOf(this.split[1])], ratio: this.splitRatio } : undefined,
       bounds: { ...normal, maximized: this.win.isMaximized() },
     };
   }
@@ -1591,6 +1625,7 @@ export class Shell implements HubWindow {
     this.split = null;
     if (old) for (const member of old) if (member !== tab && member.view) this.win.contentView.removeChildView(member.view);
     this.split = [tab, partner];
+    this.splitRatio = 0.5;
     partner.ensureView();
     this.layout();
     this.restack();
@@ -2024,6 +2059,14 @@ export class Shell implements HubWindow {
     }],
     [CHANNEL.downloadAction, (id, action) => {
       if (typeof id === 'number' && typeof action === 'string' && DOWNLOAD_ACTIONS.has(action)) this.hub.downloads.act(id, action as DownloadAction);
+    }],
+    [CHANNEL.splitRatio, (ratio) => {
+      if (typeof ratio !== 'number' || !Number.isFinite(ratio) || !this.split) return;
+      const next = Math.min(Math.max(ratio, 0.1), 0.9);
+      if (next === this.splitRatio) return;
+      this.splitRatio = next;
+      this.layout();
+      this.hub.saveSoon();
     }],
     [CHANNEL.dock, (width) => {
       const next = typeof width === 'number' && Number.isFinite(width) ? Math.round(Math.min(Math.max(width, 0), 720)) : 0;

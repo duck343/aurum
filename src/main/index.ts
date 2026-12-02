@@ -1,5 +1,6 @@
 import { Menu, app, protocol, session, type WebContents } from 'electron';
-import { existsSync, readdirSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync } from 'node:fs';
+import os from 'node:os';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { AgentPages } from './agent-pages';
@@ -69,6 +70,15 @@ if (option('aurum-perf') !== null || process.argv.includes('--aurum-test-offscre
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 }
 if (!app.isPackaged && process.argv.includes('--aurum-test-offscreen')) app.commandLine.appendSwitch('mute-audio');
+if (!app.isPackaged && process.argv.includes('--aurum-test-offscreen')) {
+  process.on('uncaughtException', (error) => {
+    const text = `UNCAUGHT ${new Date().toISOString()} ${process.argv.slice(2).join(' ')}\n${error?.stack ?? String(error)}\n`;
+    console.error(text);
+    try {
+      appendFileSync(path.join(os.tmpdir(), 'aurum-test-errors.log'), text);
+    } catch {}
+  });
+}
 app.userAgentFallback = USER_AGENT;
 app.enableSandbox();
 protocol.registerSchemesAsPrivileged([

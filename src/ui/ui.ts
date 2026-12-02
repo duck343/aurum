@@ -314,6 +314,8 @@ const switcherBox = byId<HTMLElement>('switcher');
 const switcherList = byId<HTMLDivElement>('switcher-list');
 const side = byId<HTMLElement>('side');
 const splitBar = byId<HTMLDivElement>('split-bar');
+const splitGrip = byId<HTMLDivElement>('split-grip');
+let splitDragging = false;
 let peeking = false;
 let peekTimer = 0;
 
@@ -1082,7 +1084,7 @@ window.addEventListener('aurum-welcome-closed', () => {
 
 function syncOverlay(): void {
   const popup = !appMenu.hidden || !suggestBox.hidden || (panel !== null && !DOCKED.has(panel)) || !shieldsPop.hidden || !pwPop.hidden || !permPop.hidden || !palette.hidden || !dlPop.hidden || !mediaPop.hidden || !extPop.hidden || !extAsk.hidden;
-  const need = popup || !findForm.hidden || !switcherBox.hidden || peeking || welcomeOpen;
+  const need = popup || !findForm.hidden || !switcherBox.hidden || peeking || welcomeOpen || splitDragging;
   scrim.hidden = !popup;
   if (need === overlayOn) return;
   overlayOn = need;
@@ -1752,6 +1754,11 @@ function render(next: ShellState): void {
   body.classList.toggle('is-compact', next.compact);
   setCustomEngines(next.customEngines);
   renderUpdate(next);
+  splitGrip.hidden = !next.splitGap;
+  if (next.splitGap) {
+    splitGrip.style.left = `${next.splitGap.x}px`;
+    splitGrip.setAttribute('aria-valuenow', String(Math.round(((next.splitGap.x - next.splitGap.left) / Math.max(1, next.splitGap.width - 6)) * 100)));
+  }
   splitBar.hidden = !next.splitBar;
   if (next.splitBar) {
     splitBar.style.left = `${next.splitBar.x}px`;
@@ -2684,6 +2691,43 @@ const setDockWidth = (width: number, save: boolean) => {
   });
   if (save) localStorage.setItem('aurum.dock', String(dockWidth));
 };
+label(splitGrip as unknown as HTMLButtonElement, S.splitResize);
+splitGrip.setAttribute('aria-valuemin', '10');
+splitGrip.setAttribute('aria-valuemax', '90');
+const splitTo = (clientX: number) => {
+  const gap = state?.splitGap;
+  if (gap) aurum.setSplit((clientX - gap.left - 3) / Math.max(1, gap.width - 6));
+};
+const endSplitDrag = () => {
+  if (!splitDragging) return;
+  splitDragging = false;
+  splitGrip.classList.remove('is-dragging');
+  syncOverlay();
+};
+splitGrip.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  splitGrip.setPointerCapture(event.pointerId);
+  splitDragging = true;
+  splitGrip.classList.add('is-dragging');
+  syncOverlay();
+});
+splitGrip.addEventListener('pointermove', (event) => {
+  if (splitDragging && splitGrip.hasPointerCapture(event.pointerId)) splitTo(event.clientX);
+});
+splitGrip.addEventListener('pointerup', (event) => {
+  if (splitGrip.hasPointerCapture(event.pointerId)) splitGrip.releasePointerCapture(event.pointerId);
+  endSplitDrag();
+});
+splitGrip.addEventListener('pointercancel', endSplitDrag);
+splitGrip.addEventListener('lostpointercapture', endSplitDrag);
+splitGrip.addEventListener('dblclick', () => aurum.setSplit(0.5));
+splitGrip.addEventListener('keydown', (event) => {
+  const gap = state?.splitGap;
+  if (!gap || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+  event.preventDefault();
+  splitTo(gap.x + 3 + (event.key === 'ArrowLeft' ? -24 : 24));
+});
 panelGrip.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   panelGrip.setPointerCapture(event.pointerId);

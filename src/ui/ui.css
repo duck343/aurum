@@ -2788,6 +2788,35 @@ body.is-peek {
   outline: none;
 }
 
+.split-grip {
+  position: fixed;
+  top: 48px;
+  bottom: 8px;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.split-grip[hidden] {
+  display: none;
+}
+
+.split-grip::after {
+  content: "";
+  position: absolute;
+  inset: 0 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background-color 0.12s ease;
+}
+
+.split-grip:hover::after,
+.split-grip:focus-visible::after,
+.split-grip.is-dragging::after {
+  background: var(--progress);
+}
+
 .split-bar {
   position: fixed;
   top: 46px;

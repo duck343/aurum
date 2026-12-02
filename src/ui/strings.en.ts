@@ -443,6 +443,7 @@ export const EN: typeof DE = {
   tabMemory: (mb: number) => `${mb} MB memory`,
   downloadsClear: 'Remove finished from list',
   panelResize: 'Resize',
+  splitResize: 'Resize the split view',
   downloadsFolder: 'Open downloads folder',
   extTitle: 'Extensions',
   extManage: 'Manage',

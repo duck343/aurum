@@ -441,6 +441,7 @@ export const DE = {
   tabMemory: (mb: number) => `${mb} MB Arbeitsspeicher`,
   downloadsClear: 'Abgeschlossene aus der Liste entfernen',
   panelResize: 'Breite ändern',
+  splitResize: 'Aufteilung der geteilten Ansicht ändern',
   downloadsFolder: 'Download-Ordner öffnen',
   extTitle: 'Erweiterungen',
   extManage: 'Verwalten',
