@@ -9,6 +9,7 @@ import { automationHandlers } from './automation';
 import { ControlServer, type ControlStatus } from './control';
 import { defaultStatus, openDefaultsPage, registerSelf } from './default-browser';
 import { Downloads } from './downloads';
+import { Profiles } from './profiles';
 import { currentUrls } from './legacy';
 import { ENGINES, cleanEngine, cleanEngines, setCustomEngines, type Engine } from '../shared/engines';
 import { START_URL, setEngine } from './navigation';
@@ -93,6 +94,7 @@ export class Hub {
   readonly autofill: Autofill;
   readonly control: ControlServer;
   readonly closed: TabSnapshot[] = [];
+  readonly profiles = new Profiles();
   private readonly zoom = new Map<string, number>(Object.entries(readJson<Record<string, number>>(ZOOM_FILE, {})).filter(([, value]) => typeof value === 'number' && value >= 0.25 && value <= 5));
   readonly hiddenTiles = new Set<string>(readJson<{ hidden?: string[] }>(TILES_FILE, {}).hidden ?? []);
   private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string; updates?: boolean; spelling?: boolean; dense?: boolean; downloadDir?: string; downloadAsk?: boolean; danger?: boolean; engines?: unknown; keys?: unknown; clearOnExit?: { history?: boolean; site?: boolean; cache?: boolean } }>(SETTINGS_FILE, {});
@@ -265,6 +267,16 @@ export class Hub {
 
   pushAll(): void {
     for (const window of this.windows) window.push();
+  }
+
+  refreshProfiles(): void {
+    const before = JSON.stringify(this.profiles.list());
+    this.profiles.refresh();
+    if (JSON.stringify(this.profiles.list()) !== before) this.pushAll();
+  }
+
+  profileSeed(): Record<string, unknown> {
+    return { engine: this.engine, theme: this.theme, language: this.language, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, spelling: this.spelling, dense: this.dense, danger: this.danger, keys: this.keymap.custom, engines: this.customEngines.map(({ name, url, keyword }) => ({ name, url, keyword })) };
   }
 
   remember(snapshot: TabSnapshot): void {

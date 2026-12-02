@@ -49,6 +49,14 @@ export type MediaAction = 'toggle' | 'mute' | 'pip' | 'show';
 export const GROUP_COLORS = ['blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange', 'grey'] as const;
 export type GroupColor = (typeof GROUP_COLORS)[number];
 
+export interface ProfileInfo {
+  id: string;
+  name: string;
+  color: GroupColor;
+  main: boolean;
+  current: boolean;
+}
+
 export interface TabGroup {
   id: string;
   name: string;
@@ -242,6 +250,8 @@ export interface ShellState {
   media: MediaTab[];
   compact: boolean;
   dense: boolean;
+  profile: ProfileInfo | null;
+  profiles: ProfileInfo[];
   collapsed: boolean;
   downloads: DownloadState[];
   downloadsUnseen: boolean;
@@ -305,6 +315,7 @@ export interface SettingsState {
   tabs: number;
   sleepingTabs: number;
   profileDir: string;
+  profiles: ProfileInfo[];
   cacheMB: number | null;
   defaultBrowser: 'yes' | 'no' | 'unregistered' | 'unknown';
   defaultWaiting: boolean;
@@ -326,7 +337,7 @@ export interface SettingsState {
 
 export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | 'spelling' | 'dense' | 'downloadDir' | 'downloadAsk' | 'autofill' | 'danger' | 'exitHistory' | 'exitSite' | 'exitCache' | `shield.${ShieldKey}`;
 
-export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove' | 'engine-add' | 'engine-remove' | 'key-record' | 'key-cancel' | 'key-reset' | 'key-reset-all';
+export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove' | 'engine-add' | 'engine-remove' | 'key-record' | 'key-cancel' | 'key-reset' | 'key-reset-all' | 'profile-add' | 'profile-rename' | 'profile-color' | 'profile-remove' | 'profile-launch';
 
 export interface SettingsApi {
   get(): Promise<SettingsState | null>;
@@ -361,6 +372,7 @@ export interface AurumApi {
   shieldBlocked(): Promise<BlockedHost[]>;
   certificate(): Promise<CertificateInfo | null>;
   newPrivateTab(): void;
+  openProfile(id: string): void;
   openBlockedPopup(): void;
   openSettings(): void;
   welcomeGet(): Promise<SettingsState | null>;
@@ -412,7 +424,7 @@ export interface AurumApi {
 
 export type NoticeAction = 'undo-close';
 
-export type MenuCommand = 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'find' | 'print' | 'save' | 'devtools' | 'private' | 'reopen' | 'palette' | 'new-window' | 'reader' | 'translate' | 'screenshot' | 'screenshot-full' | 'split' | 'unsplit' | 'dedupe' | 'pip' | 'close-idle' | 'group-site' | 'theme-dark' | 'theme-light' | 'theme-system' | 'copy-url' | 'copy-markdown' | 'downloads-folder' | 'welcome' | 'private-tab' | 'undo-close' | 'update';
+export type MenuCommand = 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'find' | 'print' | 'save' | 'devtools' | 'private' | 'reopen' | 'palette' | 'new-window' | 'reader' | 'translate' | 'screenshot' | 'screenshot-full' | 'split' | 'unsplit' | 'dedupe' | 'pip' | 'close-idle' | 'group-site' | 'theme-dark' | 'theme-light' | 'theme-system' | 'copy-url' | 'copy-markdown' | 'downloads-folder' | 'welcome' | 'private-tab' | 'undo-close' | 'update' | 'profiles';
 
 export const CHANNEL = {
   navigate: 'ui:navigate',
@@ -440,6 +452,7 @@ export const CHANNEL = {
   shieldBlocked: 'ui:shield-blocked',
   certificate: 'ui:certificate',
   newPrivateTab: 'ui:new-private-tab',
+  openProfile: 'ui:open-profile',
   openPopup: 'ui:open-popup',
   openSettings: 'ui:open-settings',
   welcomeGet: 'ui:welcome-get',

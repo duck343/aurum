@@ -2307,7 +2307,8 @@ svg {
   }
 }
 
-.tabs {
+.tabs,
+.profile-badge {
   --g-grey: #6b7280;
   --g-blue: #2f6fdb;
   --g-red: #d23c3c;
@@ -2320,7 +2321,8 @@ svg {
 }
 
 @media (prefers-color-scheme: dark) {
-  .tabs {
+  .tabs,
+  .profile-badge {
     --g-grey: #a9b1be;
     --g-blue: #7aa7ff;
     --g-red: #ff7b7b;
@@ -3018,4 +3020,51 @@ body.is-peek {
 
 .is-dense .group:first-child {
   margin-top: 0;
+}
+
+.profile-badge {
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 150px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  -webkit-app-region: no-drag;
+}
+
+.profile-badge:hover {
+  background: var(--press);
+}
+
+.profile-badge:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.profile-badge[hidden] {
+  display: none;
+}
+
+.profile-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--g);
+}
+
+.profile-badge-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

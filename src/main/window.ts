@@ -221,6 +221,7 @@ export class Shell implements HubWindow {
     this.win.on('leave-full-screen', () => this.setChromeHidden(false, false));
     this.win.on('focus', () => {
       this.lastFocus = Date.now();
+      if (!this.options.private) this.hub.refreshProfiles();
       if (this.tabs.some((tab) => tab.isSettings)) void this.hub.checkDefault();
     });
     this.win.on('close', () => {
@@ -941,6 +942,11 @@ export class Shell implements HubWindow {
     this.push();
   }
 
+  private profileState(): Pick<ShellState, 'profile' | 'profiles'> {
+    const list = this.options.private ? [] : this.hub.profiles.list();
+    return list.length > 1 ? { profile: list.find((item) => item.current) ?? null, profiles: list } : { profile: null, profiles: [] };
+  }
+
   private state(): ShellState {
     const tab = this.current;
     return {
@@ -963,6 +969,7 @@ export class Shell implements HubWindow {
       media: this.mediaTabs(),
       compact: this.narrow,
       dense: this.hub.dense,
+      ...this.profileState(),
       active: (() => {
         const prefs = this.hub.shields.forUrl(tab.pageUrl);
         const { on, ...shieldPrefs } = prefs;
@@ -999,7 +1006,7 @@ export class Shell implements HubWindow {
         throw error;
       }
       if (this.win.isDestroyed()) return;
-      const name = this.options.private ? M().privateTitle : 'Aurum';
+      const name = this.options.private ? M().privateTitle : state.profile?.name ? `Aurum (${state.profile.name})` : 'Aurum';
       this.win.setTitle(state.active.title ? `${state.active.title} - ${name}` : name);
       if (this.uiReady && !this.ui.webContents.isDestroyed()) this.ui.webContents.send(CHANNEL.state, state);
       const pages = this.tabs.filter((tab) => tab.isSettings && tab.contents);
@@ -1120,6 +1127,7 @@ export class Shell implements HubWindow {
       tabs: this.hub.totalTabs().all,
       sleepingTabs: this.hub.totalTabs().sleeping,
       profileDir: app.getPath('userData'),
+      profiles: this.options.private ? [] : this.hub.profiles.list(),
       cacheMB: this.hub.cacheMB,
       defaultBrowser: this.hub.defaultBrowser,
       defaultWaiting: this.hub.defaultWaiting,
@@ -1251,6 +1259,26 @@ export class Shell implements HubWindow {
         if (!this.hub.addEngine(parsed)) return false;
         this.hub.pushAll();
         break;
+      }
+      case 'profile-add':
+      case 'profile-rename':
+      case 'profile-color':
+      case 'profile-remove':
+      case 'profile-launch': {
+        if (this.options.private) return false;
+        let parsed: { id?: unknown; name?: unknown; color?: unknown } = {};
+        try {
+          parsed = JSON.parse(text) ?? {};
+        } catch {}
+        const id = typeof parsed.id === 'string' ? parsed.id : '';
+        const profiles = this.hub.profiles;
+        if (name === 'profile-launch') return profiles.launch(id) !== null;
+        const done = name === 'profile-add' ? profiles.add(parsed.name, this.hub.profileSeed()) !== null
+          : name === 'profile-rename' ? profiles.rename(id, parsed.name)
+          : name === 'profile-color' ? profiles.recolor(id, parsed.color)
+          : profiles.remove(id) === 'ok';
+        this.hub.pushAll();
+        return done;
       }
       case 'engine-remove':
         if (!this.hub.removeEngine(text)) return false;
@@ -1556,6 +1584,7 @@ export class Shell implements HubWindow {
     else if (name === 'pip') void this.mediaAction(this.current, 'pip');
     else if (name === 'close-idle') this.closeIdle();
     else if (name === 'group-site') this.groupSite();
+    else if (name === 'profiles' && !this.options.private) this.openSettings('profile');
     else if (name === 'theme-dark' || name === 'theme-light' || name === 'theme-system') this.setSetting('theme', name.slice(6));
     else if (name === 'copy-url' || name === 'copy-markdown') this.copyAddress(tab, name === 'copy-markdown');
     else if (name === 'downloads-folder') void shell.openPath(this.hub.downloadsDir());
@@ -2059,6 +2088,9 @@ export class Shell implements HubWindow {
     [CHANNEL.newPrivateTab, () => {
       this.openPrivateTab();
     }],
+    [CHANNEL.openProfile, (id) => {
+      if (typeof id === 'string' && !this.options.private) this.hub.profiles.launch(id);
+    }],
     [CHANNEL.openSettings, () => this.openSettings()],
     [CHANNEL.welcomeDone, () => this.hub.finishWelcome()],
     [CHANNEL.passwordAnswer, (id, choice) => {
@@ -2174,6 +2206,7 @@ export class Shell implements HubWindow {
       if (!this.fromSettings(event)) return null;
       void this.measureCache();
       void this.checkDefault();
+      if (!this.options.private) this.hub.profiles.refresh();
       return this.settingsState();
     });
     this.handle(PAGE_CHANNEL.settingsSet, (event, key, value) => {

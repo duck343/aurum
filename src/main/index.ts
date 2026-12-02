@@ -273,7 +273,7 @@ if (!app.requestSingleInstanceLock()) {
     hub.applySpelling();
     const updateFeed = !app.isPackaged ? option('aurum-update-feed') : null;
     hub.updater = new Updater({
-      supported: !isPrivate && process.platform === 'win32' && (updateFeed !== null || (app.isPackaged && !storeBuild)),
+      supported: !isPrivate && hub.profiles.isMain && process.platform === 'win32' && (updateFeed !== null || (app.isPackaged && !storeBuild)),
       store: storeBuild,
       auto: hub.updates,
       feed: updateFeed ?? undefined,

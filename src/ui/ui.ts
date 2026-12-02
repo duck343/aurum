@@ -12,6 +12,7 @@ declare global {
 }
 
 const ICONS = {
+  user: '<circle cx="8" cy="5.4" r="2.65"/><path d="M2.9 13.5c.55-2.55 2.5-3.9 5.1-3.9s4.55 1.35 5.1 3.9"/>',
   sidebar: '<rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6.25 3v10"/>',
   menu: '<path d="M3 4.5h10M3 8h10M3 11.5h10"/>',
   plus: '<path d="M8 3.25v9.5M3.25 8h9.5"/>',
@@ -522,6 +523,8 @@ function paletteActions(): PaletteItem[] {
     [S.menuWindow, 'window', 'Strg+N', () => aurum.command('new-window')],
     [S.newPrivateTab, 'incognito', 'Strg+Umschalt+N', () => aurum.newPrivateTab()],
     [S.menuPrivate, 'windowPrivate', undefined, () => aurum.command('private')],
+    ...(state?.private ? [] : [[S.profiles, 'user', undefined, () => aurum.command('profiles')] as [string, IconName, string | undefined, () => void]]),
+    ...(state?.profiles ?? []).filter((item) => !item.current).map((item) => [S.profileOpen(item.name || S.profileMain), 'user', undefined, () => aurum.openProfile(item.id)] as [string, IconName, string | undefined, () => void]),
     [S.actReopen, 'retry', 'Strg+Umschalt+T', () => aurum.command('reopen')],
     [S.bookmarks, 'bookmark', 'Strg+Umschalt+B', () => openPanel('bookmarks')],
     [S.history, 'clock', 'Strg+H', () => openPanel('history')],
@@ -649,6 +652,11 @@ paletteInput.addEventListener('keydown', (event) => {
 paletteInput.addEventListener('blur', () => setTimeout(() => {
   if (document.activeElement !== paletteInput) closePalette();
 }, 0));
+const profileBadge = byId<HTMLButtonElement>('profile-badge');
+const profileBadgeName = make('span', 'profile-badge-name');
+profileBadge.append(make('span', 'profile-dot'), profileBadgeName);
+profileBadge.title = S.profileBadgeHint;
+profileBadge.addEventListener('click', () => aurum.command('profiles'));
 const privateBadge = byId<HTMLSpanElement>('private-badge');
 privateBadge.textContent = S.privateBadge;
 privateBadge.title = S.privateHint;
@@ -668,6 +676,7 @@ const menuCommands: Array<[string, IconName, string, string, MenuCommand]> = [
   ['menu-window', 'window', S.menuWindow, 'Strg+N', 'new-window'],
   ['menu-private-tab', 'incognito', S.newPrivateTab, 'Strg+Umschalt+N', 'private-tab'],
   ['menu-private', 'windowPrivate', S.menuPrivate, '', 'private'],
+  ['menu-profiles', 'user', S.profiles, '', 'profiles'],
   ['menu-reader', 'book', S.menuReader, 'F9', 'reader'],
   ['menu-split', 'split', S.splitView, '', 'split'],
   ['menu-screenshot', 'camera', S.screenshot, 'Strg+Umschalt+S', 'screenshot'],
@@ -1763,6 +1772,12 @@ function render(next: ShellState): void {
   body.classList.toggle('is-private-tab', !next.private && next.active.private);
   newPrivate.hidden = next.private;
   byId<HTMLButtonElement>('menu-private-tab').hidden = next.private;
+  byId<HTMLButtonElement>('menu-profiles').hidden = next.private;
+  profileBadge.hidden = !next.profile;
+  if (next.profile) {
+    profileBadge.dataset.color = next.profile.color;
+    profileBadgeName.textContent = next.profile.name || S.profileMain;
+  }
   const previous = state;
   renderTabs(next);
   state = next;

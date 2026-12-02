@@ -1,6 +1,6 @@
 import { ENGINES } from '../../shared/engines';
 import { comboLabel } from '../../shared/keys';
-import { SHIELD_KEYS, type SettingsAction, type SettingsApi, type SettingsKey, type SettingsState, type ThemeChoice, type LanguageChoice } from '../../shared/types';
+import { GROUP_COLORS, SHIELD_KEYS, type ProfileInfo, type SettingsAction, type SettingsApi, type SettingsKey, type SettingsState, type ThemeChoice, type LanguageChoice } from '../../shared/types';
 import { LANG, S, keyName } from '../strings';
 
 document.documentElement.lang = LANG;
@@ -12,6 +12,7 @@ declare global {
 }
 
 const ICONS = {
+  user: '<circle cx="8" cy="5.4" r="2.65"/><path d="M2.9 13.5c.55-2.55 2.5-3.9 5.1-3.9s4.55 1.35 5.1 3.9"/>',
   gear: '<path d="M6.6 2h2.8l.4 1.5 1 .6 1.5-.4 1.4 2.4-1.1 1.1v1.6l1.1 1.1-1.4 2.4-1.5-.4-1 .6-.4 1.5H6.6l-.4-1.5-1-.6-1.5.4-1.4-2.4 1.1-1.1V7.2L2.3 6.1l1.4-2.4 1.5.4 1-.6z"/><circle cx="8" cy="8" r="2"/>',
   search: '<circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3 3"/>',
   shield: '<path d="M8 1.9 13 3.75v4.1c0 3-2.1 5.2-5 6.25-2.9-1.05-5-3.25-5-6.25v-4.1z"/>',
@@ -108,7 +109,7 @@ function switchRow(id: string, title: string, hint: string, key: SettingsKey, re
   return row;
 }
 
-function section(id: string, name: string, symbol: IconName, note: string | null, ...children: HTMLElement[]): void {
+function section(id: string, name: string, symbol: IconName, note: string | null, ...children: HTMLElement[]): { link: HTMLAnchorElement; box: HTMLElement } {
   const link = make('a', 'nav-link');
   link.href = `#${id}`;
   link.dataset.target = id;
@@ -120,6 +121,7 @@ function section(id: string, name: string, symbol: IconName, note: string | null
   if (note) box.append(make('p', 'section-note', note));
   box.append(...children);
   content.append(box);
+  return { link, box };
 }
 
 function card(...children: HTMLElement[]): HTMLDivElement {
@@ -229,6 +231,100 @@ function general(): void {
   });
   const downloadCard = card(dirRow, switchRow('download-ask', S.downloadAskTitle, S.downloadAskHint, 'downloadAsk', (next) => next.downloadAsk));
   section('allgemein', S.setGeneral, 'gear', null, card(defaultRow, langRow, themeRow, switchRow('dense', S.denseTitle, S.denseHint, 'dense', (next) => next.dense), switchRow('restore', S.restoreTitle, S.restoreHint, 'restore', (next) => next.restore), switchRow('spelling', S.spellingTitle, S.spellingHint, 'spelling', (next) => next.spelling), switchRow('sleep', S.sleepTitle, S.sleepHint, 'sleep', (next) => next.sleep), delayRow), downloadCard);
+}
+
+function profiles(): void {
+  const list = card();
+  const error = make('p', 'form-error');
+  error.setAttribute('role', 'alert');
+  const row = (item: ProfileInfo): HTMLElement => {
+    const box = make('div', 'row is-tight profile');
+    box.dataset.id = item.id;
+    const dot = make('button', 'profile-color');
+    dot.type = 'button';
+    dot.dataset.color = item.color;
+    dot.title = S.profileColor;
+    dot.setAttribute('aria-label', S.profileColor);
+    dot.addEventListener('click', () => {
+      const color = GROUP_COLORS[(GROUP_COLORS.indexOf(item.color) + 1) % GROUP_COLORS.length];
+      void act('profile-color', JSON.stringify({ id: item.id, color }));
+    });
+    const name = make('input', 'text-input profile-name');
+    name.type = 'text';
+    name.value = item.name;
+    name.placeholder = item.main ? S.profileMain : S.profileName;
+    name.maxLength = 32;
+    name.spellcheck = false;
+    name.autocomplete = 'off';
+    name.setAttribute('aria-label', S.profileName);
+    name.addEventListener('change', async () => {
+      if (name.value.trim() === item.name) return;
+      const ok = await act('profile-rename', JSON.stringify({ id: item.id, name: name.value }));
+      error.textContent = ok ? '' : S.profileInvalid;
+      if (!ok) name.value = item.name;
+    });
+    name.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') name.blur();
+      else if (event.key === 'Escape') {
+        name.value = item.name;
+        name.blur();
+      }
+    });
+    box.append(dot, name);
+    if (item.current) {
+      box.append(make('span', 'profile-here', S.profileCurrent));
+      return box;
+    }
+    const open = make('button', 'button', S.profileOpenButton);
+    open.type = 'button';
+    open.dataset.action = 'open';
+    open.addEventListener('click', () => void act('profile-launch', JSON.stringify({ id: item.id })));
+    box.append(open);
+    if (item.main) return box;
+    const remove = make('button', 'button is-danger', S.profileRemove);
+    remove.type = 'button';
+    remove.dataset.action = 'remove';
+    armed(remove, S.profileRemove, S.confirmDelete, () => {
+      void act('profile-remove', JSON.stringify({ id: item.id })).then((ok) => {
+        error.textContent = ok ? '' : S.profileBusy;
+      });
+    });
+    box.append(remove);
+    return box;
+  };
+  const form = make('form', 'row profile-new');
+  form.noValidate = true;
+  const input = make('input', 'text-input');
+  input.type = 'text';
+  input.id = 'profile-new';
+  input.placeholder = S.profileNew;
+  input.maxLength = 32;
+  input.spellcheck = false;
+  input.autocomplete = 'off';
+  input.setAttribute('aria-label', S.profileNew);
+  const add = make('button', 'button', S.profileAdd);
+  add.type = 'submit';
+  add.id = 'profile-add';
+  form.append(input, add);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const ok = await act('profile-add', JSON.stringify({ name: input.value }));
+    error.textContent = ok ? '' : S.profileInvalid;
+    if (ok) input.value = '';
+  });
+  const { link, box } = section('profile', S.profiles, 'user', S.profileNote, list, card(form), error, make('p', 'section-note is-after', S.profileHint));
+  let key = '';
+  updaters.push((next) => {
+    const hidden = next.profiles.length === 0;
+    link.hidden = hidden;
+    box.hidden = hidden;
+    const option = nav.querySelector<HTMLOptionElement>('option[value="profile"]');
+    if (option) option.hidden = hidden;
+    const now = JSON.stringify(next.profiles);
+    if (now === key) return;
+    key = now;
+    list.replaceChildren(...next.profiles.map(row));
+  });
 }
 
 function search(): void {
@@ -970,7 +1066,7 @@ function watchSections(): void {
     let current = sections[0];
     const boundary = category.getClientRects().length ? nav.getBoundingClientRect().bottom + 42 : 120;
     for (const box of sections) {
-      if (box.getBoundingClientRect().top <= boundary) current = box;
+      if (!box.hidden && box.getBoundingClientRect().top <= boundary) current = box;
     }
     if (!current) return;
     category.value = current.id;
@@ -989,6 +1085,7 @@ function watchSections(): void {
 document.title = S.settings;
 nav.append(make('h1', 'nav-title', S.settings));
 general();
+profiles();
 search();
 shield();
 passwords();

@@ -799,3 +799,84 @@ button.row:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+.profile {
+  gap: 10px;
+  padding-right: 8px;
+}
+
+.profile-color {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+
+.profile-color::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--g);
+}
+
+.profile-color:hover {
+  background: var(--hover);
+}
+
+.profile-color:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.profile-name {
+  flex: 1;
+  background: none;
+  font-weight: 600;
+}
+
+.profile-name:hover {
+  background: var(--hover);
+}
+
+.profile-here {
+  flex: none;
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.profile-new {
+  gap: 10px;
+}
+
+.profile-new .text-input {
+  flex: 1;
+}
+
+[data-color="grey"] { --g: #6b7280; }
+[data-color="blue"] { --g: #2f6fdb; }
+[data-color="red"] { --g: #d23c3c; }
+[data-color="yellow"] { --g: #b88a00; }
+[data-color="green"] { --g: #1f8a4c; }
+[data-color="pink"] { --g: #c93f86; }
+[data-color="purple"] { --g: #7b4fd6; }
+[data-color="cyan"] { --g: #0f8a99; }
+[data-color="orange"] { --g: #d0661a; }
+
+@media (prefers-color-scheme: dark) {
+  [data-color="grey"] { --g: #a9b1be; }
+  [data-color="blue"] { --g: #7aa7ff; }
+  [data-color="red"] { --g: #ff7b7b; }
+  [data-color="yellow"] { --g: #ffcf24; }
+  [data-color="green"] { --g: #5fd38d; }
+  [data-color="pink"] { --g: #ff86c3; }
+  [data-color="purple"] { --g: #b79cff; }
+  [data-color="cyan"] { --g: #5fd4e2; }
+  [data-color="orange"] { --g: #ffa25f; }
+}

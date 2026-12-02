@@ -31,6 +31,7 @@ const api: AurumApi = {
   shieldBlocked: () => ipcRenderer.invoke(CHANNEL.shieldBlocked),
   certificate: () => ipcRenderer.invoke(CHANNEL.certificate),
   newPrivateTab: () => ipcRenderer.send(CHANNEL.newPrivateTab),
+  openProfile: (id) => ipcRenderer.send(CHANNEL.openProfile, id),
   openBlockedPopup: () => ipcRenderer.send(CHANNEL.openPopup),
   openSettings: () => ipcRenderer.send(CHANNEL.openSettings),
   welcomeGet: () => ipcRenderer.invoke(CHANNEL.welcomeGet),
