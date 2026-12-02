@@ -220,6 +220,8 @@ export const DE = {
   sleepDelayHint: 'Zeit ohne Benutzung, bevor ein Tab schlafen geht.',
   minutes: (n: number) => `${n} Min.`,
   restoreHint: 'Angeheftete Tabs bleiben immer erhalten.',
+  spellingTitle: 'Rechtschreibprüfung',
+  spellingHint: 'Markiert Tippfehler in Textfeldern. Vorschläge bekommst du per Rechtsklick auf das Wort.',
   searchNote: 'Wird für Eingaben in der Adressleiste und auf der Startseite benutzt.',
   shieldNote: 'Aurum blockiert Werbung, Tracker, Cookie-Banner, Popups und Weiterleitungen mit bewährten, offenen Filterlisten.',
   shieldExceptions: 'Seiten ohne Schutz',

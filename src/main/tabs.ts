@@ -185,7 +185,7 @@ export class Tab {
         nodeIntegrationInSubFrames: true,
         webviewTag: false,
         safeDialogs: true,
-        spellcheck: false,
+        spellcheck: true,
       },
     });
     this.view = view;

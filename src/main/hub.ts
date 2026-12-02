@@ -11,6 +11,7 @@ import { currentUrls } from './legacy';
 import { START_URL, setEngine } from './navigation';
 import { PasswordVault } from './passwords';
 import type { ShieldRules } from './shield-rules';
+import { applySpelling } from './spelling';
 import { readJson, writeJson } from './store';
 import type { Extensions } from './extensions';
 import type { Tab, TabSnapshot } from './tabs';
@@ -89,11 +90,13 @@ export class Hub {
   readonly closed: TabSnapshot[] = [];
   private readonly zoom = new Map<string, number>(Object.entries(readJson<Record<string, number>>(ZOOM_FILE, {})).filter(([, value]) => typeof value === 'number' && value >= 0.25 && value <= 5));
   readonly hiddenTiles = new Set<string>(readJson<{ hidden?: string[] }>(TILES_FILE, {}).hidden ?? []);
-  private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string; updates?: boolean }>(SETTINGS_FILE, {});
+  private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string; updates?: boolean; spelling?: boolean }>(SETTINGS_FILE, {});
   engine = setEngine(this.saved.engine ?? 'brave');
   theme: ThemeChoice = this.saved.theme === 'light' || this.saved.theme === 'dark' ? this.saved.theme : 'system';
   restore = this.saved.restore !== false;
   updates = this.saved.updates !== false;
+  spelling = this.saved.spelling !== false;
+  spellSessions: Session[] = [];
   updater: Updater | null = null;
   language: LanguageChoice = this.saved.language === 'de' || this.saved.language === 'en' ? this.saved.language : 'system';
   readonly languageAtStart = this.language;
@@ -266,7 +269,11 @@ export class Hub {
   }
 
   saveSettings(): void {
-    writeJson(SETTINGS_FILE, { engine: this.engine, mcp: this.mcpStatus !== 'off', theme: this.theme, restore: this.restore, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, language: this.language, updates: this.updates });
+    writeJson(SETTINGS_FILE, { engine: this.engine, mcp: this.mcpStatus !== 'off', theme: this.theme, restore: this.restore, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, language: this.language, updates: this.updates, spelling: this.spelling });
+  }
+
+  applySpelling(): void {
+    applySpelling(this.spellSessions, this.spelling);
   }
 
   updateState(): UpdateState {

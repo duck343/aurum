@@ -222,6 +222,8 @@ export const EN: typeof DE = {
   sleepDelayHint: 'Time without use before a tab goes to sleep.',
   minutes: (n: number) => `${n} min`,
   restoreHint: 'Pinned tabs are always kept.',
+  spellingTitle: 'Spell check',
+  spellingHint: 'Marks typos in text fields. Right-click a word for suggestions.',
   searchNote: 'Used for input in the address bar and on the start page.',
   shieldNote: 'Aurum blocks ads, trackers, cookie banners, pop-ups and redirects with proven, open filter lists.',
   shieldExceptions: 'Sites without protection',

@@ -205,7 +205,7 @@ function general(): void {
     defaultButton.textContent = S.defaultButton;
   });
   defaultRow.append(defaultText, defaultButton);
-  section('allgemein', S.setGeneral, 'gear', null, card(defaultRow, langRow, themeRow, switchRow('restore', S.restoreTitle, S.restoreHint, 'restore', (next) => next.restore), switchRow('sleep', S.sleepTitle, S.sleepHint, 'sleep', (next) => next.sleep), delayRow));
+  section('allgemein', S.setGeneral, 'gear', null, card(defaultRow, langRow, themeRow, switchRow('restore', S.restoreTitle, S.restoreHint, 'restore', (next) => next.restore), switchRow('spelling', S.spellingTitle, S.spellingHint, 'spelling', (next) => next.spelling), switchRow('sleep', S.sleepTitle, S.sleepHint, 'sleep', (next) => next.sleep), delayRow));
 }
 
 function search(): void {

@@ -222,6 +222,8 @@ if (!app.requestSingleInstanceLock()) {
     let painted = false;
     hub = new Hub(pageSession, shieldRules, !isPrivate && !app.isPackaged && process.argv.includes('--aurum-mcp-test'));
     if (privateSession !== pageSession) hub.downloads.watch(privateSession, true);
+    hub.spellSessions = [pageSession, privateSession];
+    hub.applySpelling();
     const updateFeed = !app.isPackaged ? option('aurum-update-feed') : null;
     hub.updater = new Updater({
       supported: !isPrivate && process.platform === 'win32' && (updateFeed !== null || (app.isPackaged && !storeBuild)),

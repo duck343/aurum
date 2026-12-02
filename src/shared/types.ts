@@ -228,6 +228,7 @@ export interface SettingsState {
   engine: string;
   theme: ThemeChoice;
   restore: boolean;
+  spelling: boolean;
   sleep: boolean;
   sleepMinutes: number;
   mcp: 'off' | 'waiting' | 'connected';
@@ -260,7 +261,7 @@ export interface SettingsState {
   update: UpdateState;
 }
 
-export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | `shield.${ShieldKey}`;
+export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | 'spelling' | `shield.${ShieldKey}`;
 
 export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install';
 

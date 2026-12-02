@@ -1053,6 +1053,7 @@ export class Shell implements HubWindow {
       engine: this.hub.engine,
       theme: this.hub.theme,
       restore: this.hub.restore,
+      spelling: this.hub.spelling,
       sleep: this.hub.sleep,
       sleepMinutes: this.hub.sleepMinutes,
       mcp: this.hub.mcpStatus,
@@ -1103,6 +1104,9 @@ export class Shell implements HubWindow {
       this.hub.language = value;
     } else if (key === 'restore' && typeof value === 'boolean') {
       this.hub.restore = value;
+    } else if (key === 'spelling' && typeof value === 'boolean') {
+      this.hub.spelling = value;
+      this.hub.applySpelling();
     } else if (key === 'updates' && typeof value === 'boolean') {
       this.hub.updates = value;
       this.hub.updater?.setAuto(value);

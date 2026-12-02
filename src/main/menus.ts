@@ -76,6 +76,15 @@ export function showPageMenu(window: BaseWindow, tab: Tab, params: ContextMenuPa
       separator,
     );
   }
+  if (params.isEditable && params.misspelledWord) {
+    const word = params.misspelledWord;
+    const suggestions = params.dictionarySuggestions.slice(0, 5);
+    items.push(
+      ...(suggestions.length ? suggestions.map((suggestion) => ({ label: suggestion, click: () => wc.replaceMisspelling(suggestion) })) : [{ label: M().noSuggestions, enabled: false }]),
+      { label: M().addToDictionary, click: () => wc.session.addWordToSpellCheckerDictionary(word) },
+      separator,
+    );
+  }
   if (params.isEditable) {
     items.push(
       { label: M().cut, role: 'cut', enabled: params.editFlags.canCut },
