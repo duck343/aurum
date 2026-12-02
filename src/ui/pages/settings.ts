@@ -272,7 +272,7 @@ function shield(): void {
   resetAll.id = 'shield-reset-all';
   resetAll.addEventListener('click', () => void act('shield-reset-all'));
   resetRow.append(textBox(S.shieldResetAll, S.shieldResetAllHint), resetAll);
-  section('schutz', S.setShield, 'shield', S.shieldNote, make('div', 'subhead', S.shieldDefaults), defaults, make('div', 'subhead', S.shieldSites), list, card(resetRow));
+  section('schutz', S.setShield, 'shield', S.shieldNote, card(switchRow('danger', S.dangerSwitchTitle, S.dangerSwitchHint, 'danger', (next) => next.danger)), make('div', 'subhead', S.shieldDefaults), defaults, make('div', 'subhead', S.shieldSites), list, card(resetRow));
 }
 
 function passwords(): void {

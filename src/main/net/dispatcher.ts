@@ -1,4 +1,5 @@
 import type { Session } from 'electron';
+import type { DangerList } from './danger';
 import { randomUUID } from 'node:crypto';
 import type { BlockedHost } from '../../shared/types';
 import type { ShieldRules, SiteShield } from '../shield-rules';
@@ -63,7 +64,7 @@ export interface DispatcherHooks {
 }
 
 export class Dispatcher {
-  readonly stats = { requests: 0, blocked: 0, redirected: 0, rewritten: 0, skipped: 0, documents: 0, upgraded: 0, debounced: 0, cookiesStripped: 0, popups: 0 };
+  readonly stats = { requests: 0, blocked: 0, redirected: 0, rewritten: 0, skipped: 0, documents: 0, upgraded: 0, debounced: 0, cookiesStripped: 0, popups: 0, danger: 0 };
   private readonly samples = new Float64Array(SAMPLE_SIZE);
   private sampleCount = 0;
   private readonly tops = new Map<number, string>();
@@ -79,6 +80,7 @@ export class Dispatcher {
   private readonly light = new Set<number>();
   private readonly debounceRules;
   readonly hints = new ClientHints();
+  danger: DangerList | null = null;
 
   constructor(
     session: Session,
@@ -108,6 +110,11 @@ export class Dispatcher {
       const main = type === 'mainFrame';
       this.stats.requests++;
       if (id !== undefined && this.light.has(id) && (type === 'image' || type === 'media' || type === 'font')) {
+        callback({ cancel: true });
+        return;
+      }
+      if ((main || type === 'subFrame') && this.danger?.check(url)) {
+        this.stats.danger++;
         callback({ cancel: true });
         return;
       }
@@ -348,7 +355,15 @@ export class Dispatcher {
     return false;
   }
 
-  allow(kind: 'http' | 'block', url: string): void {
+  dangerous(url: string): boolean {
+    return this.danger?.wasBlocked(url) ?? false;
+  }
+
+  allow(kind: 'http' | 'block' | 'danger', url: string): void {
+    if (kind === 'danger') {
+      this.danger?.allow(url);
+      return;
+    }
     try {
       const host = new URL(url).hostname;
       if (kind === 'http') this.httpAllowed.add(host);

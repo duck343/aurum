@@ -80,7 +80,8 @@ export interface TabHost {
   onGesture(webContentsId: number): void;
   popupAllowed(tab: Tab, url: string): boolean;
   onPopupBlocked(tab: Tab): void;
-  allow(kind: 'http' | 'block', url: string): void;
+  allow(kind: 'http' | 'block' | 'danger', url: string): void;
+  dangerous(url: string): boolean;
   httpsFallback(url: string): string | null;
   internalBackground(): string;
   onFocus(tab: Tab): void;
@@ -306,7 +307,7 @@ export class Tab {
       const connection = code <= -100 && code > -300 && code !== -105 && code !== -106;
       const fallback = connection ? this.host.httpsFallback(validatedUrl) : null;
       this.failedUrl = fallback ?? validatedUrl;
-      const query = new URLSearchParams({ code: String(code), reason: fallback ? 'AURUM_HTTPS' : description, url: this.failedUrl });
+      const query = new URLSearchParams({ code: String(code), reason: fallback ? 'AURUM_HTTPS' : this.host.dangerous(validatedUrl) ? 'AURUM_DANGER' : description, url: this.failedUrl });
       wc.loadURL(`${ERROR_URL}?${query.toString()}`).catch(() => {});
     });
     wc.on('render-process-gone', (_event, details) => {
@@ -339,7 +340,7 @@ export class Tab {
         const params = new URL(event.url).searchParams;
         const target = params.get('u') ?? '';
         const kind = params.get('k');
-        if (isOpenable(target) && (kind === 'http' || kind === 'block')) {
+        if (isOpenable(target) && (kind === 'http' || kind === 'block' || kind === 'danger')) {
           this.host.allow(kind, target);
           void this.load(target);
         }

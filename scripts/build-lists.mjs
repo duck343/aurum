@@ -155,6 +155,16 @@ results.forEach((result, i) => {
 });
 const braveResourcesJson = await cached(RESOURCES_URL, join(outDir, 'brave-resources.json'));
 JSON.parse(await cached('https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/debounce.json', join(outDir, 'debounce.json')));
+const DANGER_SOURCES = ['https://malware-filter.gitlab.io/malware-filter/phishing-filter-domains.txt', 'https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-domains-online.txt'];
+const dangerHosts = new Set();
+for (const url of DANGER_SOURCES) {
+  for (const raw of (await cached(url, fileFor(url))).split('\n')) {
+    const line = raw.trim().toLowerCase();
+    if (line && !line.startsWith('#') && !line.startsWith('!') && /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/.test(line) && line.includes('.')) dangerHosts.add(line);
+  }
+}
+if (dangerHosts.size < 500) throw new Error('danger list too small');
+writeFileSync(join(outDir, 'danger.txt'), [...dangerHosts].join('\n'));
 const t1 = performance.now();
 
 const native = require(join(root, 'native', 'shield', 'shield.node'));
@@ -183,6 +193,7 @@ const summary = {
   buildMs: Math.round(t2 - t1),
   serializeMs: Math.round(t3 - t2),
   layout: 2,
+  dangerHosts: dangerHosts.size,
   mainLists: mainLists.length,
   cookieLists: cookieLists.length,
   engineBytes: data.length,

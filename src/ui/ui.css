@@ -1488,6 +1488,34 @@ svg {
   }
 }
 
+.shields-link {
+  margin: 14px 2px 0;
+}
+
+.shields-link[hidden] {
+  display: none;
+}
+
+.shields-link-title {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.shields-link.is-open .shields-link-title {
+  color: var(--warn, #d9822b);
+}
+
+.shields-link-detail {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.shields-link-detail:empty {
+  display: none;
+}
+
 .shields-more {
   width: calc(100% + 4px);
   display: flex;

@@ -92,12 +92,13 @@ export class Hub {
   readonly closed: TabSnapshot[] = [];
   private readonly zoom = new Map<string, number>(Object.entries(readJson<Record<string, number>>(ZOOM_FILE, {})).filter(([, value]) => typeof value === 'number' && value >= 0.25 && value <= 5));
   readonly hiddenTiles = new Set<string>(readJson<{ hidden?: string[] }>(TILES_FILE, {}).hidden ?? []);
-  private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string; updates?: boolean; spelling?: boolean; downloadDir?: string; downloadAsk?: boolean }>(SETTINGS_FILE, {});
+  private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string; updates?: boolean; spelling?: boolean; downloadDir?: string; downloadAsk?: boolean; danger?: boolean }>(SETTINGS_FILE, {});
   engine = setEngine(this.saved.engine ?? 'brave');
   theme: ThemeChoice = this.saved.theme === 'light' || this.saved.theme === 'dark' ? this.saved.theme : 'system';
   restore = this.saved.restore !== false;
   updates = this.saved.updates !== false;
   spelling = this.saved.spelling !== false;
+  danger = this.saved.danger !== false;
   downloadDir = typeof this.saved.downloadDir === 'string' ? this.saved.downloadDir : '';
   downloadAsk = this.saved.downloadAsk === true;
   spellSessions: Session[] = [];
@@ -274,7 +275,7 @@ export class Hub {
   }
 
   saveSettings(): void {
-    writeJson(SETTINGS_FILE, { engine: this.engine, mcp: this.mcpStatus !== 'off', theme: this.theme, restore: this.restore, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, language: this.language, updates: this.updates, spelling: this.spelling, downloadDir: this.downloadDir, downloadAsk: this.downloadAsk });
+    writeJson(SETTINGS_FILE, { engine: this.engine, mcp: this.mcpStatus !== 'off', theme: this.theme, restore: this.restore, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, language: this.language, updates: this.updates, spelling: this.spelling, downloadDir: this.downloadDir, downloadAsk: this.downloadAsk, danger: this.danger });
   }
 
   downloadsDir(): string {

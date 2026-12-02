@@ -29,6 +29,7 @@ const api: AurumApi = {
   setShield: (key, value) => ipcRenderer.send(CHANNEL.shieldSet, key, value),
   shieldReset: () => ipcRenderer.send(CHANNEL.shieldReset),
   shieldBlocked: () => ipcRenderer.invoke(CHANNEL.shieldBlocked),
+  certificate: () => ipcRenderer.invoke(CHANNEL.certificate),
   newPrivateTab: () => ipcRenderer.send(CHANNEL.newPrivateTab),
   openBlockedPopup: () => ipcRenderer.send(CHANNEL.openPopup),
   openSettings: () => ipcRenderer.send(CHANNEL.openSettings),

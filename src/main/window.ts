@@ -15,6 +15,7 @@ import type { SitePermissions } from './site-permissions';
 import { M, isGerman } from './i18n';
 import { isTranslated } from './translate';
 import { showGroupMenu, showPageMenu, showTabMenu } from './menus';
+import { certificateOf } from './net/certificate';
 import { hostOf, type Dispatcher } from './net/dispatcher';
 import { SETTINGS_URL, START_URL, isOpenable, searchUrl, setEngine } from './navigation';
 import { readJson, writeJson } from './store';
@@ -464,6 +465,7 @@ export class Shell implements HubWindow {
       },
       allow: (kind, url) => dispatcher.allow(kind, url),
       httpsFallback: (url) => dispatcher.httpsFallback(url),
+      dangerous: (url) => dispatcher.dangerous(url),
       internalBackground: () => palette().page,
       onFocus: (tab) => {
         if (tab !== this.current && this.split?.includes(tab) && this.split.includes(this.current)) this.activate(tab);
@@ -1055,6 +1057,7 @@ export class Shell implements HubWindow {
       engine: this.hub.engine,
       theme: this.hub.theme,
       restore: this.hub.restore,
+      danger: this.hub.danger,
       spelling: this.hub.spelling,
       sleep: this.hub.sleep,
       sleepMinutes: this.hub.sleepMinutes,
@@ -1111,6 +1114,8 @@ export class Shell implements HubWindow {
       this.hub.language = value;
     } else if (key === 'restore' && typeof value === 'boolean') {
       this.hub.restore = value;
+    } else if (key === 'danger' && typeof value === 'boolean') {
+      this.hub.danger = value;
     } else if (key === 'autofill' && typeof value === 'boolean') {
       this.hub.autofill.setEnabled(value);
     } else if (key === 'downloadAsk' && typeof value === 'boolean') {
@@ -2082,6 +2087,7 @@ export class Shell implements HubWindow {
       if (this.fromUi(event) && (key === 'theme' || key === 'engine')) this.setSetting(key, value);
     });
     this.handle(CHANNEL.welcomeAct, async (event, name, arg) => (this.fromUi(event) && (name === 'make-default' || name === 'bookmarks-import') ? this.settingsAction(name, arg) : false));
+    this.handle(CHANNEL.certificate, (event) => (this.fromUi(event) ? certificateOf(this.current.pageUrl) : null));
     this.handle(CHANNEL.shieldBlocked, (event) => {
       const tab = this.current;
       const id = tab.contents?.id;

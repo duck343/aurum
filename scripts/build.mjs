@@ -58,6 +58,7 @@ const shieldFiles = [
   [join(root, '.cache/cookies.dat'), join(out, 'shield/cookies.dat')],
   [join(root, '.cache/resources.json'), join(out, 'shield/resources.json')],
   [join(root, '.cache/debounce.json'), join(out, 'shield/debounce.json')],
+  [join(root, '.cache/danger.txt'), join(out, 'shield/danger.txt')],
 ];
 mkdirSync(join(out, 'native'), { recursive: true });
 mkdirSync(join(out, 'shield'), { recursive: true });

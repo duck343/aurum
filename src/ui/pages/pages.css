@@ -294,6 +294,37 @@ body {
   outline-offset: 2px;
 }
 
+.error-proceed {
+  margin-left: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.error-proceed[hidden] {
+  display: none;
+}
+
+.error-proceed:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.error.is-danger h1 {
+  color: #b3261e;
+}
+
+@media (prefers-color-scheme: dark) {
+  .error.is-danger h1 {
+    color: #ff8a80;
+  }
+}
+
 .error-code {
   margin: 36px 0 0;
   color: var(--muted);

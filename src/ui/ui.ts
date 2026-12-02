@@ -1577,6 +1577,26 @@ function renderShields(): void {
   label(shields, counted ? `${S.shields}: ${active.blocked} ${active.blocked === 1 ? S.shieldsCountOneLabel : S.shieldsCountMany}` : S.shields);
 }
 
+const shieldsLink = byId<HTMLElement>('shields-link');
+const shieldsLinkTitle = byId<HTMLElement>('shields-link-title');
+const shieldsLinkDetail = byId<HTMLElement>('shields-link-detail');
+let linkToken = 0;
+
+function loadConnection(): void {
+  const token = ++linkToken;
+  const security = state?.active.security;
+  shieldsLink.hidden = security !== 'secure' && security !== 'insecure';
+  shieldsLink.classList.toggle('is-open', security === 'insecure');
+  shieldsLinkTitle.textContent = security === 'secure' ? S.linkSecure : S.linkInsecure;
+  shieldsLinkDetail.textContent = security === 'insecure' ? S.linkInsecureHint : '';
+  if (security !== 'secure') return;
+  void aurum.certificate().then((info) => {
+    if (token !== linkToken || shieldsPop.hidden || !info) return;
+    const until = info.validTo ? new Date(info.validTo).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    shieldsLinkDetail.textContent = S.linkCert(info.subject, info.issuer, until);
+  });
+}
+
 function closeShields(): void {
   if (shieldsPop.hidden) return;
   shieldsPop.hidden = true;
@@ -1595,6 +1615,7 @@ function openShields(): void {
   const rect = shields.getBoundingClientRect();
   shieldsPop.style.left = `${Math.max(8, Math.min(rect.right - 320, window.innerWidth - 328))}px`;
   shieldsPop.hidden = false;
+  loadConnection();
   growFrom(shieldsPop, rect);
   syncOverlay();
   shieldsSwitch.focus();

@@ -58,6 +58,13 @@ export interface TabGroup {
 
 export type GroupAction = 'rename' | 'color' | 'toggle' | 'ungroup' | 'close' | 'menu' | 'new' | 'add';
 
+export interface CertificateInfo {
+  subject: string;
+  issuer: string;
+  validFrom: number;
+  validTo: number;
+}
+
 export interface ActiveTab {
   id: number;
   url: string;
@@ -248,6 +255,7 @@ export interface SettingsState {
   engine: string;
   theme: ThemeChoice;
   restore: boolean;
+  danger: boolean;
   spelling: boolean;
   sleep: boolean;
   sleepMinutes: number;
@@ -286,7 +294,7 @@ export interface SettingsState {
   update: UpdateState;
 }
 
-export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | 'spelling' | 'downloadDir' | 'downloadAsk' | 'autofill' | `shield.${ShieldKey}`;
+export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | 'spelling' | 'downloadDir' | 'downloadAsk' | 'autofill' | 'danger' | `shield.${ShieldKey}`;
 
 export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove';
 
@@ -321,6 +329,7 @@ export interface AurumApi {
   setShield(key: ShieldKey, value: boolean): void;
   shieldReset(): void;
   shieldBlocked(): Promise<BlockedHost[]>;
+  certificate(): Promise<CertificateInfo | null>;
   newPrivateTab(): void;
   openBlockedPopup(): void;
   openSettings(): void;
@@ -398,6 +407,7 @@ export const CHANNEL = {
   shieldSet: 'ui:shield-set',
   shieldReset: 'ui:shield-reset',
   shieldBlocked: 'ui:shield-blocked',
+  certificate: 'ui:certificate',
   newPrivateTab: 'ui:new-private-tab',
   openPopup: 'ui:open-popup',
   openSettings: 'ui:open-settings',
