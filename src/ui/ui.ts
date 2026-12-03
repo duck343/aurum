@@ -386,8 +386,10 @@ interface TabDrag {
   drop: TabDrop | null;
   ghost?: HTMLElement;
   offsetY?: number;
+  offsetX?: number;
 }
 let tabDrag: TabDrag | null = null;
+let tabsTop = false;
 let dragJustEnded = false;
 const DRAG_START_PX = 5;
 
@@ -405,8 +407,11 @@ function planTabDrop(x: number, y: number): TabDrop | null {
   if (!target || !tabList.contains(target)) {
     const visible = Array.from(tabList.querySelectorAll<HTMLElement>('.tab:not([hidden]), .group')).filter((element) => element.dataset.tab !== String(dragged));
     const last = visible[visible.length - 1];
-    if (!last || !hit || !(hit === tabList || tabList.contains(hit) || y > last.getBoundingClientRect().bottom)) return null;
-    if (x > tabList.getBoundingClientRect().right) return null;
+    const end = last?.getBoundingClientRect();
+    const strip = side.getBoundingClientRect();
+    const past = !!end && (tabsTop ? x > end.right && x <= strip.right && y >= strip.top && y <= strip.bottom : y > end.bottom);
+    if (!last || !hit || !(hit === tabList || tabList.contains(hit) || past)) return null;
+    if (!tabsTop && x > tabList.getBoundingClientRect().right) return null;
     return { beforeId: null, group: null, marker: last, mark: 'is-drop-after' };
   }
   const rect = target.getBoundingClientRect();
@@ -414,7 +419,7 @@ function planTabDrop(x: number, y: number): TabDrop | null {
     const id = target.dataset.group ?? '';
     const first = order.find((tab) => tab.group === id);
     if (!first) return null;
-    if (y < rect.top + rect.height * 0.3) return { beforeId: first.id, group: null, marker: target, mark: 'is-drop' };
+    if (tabsTop ? x < rect.left + rect.width * 0.3 : y < rect.top + rect.height * 0.3) return { beforeId: first.id, group: null, marker: target, mark: 'is-drop' };
     return { beforeId: first.id, group: id, marker: target, mark: 'is-drop-into' };
   }
   const id = Number(target.dataset.tab);
@@ -422,7 +427,7 @@ function planTabDrop(x: number, y: number): TabDrop | null {
   const index = order.findIndex((tab) => tab.id === id);
   const tab = order[index];
   if (!tab) return null;
-  const after = y > rect.top + rect.height / 2;
+  const after = tabsTop ? x > rect.left + rect.width / 2 : y > rect.top + rect.height / 2;
   return { beforeId: after ? order[index + 1]?.id ?? null : id, group: tab.group, marker: target, mark: after ? 'is-drop-after' : 'is-drop' };
 }
 
@@ -451,13 +456,15 @@ function moveTabDrag(event: PointerEvent): void {
     ghost.style.top = `${rect.top}px`;
     tabDrag.ghost = ghost;
     tabDrag.offsetY = tabDrag.y - rect.top;
+    tabDrag.offsetX = tabDrag.x - rect.left;
     body.append(ghost);
     try {
       tabDrag.root.setPointerCapture(tabDrag.pointer);
     } catch {}
   }
   event.preventDefault();
-  if (tabDrag.ghost) tabDrag.ghost.style.top = `${event.clientY - (tabDrag.offsetY ?? 0)}px`;
+  if (tabDrag.ghost && tabsTop) tabDrag.ghost.style.left = `${event.clientX - (tabDrag.offsetX ?? 0)}px`;
+  else if (tabDrag.ghost) tabDrag.ghost.style.top = `${event.clientY - (tabDrag.offsetY ?? 0)}px`;
   showTabDrop(planTabDrop(event.clientX, event.clientY));
 }
 
@@ -555,7 +562,8 @@ function paletteActions(): PaletteItem[] {
     [S.zoomIn, 'plus', 'Strg+Plus', () => aurum.command('zoom-in')],
     [S.zoomOut, 'minus', 'Strg+Minus', () => aurum.command('zoom-out')],
     [S.zoomReset, 'zoom', 'Strg+0', () => aurum.command('zoom-reset')],
-    [S.actSidebar, 'sidebar', 'Strg+B', () => aurum.setCollapsed(!(state?.collapsed ?? false))],
+    ...(state?.tabsTop ? [] : [[S.actSidebar, 'sidebar', 'Strg+B', () => aurum.setCollapsed(!(state?.collapsed ?? false))] as [string, IconName, string | undefined, () => void]]),
+    [state?.tabsTop ? S.actTabsSide : S.actTabsTop, 'sidebar', undefined, () => aurum.command('tabs-place')],
     [shieldsOn ? S.actShieldsOff : S.actShieldsOn, 'shield', undefined, () => aurum.setShields(!shieldsOn)],
     [S.menuDevtools, 'code', 'F12', () => aurum.command('devtools')],
     [state?.split?.includes(state.activeId) ? S.unsplit : S.splitView, 'split', undefined, () => aurum.command(state?.split?.includes(state.activeId) ? 'unsplit' : 'split')],
@@ -1387,6 +1395,10 @@ function leave(element: HTMLElement): void {
     return;
   }
   element.style.height = `${element.offsetHeight}px`;
+  if (tabsTop) {
+    element.style.width = `${element.offsetWidth}px`;
+    element.style.flex = 'none';
+  }
   element.classList.remove('is-entering', 'is-active');
   element.classList.add('is-leaving');
   const done = () => element.remove();
@@ -1806,6 +1818,12 @@ function render(next: ShellState): void {
   if (next.welcome && !welcomeOpen) openWelcome();
   body.classList.toggle('is-collapsed', next.collapsed && !peeking);
   body.classList.toggle('is-dense', next.dense);
+  if (tabsTop !== next.tabsTop) {
+    tabsTop = next.tabsTop;
+    body.classList.toggle('is-top', tabsTop);
+    tabList.setAttribute('aria-orientation', tabsTop ? 'horizontal' : 'vertical');
+    tabList.scrollTo(0, 0);
+  }
   if (peeking && !next.collapsed) {
     window.clearTimeout(peekTimer);
     setPeek(false);
@@ -2681,6 +2699,11 @@ pwPop.addEventListener('keydown', (event) => {
 aurum.onGroupEdit((id) => {
   requestAnimationFrame(() => editGroup(id));
 });
+tabList.addEventListener('wheel', (event) => {
+  if (!tabsTop || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+  event.preventDefault();
+  tabList.scrollLeft += event.deltaY;
+}, { passive: false });
 tabList.addEventListener('dblclick', (event) => {
   if (event.target === tabList) aurum.newTab();
 });

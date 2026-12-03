@@ -1,6 +1,7 @@
 :root {
   color-scheme: light dark;
   --side: 248px;
+  --top: 0px;
   --chrome: #dde1e8;
   --chrome-divider: color-mix(in srgb, var(--chrome) 96%, var(--text));
   --raised: #ffffff;
@@ -546,7 +547,7 @@ svg {
 .find {
   position: fixed;
   z-index: 21;
-  top: 53px;
+  top: calc(var(--top) + 53px);
   right: 16px;
   width: min(320px, calc(100vw - var(--side) - 28px));
   height: 36px;
@@ -992,7 +993,7 @@ svg {
 }
 
 .pop.app-menu {
-  inset: 44px auto auto auto;
+  inset: calc(var(--top) + 44px) auto auto auto;
   width: 300px;
   display: grid;
   gap: 2px;
@@ -1162,7 +1163,7 @@ svg {
 }
 
 .suggest {
-  top: 41px;
+  top: calc(var(--top) + 41px);
   padding: 6px;
   border-radius: 14px;
 }
@@ -1205,7 +1206,7 @@ svg {
 }
 
 .pop {
-  top: 43px;
+  top: calc(var(--top) + 43px);
   width: 300px;
   padding: 14px;
   border-radius: 14px;
@@ -1569,7 +1570,7 @@ svg {
 }
 
 .palette {
-  inset: 56px auto auto 50%;
+  inset: calc(var(--top) + 56px) auto auto 50%;
   width: min(560px, calc(100vw - 32px));
   transform: translateX(-50%);
   padding: 6px;
@@ -1844,7 +1845,7 @@ svg {
 }
 
 .panel {
-  inset: 44px auto 8px var(--side);
+  inset: calc(var(--top) + 44px) auto 8px var(--side);
   width: min(400px, calc(100vw - var(--side) - 16px));
   display: flex;
   flex-direction: column;
@@ -1853,7 +1854,7 @@ svg {
 }
 
 .panel[data-kind="bookmarks"] {
-  inset: 49px auto auto calc(var(--side) + 4px);
+  inset: calc(var(--top) + 49px) auto auto calc(var(--side) + 4px);
   width: min(340px, calc((100vw - var(--side)) * 0.48));
   max-height: min(520px, calc(100vh - 64px));
   border-radius: 7px;
@@ -2633,7 +2634,7 @@ body.is-peek {
 
 .media-pop {
   width: 340px;
-  top: 49px;
+  top: calc(var(--top) + 49px);
   padding: 10px;
 }
 
@@ -2763,7 +2764,7 @@ body.is-peek {
 }
 
 .panel.is-docked {
-  inset: 45px 0 8px auto;
+  inset: calc(var(--top) + 45px) 0 8px auto;
   width: var(--dock, 360px);
   padding: 10px 10px 10px 14px;
   border-radius: 0;
@@ -2806,7 +2807,7 @@ body.is-peek {
 
 .split-grip {
   position: fixed;
-  top: 48px;
+  top: calc(var(--top) + 48px);
   bottom: 8px;
   width: 6px;
   cursor: col-resize;
@@ -2835,7 +2836,7 @@ body.is-peek {
 
 .split-bar {
   position: fixed;
-  top: 46px;
+  top: calc(var(--top) + 46px);
   height: 2px;
   border-radius: 1px;
   background: var(--progress);
@@ -2883,7 +2884,7 @@ body.is-peek {
 
 .ext-pop {
   width: 320px;
-  top: 49px;
+  top: calc(var(--top) + 49px);
   padding: 10px;
 }
 
@@ -3112,4 +3113,209 @@ body.is-peek {
 
 .bar.fit-5 :is(#security:not(.is-warning), #downloads-button, #remote) {
   display: none;
+}
+
+body.is-top {
+  --side: 0px;
+  --top: 40px;
+}
+
+.is-top .side {
+  inset: 0 150px auto 0;
+  width: auto;
+  height: 40px;
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 0 8px;
+  transition: none;
+  -webkit-app-region: drag;
+}
+
+.is-top .side-head {
+  display: none;
+}
+
+.is-top .pins {
+  order: 1;
+  display: flex;
+  gap: 2px;
+  padding: 0 4px 0 0;
+  -webkit-app-region: no-drag;
+}
+
+.is-top .pins:empty {
+  display: none;
+}
+
+.is-top .pin {
+  width: 36px;
+  height: 30px;
+}
+
+.is-top .tabs {
+  order: 2;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border-top: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-app-region: no-drag;
+}
+
+.is-top .tab {
+  flex: 0 1 auto;
+  width: 200px;
+  min-width: 40px;
+  height: 30px;
+  margin-bottom: 0;
+  gap: 8px;
+  container-type: inline-size;
+}
+
+.is-top .tab.is-active {
+  min-width: 132px;
+}
+
+@container (max-width: 72px) {
+  .tab-title,
+  .tab-hint,
+  .tab-split,
+  .tab .tool-small {
+    display: none !important;
+  }
+}
+
+.is-top .new-row {
+  order: 3;
+  gap: 0;
+  margin-left: 2px;
+  -webkit-app-region: no-drag;
+}
+
+.is-top .new-row .new-tab {
+  flex: none;
+  width: 32px;
+  height: 30px;
+  justify-content: center;
+  padding: 0;
+}
+
+.is-top :is(.new-tab span, .new-tab kbd) {
+  display: none;
+}
+
+.is-top .new-private {
+  width: 32px;
+  height: 30px;
+}
+
+.is-top .bar {
+  inset: var(--top) 0 auto 0;
+  padding: 0 0 0 6px;
+}
+
+.is-top .group {
+  flex: none;
+  max-width: 180px;
+  height: 26px;
+  margin: 0 2px 0 6px;
+  padding: 0 4px 0 8px;
+  gap: 6px;
+}
+
+.is-top .group:first-child {
+  margin-left: 0;
+}
+
+.is-top .group-name {
+  flex: 0 1 auto;
+}
+
+.is-top .group-name.is-unnamed,
+.is-top .group-add {
+  display: none;
+}
+
+.is-top .group {
+  padding-right: 8px;
+}
+
+.is-top .tab.in-group {
+  margin-left: 0;
+}
+
+.is-top .tab.in-group::after {
+  top: auto;
+  bottom: -3px;
+  left: 0;
+  right: -2px;
+  width: auto;
+  height: 2px;
+}
+
+.is-top .tab.in-group.group-end {
+  margin-right: 6px;
+  margin-bottom: 0;
+}
+
+.is-top .tab.in-group.group-end::after {
+  right: 0;
+  bottom: -3px;
+  border-radius: 0 1px 1px 0;
+}
+
+.is-top .tab.is-drop::before {
+  inset: 4px auto 4px -2px;
+  width: 2px;
+  height: auto;
+}
+
+.is-top .tab.is-drop-after::before {
+  inset: 4px -2px 4px auto;
+  width: 2px;
+  height: auto;
+}
+
+.is-top .group.is-drop::before {
+  inset: 3px auto 3px -4px;
+  width: 2px;
+  height: auto;
+}
+
+@keyframes tab-in-top {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes tab-out-top {
+  to {
+    opacity: 0;
+    width: 0;
+    min-width: 0;
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+.is-top .tabs .is-entering {
+  animation-name: tab-in-top;
+}
+
+.is-top .tabs .is-leaving {
+  animation-name: tab-out-top;
+}
+
+.is-top .tab-ghost {
+  transform: rotate(-0.6deg) scale(1.02);
 }

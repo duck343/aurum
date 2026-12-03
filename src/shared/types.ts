@@ -250,6 +250,7 @@ export interface ShellState {
   media: MediaTab[];
   compact: boolean;
   dense: boolean;
+  tabsTop: boolean;
   profile: ProfileInfo | null;
   profiles: ProfileInfo[];
   collapsed: boolean;
@@ -293,6 +294,7 @@ export interface SettingsState {
   danger: boolean;
   spelling: boolean;
   dense: boolean;
+  tabsTop: boolean;
   sleep: boolean;
   sleepMinutes: number;
   mcp: 'off' | 'waiting' | 'connected';
@@ -335,7 +337,7 @@ export interface SettingsState {
   keyNote: KeyNote | null;
 }
 
-export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | 'spelling' | 'dense' | 'downloadDir' | 'downloadAsk' | 'autofill' | 'danger' | 'exitHistory' | 'exitSite' | 'exitCache' | `shield.${ShieldKey}`;
+export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | 'spelling' | 'dense' | 'tabsTop' | 'downloadDir' | 'downloadAsk' | 'autofill' | 'danger' | 'exitHistory' | 'exitSite' | 'exitCache' | `shield.${ShieldKey}`;
 
 export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove' | 'engine-add' | 'engine-remove' | 'key-record' | 'key-cancel' | 'key-reset' | 'key-reset-all' | 'profile-add' | 'profile-rename' | 'profile-color' | 'profile-remove' | 'profile-launch';
 
@@ -424,7 +426,7 @@ export interface AurumApi {
 
 export type NoticeAction = 'undo-close';
 
-export type MenuCommand = 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'find' | 'print' | 'save' | 'devtools' | 'private' | 'reopen' | 'palette' | 'new-window' | 'reader' | 'translate' | 'screenshot' | 'screenshot-full' | 'split' | 'unsplit' | 'dedupe' | 'pip' | 'close-idle' | 'group-site' | 'theme-dark' | 'theme-light' | 'theme-system' | 'copy-url' | 'copy-markdown' | 'downloads-folder' | 'welcome' | 'private-tab' | 'undo-close' | 'update' | 'profiles';
+export type MenuCommand = 'tabs-place' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'find' | 'print' | 'save' | 'devtools' | 'private' | 'reopen' | 'palette' | 'new-window' | 'reader' | 'translate' | 'screenshot' | 'screenshot-full' | 'split' | 'unsplit' | 'dedupe' | 'pip' | 'close-idle' | 'group-site' | 'theme-dark' | 'theme-light' | 'theme-system' | 'copy-url' | 'copy-markdown' | 'downloads-folder' | 'welcome' | 'private-tab' | 'undo-close' | 'update' | 'profiles';
 
 export const CHANNEL = {
   navigate: 'ui:navigate',

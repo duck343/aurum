@@ -26,6 +26,7 @@ import { Tab, type TabHost, type TabSnapshot } from './tabs';
 const TOOLBAR_HEIGHT = 44;
 const SIDEBAR_WIDTH = 248;
 const SIDEBAR_COLLAPSED = 56;
+const TAB_STRIP = 40;
 const BOTTOM_INSET = 8;
 const UI_URL = 'app://aurum/index.html';
 const BOUNDS_FILE = 'window.json';
@@ -173,7 +174,7 @@ export class Shell implements HubWindow {
       title: 'Aurum',
       backgroundColor: colors.chrome,
       titleBarStyle: 'hidden',
-      titleBarOverlay: { color: colors.chrome, symbolColor: colors.symbol, height: TOOLBAR_HEIGHT },
+      titleBarOverlay: { color: colors.chrome, symbolColor: colors.symbol, height: options.hub.tabsTop ? TAB_STRIP : TOOLBAR_HEIGHT },
     });
     if (options.offscreen || options.inactive) this.win.showInactive();
     else if (bounds.maximized) this.win.maximize();
@@ -260,7 +261,7 @@ export class Shell implements HubWindow {
   }
 
   openPrivateWindow(url?: string): number | null {
-    return this.options.openPrivate({ engine: this.hub.engine, theme: this.hub.theme, sleep: this.hub.sleep, sleepMinutes: this.hub.sleepMinutes, language: this.hub.language, engines: this.hub.customEngines, spelling: this.hub.spelling, dense: this.hub.dense, downloadDir: this.hub.downloadDir, downloadAsk: this.hub.downloadAsk }, url);
+    return this.options.openPrivate({ engine: this.hub.engine, theme: this.hub.theme, sleep: this.hub.sleep, sleepMinutes: this.hub.sleepMinutes, language: this.hub.language, engines: this.hub.customEngines, spelling: this.hub.spelling, dense: this.hub.dense, tabsTop: this.hub.tabsTop, downloadDir: this.hub.downloadDir, downloadAsk: this.hub.downloadAsk }, url);
   }
 
   get isPrivate(): boolean {
@@ -803,7 +804,7 @@ export class Shell implements HubWindow {
   private readonly applyTheme = (): void => {
     const colors = palette();
     this.win.setBackgroundColor(colors.chrome);
-    this.win.setTitleBarOverlay({ color: colors.chrome, symbolColor: colors.symbol, height: TOOLBAR_HEIGHT });
+    this.win.setTitleBarOverlay({ color: colors.chrome, symbolColor: colors.symbol, height: this.hub.tabsTop ? TAB_STRIP : TOOLBAR_HEIGHT });
   };
 
   private layout(): void {
@@ -816,8 +817,8 @@ export class Shell implements HubWindow {
       view.setBounds({ x: 0, y: 0, width, height });
       return;
     }
-    const left = this.sidebarCollapsed ? SIDEBAR_COLLAPSED : SIDEBAR_WIDTH;
-    const top = TOOLBAR_HEIGHT + 1;
+    const left = this.leftEdge;
+    const top = this.topEdge;
     const area = Math.max(0, width - left - Math.min(this.dock, Math.max(0, width - left - 240)));
     const tall = Math.max(0, height - top - BOTTOM_INSET);
     const pane = this.panes();
@@ -842,15 +843,15 @@ export class Shell implements HubWindow {
   private splitGap(): { x: number; left: number; width: number } | null {
     if (!this.partner() || this.chromeHidden) return null;
     const [width = 0] = this.win.getContentSize();
-    const left = this.sidebarCollapsed ? SIDEBAR_COLLAPSED : SIDEBAR_WIDTH;
+    const left = this.leftEdge;
     const area = Math.max(0, width - left - Math.min(this.dock, Math.max(0, width - left - 240)));
     return { x: left + this.splitFirst(area), left, width: area };
   }
 
   private singleBounds(): { x: number; y: number; width: number; height: number } {
     const [width = 0, height = 0] = this.win.getContentSize();
-    const left = this.sidebarCollapsed ? SIDEBAR_COLLAPSED : SIDEBAR_WIDTH;
-    const top = TOOLBAR_HEIGHT + 1;
+    const left = this.leftEdge;
+    const top = this.topEdge;
     const area = Math.max(0, width - left - Math.min(this.dock, Math.max(0, width - left - 240)));
     return { x: left, y: top, width: Math.max(320, area), height: Math.max(240, height - top - BOTTOM_INSET) };
   }
@@ -870,6 +871,21 @@ export class Shell implements HubWindow {
     } finally {
       if (!this.panes().includes(tab) && !view.webContents.isDestroyed()) root.removeChildView(view);
     }
+  }
+
+  private get leftEdge(): number {
+    if (this.hub.tabsTop) return 0;
+    return this.sidebarCollapsed ? SIDEBAR_COLLAPSED : SIDEBAR_WIDTH;
+  }
+
+  private get topEdge(): number {
+    return TOOLBAR_HEIGHT + 1 + (this.hub.tabsTop ? TAB_STRIP : 0);
+  }
+
+  applyTabsPlace(): void {
+    this.applyTheme();
+    this.layout();
+    this.push();
   }
 
   private get narrow(): boolean {
@@ -969,6 +985,7 @@ export class Shell implements HubWindow {
       media: this.mediaTabs(),
       compact: this.narrow,
       dense: this.hub.dense,
+      tabsTop: this.hub.tabsTop,
       ...this.profileState(),
       active: (() => {
         const prefs = this.hub.shields.forUrl(tab.pageUrl);
@@ -982,7 +999,7 @@ export class Shell implements HubWindow {
           shieldCustom: this.hub.shields.custom(hostOf(tab.pageUrl)).length > 0,
         });
       })(),
-      collapsed: this.sidebarCollapsed,
+      collapsed: !this.hub.tabsTop && this.sidebarCollapsed,
       welcome: this.welcoming,
       downloads: this.hub.downloads.list(),
       downloadsUnseen: this.hub.downloads.unseen,
@@ -1105,6 +1122,7 @@ export class Shell implements HubWindow {
       danger: this.hub.danger,
       spelling: this.hub.spelling,
       dense: this.hub.dense,
+      tabsTop: this.hub.tabsTop,
       sleep: this.hub.sleep,
       sleepMinutes: this.hub.sleepMinutes,
       mcp: this.hub.mcpStatus,
@@ -1178,6 +1196,9 @@ export class Shell implements HubWindow {
       this.hub.downloadDir = value;
     } else if (key === 'dense' && typeof value === 'boolean') {
       this.hub.dense = value;
+    } else if (key === 'tabsTop' && typeof value === 'boolean') {
+      this.hub.tabsTop = value;
+      for (const window of this.hub.windows) window.applyTabsPlace();
     } else if (key === 'spelling' && typeof value === 'boolean') {
       this.hub.spelling = value;
       this.hub.applySpelling();
@@ -1551,6 +1572,7 @@ export class Shell implements HubWindow {
   }
 
   private setCollapsed(collapsed: boolean): void {
+    if (this.hub.tabsTop) return;
     if (this.narrow) this.narrowExpanded = !collapsed;
     else this.collapsed = collapsed;
     this.layout();
@@ -1560,6 +1582,10 @@ export class Shell implements HubWindow {
 
   private command(name: unknown): void {
     const tab = this.current;
+    if (name === 'tabs-place') {
+      this.setSetting('tabsTop', !this.hub.tabsTop);
+      return;
+    }
     if (name === 'zoom-in') tab.zoomBy(1);
     else if (name === 'zoom-out') tab.zoomBy(-1);
     else if (name === 'zoom-reset') tab.zoomBy(0);

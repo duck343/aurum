@@ -230,7 +230,7 @@ function general(): void {
     dirReset.hidden = !next.downloadCustom;
   });
   const downloadCard = card(dirRow, switchRow('download-ask', S.downloadAskTitle, S.downloadAskHint, 'downloadAsk', (next) => next.downloadAsk));
-  section('allgemein', S.setGeneral, 'gear', null, card(defaultRow, langRow, themeRow, switchRow('dense', S.denseTitle, S.denseHint, 'dense', (next) => next.dense), switchRow('restore', S.restoreTitle, S.restoreHint, 'restore', (next) => next.restore), switchRow('spelling', S.spellingTitle, S.spellingHint, 'spelling', (next) => next.spelling), switchRow('sleep', S.sleepTitle, S.sleepHint, 'sleep', (next) => next.sleep), delayRow), downloadCard);
+  section('allgemein', S.setGeneral, 'gear', null, card(defaultRow, langRow, themeRow, switchRow('tabs-top', S.tabsTopTitle, S.tabsTopHint, 'tabsTop', (next) => next.tabsTop), switchRow('dense', S.denseTitle, S.denseHint, 'dense', (next) => next.dense), switchRow('restore', S.restoreTitle, S.restoreHint, 'restore', (next) => next.restore), switchRow('spelling', S.spellingTitle, S.spellingHint, 'spelling', (next) => next.spelling), switchRow('sleep', S.sleepTitle, S.sleepHint, 'sleep', (next) => next.sleep), delayRow), downloadCard);
 }
 
 function profiles(): void {
