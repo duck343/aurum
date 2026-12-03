@@ -147,7 +147,7 @@ ${'<h3>'.repeat(150000)}
   const settings = await findPage(app, (u) => u.startsWith('app://aurum/pages/settings.html'));
   await settings.waitForSelector('#bookmarks-import-html');
   const before = Date.now();
-  await settings.click('#bookmarks-import-html');
+  await settings.evaluate(() => document.getElementById('bookmarks-import-html').click());
   const note = await waitFor(async () => { const t = await settings.textContent('#io-note-bookmarks'); return t && t.includes('von') ? t : null; }, 20000);
   const took = Date.now() - before;
   check('Praeparierte Lesezeichen-Datei haengt den Browser nicht auf', !!note && took < 6000, `${took} ms ${note}`);
