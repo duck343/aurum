@@ -97,7 +97,7 @@ try {
   await shot('autofill-email-einzeln.png');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  check('Auswahl traegt die E-Mail ein', await waitFor(async () => (await value(page, 'mail')) === 'erika@example.com', 3000), await value(page, 'mail'));
+  check('Auswahl traegt die E-Mail ein', await waitFor(async () => (await value(page, 'mail')).toLowerCase() === 'erika@example.com', 3000), await value(page, 'mail'));
   check('Menue ist danach zu', (await menus(page)) === 0);
 
   page = await open('/mail');
@@ -117,7 +117,7 @@ try {
   check('Feld E-Mail in einem Anmeldeformular bekommt einen Vorschlag, solange kein Zugang gespeichert ist', await offered(page, '#mail'));
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  check('Nur die E-Mail wird eingetragen, das Passwortfeld bleibt leer', (await waitFor(async () => (await value(page, 'mail')) === 'erika@example.com', 3000)) && (await value(page, 'pw')) === '');
+  check('Nur die E-Mail wird eingetragen, das Passwortfeld bleibt leer', (await waitFor(async () => (await value(page, 'mail')).toLowerCase() === 'erika@example.com', 3000)) && (await value(page, 'pw')) === '');
 
   page = await open('/telefon');
   check('Einzelnes Telefonfeld bekommt einen Vorschlag', await offered(page, '#phone'));

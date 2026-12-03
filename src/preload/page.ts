@@ -765,6 +765,33 @@ function exposeStart(): void {
 }
 
 const extensionPage = location.protocol === 'chrome-extension:';
+const SCROLLBAR_CSS = `
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 5px;
+  background: rgb(128 128 128 / 0.55);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
+  background-color: rgb(128 128 128 / 0.8);
+}
+`;
+
+if (!extensionPage) webFrame.insertCSS(SCROLLBAR_CSS, { cssOrigin: 'user' });
 
 if (process.isMainFrame && !extensionPage) {
   startPasswords();
