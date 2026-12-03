@@ -30,10 +30,22 @@ export interface ImportSource {
   has: Record<ImportKind, boolean>;
 }
 
+export interface AddressImport {
+  name: string;
+  company: string;
+  street: string;
+  postal: string;
+  city: string;
+  country: string;
+  email: string;
+  phone: string;
+}
+
 export interface ImportBatch {
   bookmarks: BookmarkImport[];
   history: HistoryImport[];
   logins: LoginImport[];
+  addresses: AddressImport[];
   locked: number;
   failed: ImportKind[];
 }
@@ -73,7 +85,7 @@ function chromiumSources(base: string, browser: { id: string; name: string }): I
   const found: Array<{ folder: string; label: string; source: ImportSource }> = [];
   for (const folder of folders) {
     const dir = folder ? path.join(base, folder) : base;
-    const has = { bookmarks: existsSync(path.join(dir, 'Bookmarks')), history: existsSync(path.join(dir, 'History')), passwords: existsSync(path.join(dir, 'Login Data')) };
+    const has = { bookmarks: existsSync(path.join(dir, 'Bookmarks')), history: existsSync(path.join(dir, 'History')), passwords: existsSync(path.join(dir, 'Login Data')), addresses: existsSync(path.join(dir, 'Web Data')) };
     if (!has.bookmarks && !has.history && !has.passwords) continue;
     const given = names[folder]?.name;
     const first = found.length === 0;
@@ -101,7 +113,7 @@ function firefoxSources(base: string): ImportSource[] {
     kind: 'firefox' as const,
     dir: path.join(base, folder),
     stateFile: '',
-    has: { bookmarks: true, history: true, passwords: false },
+    has: { bookmarks: true, history: true, passwords: false, addresses: existsSync(path.join(base, folder, 'autofill-profiles.json')) },
   }));
 }
 
@@ -195,6 +207,64 @@ function firefoxBookmarks(dir: string, label: string): Promise<BookmarkImport[]>
   });
 }
 
+const COUNTRY_NAMES: Record<string, string> = { AT: 'Österreich', DE: 'Deutschland', CH: 'Schweiz', IT: 'Italien', FR: 'Frankreich', GB: 'Vereinigtes Königreich', US: 'Vereinigte Staaten' };
+const TOKEN_FIRST = 3;
+const TOKEN_MIDDLE = 4;
+const TOKEN_LAST = 5;
+const TOKEN_FULL = 7;
+const TOKEN_EMAIL = 9;
+const TOKEN_PHONE = 14;
+const TOKEN_CITY = 33;
+const TOKEN_ZIP = 35;
+const TOKEN_COUNTRY = 36;
+const TOKEN_COMPANY = 60;
+const TOKEN_STREET = 77;
+
+function oneLine(value: unknown): string {
+  return typeof value === 'string' ? value.replace(/\s*[\r\n]+\s*/g, ', ').trim().slice(0, 200) : '';
+}
+
+function countryName(value: string): string {
+  return COUNTRY_NAMES[value.toUpperCase()] ?? value;
+}
+
+function chromiumAddresses(dir: string): Promise<AddressImport[]> {
+  return withCopy(path.join(dir, 'Web Data'), (db) => {
+    const tables = new Set((db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<Record<string, unknown>>).map((row) => String(row.name)));
+    const table = ['address_type_tokens', 'local_addresses_type_tokens'].find((name) => tables.has(name));
+    if (!table) return [];
+    const rows = db.prepare(`SELECT guid, type, value FROM ${table} WHERE value <> '' LIMIT 20000`).all() as Array<Record<string, unknown>>;
+    const byGuid = new Map<string, Map<number, string>>();
+    for (const row of rows) {
+      const guid = String(row.guid);
+      const tokens = byGuid.get(guid) ?? new Map<number, string>();
+      tokens.set(Number(row.type), oneLine(row.value));
+      byGuid.set(guid, tokens);
+    }
+    const out: AddressImport[] = [];
+    for (const tokens of byGuid.values()) {
+      const get = (type: number) => tokens.get(type) ?? '';
+      const name = get(TOKEN_FULL) || [get(TOKEN_FIRST), get(TOKEN_MIDDLE), get(TOKEN_LAST)].filter(Boolean).join(' ');
+      const address = { name, company: get(TOKEN_COMPANY), street: get(TOKEN_STREET), postal: get(TOKEN_ZIP), city: get(TOKEN_CITY), country: countryName(get(TOKEN_COUNTRY)), email: get(TOKEN_EMAIL), phone: get(TOKEN_PHONE) };
+      if (address.name || address.street || address.email) out.push(address);
+    }
+    return out.slice(0, 60);
+  });
+}
+
+function firefoxAddresses(dir: string): AddressImport[] {
+  const data = JSON.parse(readFileSync(path.join(dir, 'autofill-profiles.json'), 'utf8')) as { addresses?: Array<Record<string, unknown>> };
+  const out: AddressImport[] = [];
+  for (const entry of Array.isArray(data.addresses) ? data.addresses.slice(0, 60) : []) {
+    if (!entry || typeof entry !== 'object' || entry.deleted === true) continue;
+    const text = (key: string) => oneLine(entry[key]);
+    const name = text('name') || [text('given-name'), text('additional-name'), text('family-name')].filter(Boolean).join(' ');
+    const address = { name, company: text('organization'), street: text('street-address'), postal: text('postal-code'), city: text('address-level2'), country: countryName(text('country')), email: text('email'), phone: text('tel') };
+    if (address.name || address.street || address.email) out.push(address);
+  }
+  return out;
+}
+
 function unprotect(data: Buffer): Promise<Buffer | null> {
   return new Promise((resolve) => {
     const shell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
@@ -254,7 +324,7 @@ async function chromiumLogins(source: ImportSource): Promise<{ logins: LoginImpo
 }
 
 export async function readBrowser(source: ImportSource, kinds: ImportKind[], label: string): Promise<ImportBatch> {
-  const batch: ImportBatch = { bookmarks: [], history: [], logins: [], locked: 0, failed: [] };
+  const batch: ImportBatch = { bookmarks: [], history: [], logins: [], addresses: [], locked: 0, failed: [] };
   const wanted = (kind: ImportKind) => kinds.includes(kind) && source.has[kind];
   if (wanted('bookmarks')) {
     try {
@@ -277,6 +347,13 @@ export async function readBrowser(source: ImportSource, kinds: ImportKind[], lab
       batch.locked = result.locked;
     } catch {
       batch.failed.push('passwords');
+    }
+  }
+  if (wanted('addresses')) {
+    try {
+      batch.addresses = source.kind === 'firefox' ? firefoxAddresses(source.dir) : await chromiumAddresses(source.dir);
+    } catch {
+      batch.failed.push('addresses');
     }
   }
   return batch;

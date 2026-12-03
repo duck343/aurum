@@ -313,6 +313,14 @@ const MENU_CSS = `
   color: #454c59;
   font-weight: 400;
 }
+.rule {
+  height: 1px;
+  margin: 4px 6px;
+  background: #e3e7ee;
+}
+.foot {
+  padding-left: 39px;
+}
 .dots {
   color: #454c59;
   font-size: 10px;
@@ -343,6 +351,9 @@ const MENU_CSS = `
   .sub,
   .name.none {
     color: #a9b1be;
+  }
+  .rule {
+    background: #2a303c;
   }
   .row:hover,
   .row.on {

@@ -79,6 +79,19 @@ addLogin.run('https://neu.example/login', 'carl', seal('nicht-lesbar', 'v20'), 0
 addLogin.run('https://nie.example/', '', Buffer.alloc(0), 1, 2);
 addLogin.run('https://kaputt.example/', 'dora', Buffer.concat([Buffer.from('v10'), randomBytes(40)]), 0, 1);
 logins.close();
+const webData = new DatabaseSync(join(brave, 'Default', 'Web Data'));
+webData.exec('CREATE TABLE addresses(guid TEXT PRIMARY KEY, use_count INTEGER DEFAULT 0, use_date INTEGER DEFAULT 0)');
+webData.exec('CREATE TABLE address_type_tokens(guid TEXT, type INTEGER, value TEXT, verification_status INTEGER DEFAULT 0, observations BLOB)');
+const addToken = webData.prepare('INSERT INTO address_type_tokens(guid, type, value) VALUES (?, ?, ?)');
+for (const guid of ['a-1', 'a-doppelt']) {
+  webData.prepare('INSERT INTO addresses(guid) VALUES (?)').run(guid);
+  for (const [type, value] of [[3, 'Erika'], [4, ''], [5, 'Mustermann'], [7, ''], [9, 'erika@example.com'], [14, '+43 1 2345678'], [33, 'Wien'], [34, ''], [35, '1010'], [36, 'AT'], [60, 'Beispiel GmbH'], [77, 'Musterstraße 12\nTop 4'], [103, 'Musterstraße']]) addToken.run(guid, type, value);
+}
+webData.prepare('INSERT INTO addresses(guid) VALUES (?)').run('a-2');
+addToken.run('a-2', 9, 'nur-mail@example.com');
+webData.prepare('INSERT INTO addresses(guid) VALUES (?)').run('a-leer');
+addToken.run('a-leer', 33, 'Graz');
+webData.close();
 const loginHash = createHash('sha256').update(readFileSync(join(brave, 'Default', 'Login Data'))).digest('hex');
 
 const opera = join(fake, 'Roaming', 'Opera Software', 'Opera Stable', 'Default');
@@ -102,6 +115,7 @@ addMark.run(4, 1, 2, 3, 0, 'Gartenplan', (now - 5000) * 1000, 'mnopqrstuvwx');
 addMark.run(5, 1, 3, 2, 1, 'Intern', 0, 'yzabcdefghij');
 addMark.run(6, 1, 1, 2, 2, 'Fuchsbau', 0, 'klmnopqrstuv');
 places.close();
+writeFileSync(join(fox, 'autofill-profiles.json'), JSON.stringify({ addresses: [{ 'given-name': 'Max', 'family-name': 'Fuchs', 'street-address': 'Waldweg 3', 'postal-code': '8010', 'address-level2': 'Graz', country: 'AT', email: 'max@example.com', tel: '0316 123' }, { 'given-name': 'Alt', deleted: true }] }));
 
 const app = await electron.launch({ executablePath: require('electron'), args: [root, `--user-data-dir=${join(work, 'p')}`, '--aurum-test-offscreen', '--aurum-no-extensions', `--aurum-import-root=${fake}`], cwd: root, colorScheme: null });
 const shot = async (name) => {
@@ -126,7 +140,7 @@ try {
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
   await settings.waitForSelector('#import-sources .row');
   const rows = await settings.$$eval('#import-sources .row', (nodes) => nodes.map((node) => `${node.querySelector('.row-title')?.textContent} | ${node.querySelector('.row-hint')?.textContent} | ${node.querySelector('button')?.id}`));
-  check('Brave mit beiden Profilen, Opera und Firefox werden gefunden', rows.length === 4 && rows[0] === 'Brave (Privat) | Lesezeichen, Verlauf, Passwörter | import-brave' && rows[1] === 'Brave (Arbeit) | Lesezeichen | import-brave-profile-1' && rows[2] === 'Opera | Lesezeichen | import-opera' && rows[3] === 'Firefox | Lesezeichen, Verlauf | import-firefox', JSON.stringify(rows));
+  check('Brave mit beiden Profilen, Opera und Firefox werden gefunden', rows.length === 4 && rows[0] === 'Brave (Privat) | Lesezeichen, Verlauf, Passwörter, Adressen | import-brave' && rows[1] === 'Brave (Arbeit) | Lesezeichen | import-brave-profile-1' && rows[2] === 'Opera | Lesezeichen | import-opera' && rows[3] === 'Firefox | Lesezeichen, Verlauf, Adressen | import-firefox', JSON.stringify(rows));
   check('Ein Profilname mit Pfadtrick wird nicht angeboten', !rows.some((row) => row.includes('Falle')));
   check('Lesezeichen-Bereich bietet nur noch die Datei an', (await settings.$$eval('#bookmark-sources button', (nodes) => nodes.map((node) => node.id).join())) === 'bookmarks-import-html');
   await settings.evaluate(() => document.getElementById('import')?.scrollIntoView({ block: 'start' }));
@@ -145,6 +159,12 @@ try {
   check('Brave: Verlauf uebernommen, auch bei gesperrter Datei, ohne versteckte und interne Seiten', first?.includes('3 von 3 Seiten aus dem Verlauf'), first);
   check('Brave: lesbares Passwort uebernommen, unsichere Seite nicht', first?.includes('1 von 2 Passwörtern'), first);
   check('Brave: zusaetzlich geschuetzte Passwoerter werden genannt und zum CSV-Weg verwiesen', first?.includes('2 Passwörter sind in Brave (Privat) zusätzlich geschützt') && first.includes('CSV'), first);
+  check('Brave: Adressen uebernommen, doppelte und leere nicht', first?.includes('2 von 3 Adressen'), first);
+  const addresses = await app.evaluate(() => globalThis.aurumDebug.hub.autofill.addresses().map(({ id, ...rest }) => rest));
+  const erika = addresses.find((entry) => entry.email === 'erika@example.com');
+  check('Adresse kommt vollstaendig an (Name aus Teilen, Land ausgeschrieben, Strasse einzeilig)', erika && erika.name === 'Erika Mustermann' && erika.street === 'Musterstraße 12, Top 4' && erika.postal === '1010' && erika.city === 'Wien' && erika.country === 'Österreich' && erika.company === 'Beispiel GmbH' && erika.phone === '+43 1 2345678', JSON.stringify(addresses));
+  check('Adresse nur mit E-Mail wird auch uebernommen', addresses.some((entry) => entry.email === 'nur-mail@example.com' && !entry.name));
+  check('Adressen liegen nur verschluesselt im Profil', !readFileSync(join(work, 'p', 'autofill.json'), 'utf8').includes('Musterstra'));
   await shot('import-ergebnis.png');
 
   const csv = await app.evaluate(() => globalThis.aurumDebug.hub.vault.exportCsv());
@@ -161,17 +181,20 @@ try {
   check('Lesezeichen behalten ihre Ordner', marks.some((entry) => entry.url === 'https://zeitung.example/heute' && entry.folder === 'Aus Brave (Privat)/Lesezeichenleiste/Lesen'), JSON.stringify(marks).slice(0, 400));
 
   const second = await noteAfter('#import-brave', '0 von 2 Lesezeichen');
-  check('Zweiter Import legt nichts doppelt an', !!second && second.includes('0 von 3 Seiten') && second.includes('0 von 2 Passwörtern'), second ?? await settings.textContent('#io-note-import'));
+  check('Zweiter Import legt nichts doppelt an', !!second && second.includes('0 von 3 Seiten') && second.includes('0 von 2 Passwörtern') && second.includes('0 von 3 Adressen'), second ?? await settings.textContent('#io-note-import'));
   const again = await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].options.data.list('history', ''));
   check('Verlauf ist nach dem zweiten Import unveraendert', again.length === 3);
 
   await settings.click('#import-kind-history');
   await settings.click('#import-kind-passwords');
+  await settings.click('#import-kind-addresses');
   const fox1 = await noteAfter('#import-firefox', 'Firefox');
-  check('Firefox nur mit Lesezeichen, wenn der Rest abgewaehlt ist', fox1?.includes('2 von 2 Lesezeichen') && !fox1.includes('Verlauf'), fox1);
+  check('Firefox nur mit Lesezeichen, wenn der Rest abgewaehlt ist', fox1?.includes('2 von 2 Lesezeichen') && !fox1.includes('Verlauf') && !fox1.includes('Adressen'), fox1);
   await settings.click('#import-kind-history');
+  await settings.click('#import-kind-addresses');
   const fox2 = await noteAfter('#import-firefox', 'Verlauf');
   check('Firefox: Verlauf uebernommen', fox2?.includes('1 von 1 Seiten aus dem Verlauf'), fox2);
+  check('Firefox: Adresse uebernommen, geloeschte nicht', fox2?.includes('1 von 1 Adressen'), fox2);
   const marks2 = await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].options.data.list('bookmarks', ''));
   check('Firefox-Lesezeichen mit Ordnerpfad, ohne interne Eintraege', marks2.some((entry) => entry.url === 'https://garten.example/' && entry.folder === 'Aus Firefox/Lesezeichenleiste/Hobby') && !marks2.some((entry) => entry.url.startsWith('place:')), JSON.stringify(marks2).slice(0, 500));
 
@@ -182,6 +205,7 @@ try {
 
   await settings.click('#import-kind-bookmarks');
   await settings.click('#import-kind-history');
+  await settings.click('#import-kind-addresses');
   const none = await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].settingsAction('browser-import', JSON.stringify({ source: 'brave', kinds: [] })));
   check('Ohne Auswahl passiert nichts', none === false);
   const unknown = await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].settingsAction('browser-import', JSON.stringify({ source: '..\\\\..\\\\fremd', kinds: ['passwords'] })));

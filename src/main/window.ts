@@ -60,7 +60,7 @@ interface SavedBounds {
   maximized?: boolean;
 }
 
-const IMPORT_KINDS: ImportKind[] = ['bookmarks', 'history', 'passwords'];
+const IMPORT_KINDS: ImportKind[] = ['bookmarks', 'history', 'passwords', 'addresses'];
 
 export interface DataPort {
   visit(url: string, title: string, typed: boolean): void;
@@ -1103,6 +1103,10 @@ export class Shell implements HubWindow {
         if (batch.locked > 0) hint = M().importLocked(batch.locked, found.name);
       }
     }
+    if (kinds.includes('addresses') && found.has.addresses && !failed.includes('addresses')) {
+      if (!this.hub.autofill.available) failed.push('addresses');
+      else if (batch.addresses.length) parts.push(M().importAddresses(this.hub.autofill.importAddresses(batch.addresses), batch.addresses.length));
+    }
     const text = [parts.length ? M().importDone(found.name, parts) : '', failed.length ? M().importUnread(failed.map((kind) => M().importKind[kind])) : '', hint].filter(Boolean).join(' ');
     this.note('import', parts.length || failed.length ? text : [M().importNothing(found.name), hint].filter(Boolean).join(' '));
     return parts.length > 0;
@@ -1506,6 +1510,10 @@ export class Shell implements HubWindow {
   closeContents(contents: WebContents): void {
     const tab = this.ownsContents(contents);
     if (tab) this.closeTab(tab);
+  }
+
+  showSettings(section: string): void {
+    this.openSettings(section);
   }
 
   private openSettings(section?: string): void {

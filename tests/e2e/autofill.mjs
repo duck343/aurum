@@ -153,9 +153,11 @@ try {
   check('Deutsche Felder richtig befuellt, Gutscheinfeld nicht', guessed && guessed.n === 'Erika Maria Mustermann' && guessed.s === 'Musterstraße 12' && guessed.p === '1010' && guessed.o === 'Wien' && guessed.f === 'Beispiel GmbH' && guessed.g === '', JSON.stringify(guessed));
 
   const login = await open('/login');
-  check('Anmeldeformular bekommt keinen Adressvorschlag', !(await offered(login, '#mail', 800)));
+  check('Anmeldeformular ohne gespeicherten Zugang bekommt die gespeicherte E-Mail angeboten', await offered(login, '#mail', 2500));
+  await login.keyboard.press('Escape');
   const news = await open('/newsletter');
-  check('Einzelnes E-Mail-Feld bekommt keinen Vorschlag', !(await offered(news, '#mail', 800)));
+  check('Einzelnes E-Mail-Feld bekommt die gespeicherte E-Mail angeboten', await offered(news, '#mail', 2500));
+  await news.keyboard.press('Escape');
 
   const cardPage = await open('/karte');
   check('Vorschlag am Kartenfeld', await pick(cardPage, '#number'));

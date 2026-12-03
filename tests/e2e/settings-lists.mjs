@@ -107,6 +107,17 @@ try {
 
   await app.evaluate(() => {
     const hub = globalThis.aurumDebug.hub;
+    for (let i = 0; i < 8; i += 1) hub.autofill.saveAddress({ name: `Person ${i}`, street: `Weg ${i}`, postal: '1010', city: 'Wien' });
+    hub.pushAll();
+  });
+  const addressList = await waitFor(async () => {
+    const info = await page.evaluate(() => ({ total: document.querySelectorAll('#address-list .row:not(.is-fixed)').length, shown: document.querySelectorAll('#address-list .row:not(.is-fixed):not([hidden])').length, adder: !!document.getElementById('address-add')?.offsetParent, more: document.getElementById('address-list-more')?.textContent }));
+    return info.total === 8 ? info : null;
+  }, 5000);
+  check('Adressliste klappt ein, der Knopf zum Hinzufuegen bleibt sichtbar', addressList && addressList.shown === 6 && addressList.adder === true && addressList.more === 'Alle 8 anzeigen', JSON.stringify(addressList));
+
+  await app.evaluate(() => {
+    const hub = globalThis.aurumDebug.hub;
     for (let i = 0; i < 9; i += 1) hub.shields.setOn(`ausnahme${i}.example`, false);
     hub.pushAll();
   }).catch(() => {});

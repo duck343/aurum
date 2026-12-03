@@ -4,6 +4,13 @@ import { S } from '../ui/strings';
 
 type Field = HTMLInputElement | HTMLSelectElement;
 type Group = 'address' | 'card';
+type Only = 'email' | 'phone' | null;
+
+interface Ask {
+  group: Group;
+  only: Only;
+  login: boolean;
+}
 type Kind = 'name' | 'given-name' | 'family-name' | 'organization' | 'street' | 'line2' | 'postal' | 'city' | 'country' | 'email' | 'tel' | 'cc-name' | 'cc-number' | 'cc-exp' | 'cc-exp-month' | 'cc-exp-year' | 'cc-csc';
 
 interface Suggestion {
@@ -129,16 +136,24 @@ export function startAutofill(css: string): void {
       .filter((field) => !field.disabled && visible(field))
       .map((field) => ({ field, kind: kindOf(field) }))
       .filter((entry): entry is { field: Field; kind: Kind } => entry.kind !== null);
-  const groupFor = (field: HTMLInputElement): Group | null => {
+  const strong = (field: Field, kind: Kind): boolean => {
+    const tokens = (field.getAttribute('autocomplete') ?? '').toLowerCase().split(/\s+/);
+    if (tokens.some((token) => TOKENS[token] === kind)) return true;
+    if (field.tagName !== 'INPUT') return false;
+    if (kind === 'email') return true;
+    return kind === 'tel' && (field as HTMLInputElement).type === 'tel' && /phone|telefon|mobil|handy|\btel\b/.test(describe(field));
+  };
+  const groupFor = (field: HTMLInputElement): Ask | null => {
     const kind = kindOf(field);
     if (!kind || kind === 'cc-csc') return null;
     const scope = scopeOf(field);
     const found = fieldsIn(scope);
-    if (CARD_KINDS.has(kind)) return found.some((entry) => entry.kind === 'cc-number') ? 'card' : null;
+    if (CARD_KINDS.has(kind)) return found.some((entry) => entry.kind === 'cc-number') ? { group: 'card', only: null, login: false } : null;
     const kinds = new Set(found.filter((entry) => !CARD_KINDS.has(entry.kind)).map((entry) => entry.kind));
-    if (kinds.size < 3) return null;
-    if (kind === 'email' && scope.querySelector('input[type=password]')) return null;
-    return 'address';
+    const login = !!scope.querySelector('input[type=password]');
+    if (kinds.size >= 3 && !(kind === 'email' && login)) return { group: 'address', only: null, login: false };
+    if (!strong(field, kind)) return null;
+    return { group: 'address', only: kind === 'email' ? 'email' : kind === 'tel' ? 'phone' : null, login };
   };
 
   const setInput = (input: HTMLInputElement, value: string) => {
@@ -228,6 +243,10 @@ export function startAutofill(css: string): void {
     menu.rows.forEach((row, at) => row.classList.toggle('on', at === index));
     menu.rows[index]?.scrollIntoView({ block: 'nearest' });
   };
+  const manage = () => {
+    closeMenu();
+    ipcRenderer.send(PAGE_CHANNEL.autofillManage);
+  };
   const choose = (item: Suggestion) => {
     const current = menu;
     closeMenu();
@@ -267,7 +286,7 @@ export function startAutofill(css: string): void {
     svg.append(path);
     return svg;
   };
-  const openMenu = (field: HTMLInputElement, group: Group, items: Suggestion[]) => {
+  const openMenu = (field: HTMLInputElement, group: Group, only: Only, items: Suggestion[]) => {
     closeMenu();
     if (!sheet) {
       sheet = new CSSStyleSheet();
@@ -293,7 +312,14 @@ export function startAutofill(css: string): void {
       return row;
     });
     list.append(...rows);
-    box.append(part('div', 'head', group === 'card' ? S.autofillCardHead : S.autofillAddressHead), list);
+    const foot = part('div', 'row foot');
+    foot.append(part('span', 'name none', group === 'card' ? S.autofillManageCards : S.autofillManageAddresses));
+    foot.addEventListener('mousedown', (event) => event.preventDefault());
+    foot.addEventListener('click', (event) => {
+      if (event.isTrusted) manage();
+    });
+    rows.push(foot);
+    box.append(part('div', 'head', group === 'card' ? S.autofillCardHead : only === 'email' ? S.autofillEmailHead : only === 'phone' ? S.autofillPhoneHead : S.autofillAddressHead), list, part('div', 'rule'), foot);
     shadow.append(box);
     host.setAttribute('popover', 'manual');
     document.documentElement.append(host);
@@ -307,13 +333,13 @@ export function startAutofill(css: string): void {
     const field = target as HTMLInputElement | null;
     if (!field || field === skip || field.tagName !== 'INPUT' || field.disabled || field.readOnly || field.value) return;
     if (menu?.field === field) return;
-    const group = groupFor(field);
-    if (!group) return;
+    const ask = groupFor(field);
+    if (!ask) return;
     const token = ++asked;
-    ipcRenderer.invoke(PAGE_CHANNEL.autofillList, group).then(
+    ipcRenderer.invoke(PAGE_CHANNEL.autofillList, ask.group, { only: ask.only, login: ask.login }).then(
       (items: Suggestion[]) => {
         if (token !== asked || document.activeElement !== field || field.value || !Array.isArray(items) || items.length === 0) return;
-        openMenu(field, group, items);
+        openMenu(field, ask.group, ask.only, items);
       },
       () => {},
     );
@@ -340,6 +366,7 @@ export function startAutofill(css: string): void {
       event.stopImmediatePropagation();
       const item = menu.items[menu.active];
       if (item) choose(item);
+      else manage();
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopImmediatePropagation();

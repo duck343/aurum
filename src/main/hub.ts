@@ -67,6 +67,7 @@ export interface HubWindow {
   askExtension(ask: import('../shared/types').ExtensionInstallAsk): Promise<boolean>;
   openForExtension(url: string | undefined, active: boolean): [WebContents, BaseWindow];
   ownsContents(contents: WebContents): Tab | null;
+  showSettings(section: string): void;
   selectContents(contents: WebContents): void;
   closeContents(contents: WebContents): void;
   attachExtensions(): void;
@@ -138,7 +139,7 @@ export class Hub {
     shields.onChange(() => this.pushAll());
     this.downloads = new Downloads(pageSession, () => this.pushAll(), () => ({ dir: this.downloadsDir(), ask: this.downloadAsk }));
     this.vault = new PasswordVault(pageSession, () => this.pushAll(), agentDrives);
-    this.autofill = new Autofill(pageSession, () => this.mcpStatus !== 'connected');
+    this.autofill = new Autofill(pageSession, () => this.mcpStatus !== 'connected', (origin) => this.vault.hasLogin(origin), (contents) => this.windows.find((window) => window.ownsContents(contents))?.showSettings('autofill'));
     this.control = new ControlServer(
       automationHandlers({
         list: () => this.windows.flatMap((window) => window.tabList()),

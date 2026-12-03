@@ -1,4 +1,4 @@
-import { ipcMain, safeStorage, type Session } from 'electron';
+import { ipcMain, safeStorage, type Session, type WebContents } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { PAGE_CHANNEL } from '../shared/page';
 import type { AutofillAddress, AutofillCard } from '../shared/types';
@@ -71,6 +71,8 @@ export class Autofill {
   constructor(
     private readonly session: Session,
     private readonly cardsAllowed: () => boolean,
+    private readonly hasLogin: (origin: string) => boolean = () => false,
+    private readonly onManage: (contents: WebContents) => void = () => {},
   ) {
     const raw = readJson<Partial<Data>>(FILE, {});
     this.data = {
@@ -79,12 +81,30 @@ export class Autofill {
       items: Array.isArray(raw.items) ? raw.items.filter((item) => item && typeof item.id === 'string' && typeof item.secret === 'string' && (item.kind === 'address' || item.kind === 'card')).slice(0, MAX_ENTRIES * 2) : [],
     };
 
-    ipcMain.handle(PAGE_CHANNEL.autofillList, (event, kind: unknown): AutofillSuggestion[] => {
-      if (event.sender.session !== this.session || !this.usable(kind) || !loginOrigin(event.senderFrame) || !realInputWithin(event.sender.id, INPUT_WINDOW_MS)) return [];
+    ipcMain.handle(PAGE_CHANNEL.autofillList, (event, kind: unknown, wanted: unknown): AutofillSuggestion[] => {
+      const origin = loginOrigin(event.senderFrame);
+      if (event.sender.session !== this.session || !this.usable(kind) || !origin || !realInputWithin(event.sender.id, INPUT_WINDOW_MS)) return [];
       if (kind === 'card') {
         return this.cards().map((card) => ({ id: card.id, title: masked(card.last4), detail: [card.holder, expiry(card)].filter(Boolean).join(' · ') }));
       }
+      const options = wanted && typeof wanted === 'object' ? (wanted as { only?: unknown; login?: unknown }) : {};
+      if (options.login === true && this.hasLogin(origin)) return [];
+      if (options.only === 'email' || options.only === 'phone') {
+        const key = options.only;
+        const seen = new Set<string>();
+        return this.addresses().flatMap((address) => {
+          const value = address[key].trim();
+          if (!value || seen.has(value.toLowerCase())) return [];
+          seen.add(value.toLowerCase());
+          return [{ id: address.id, title: value, detail: address.name || address.company || address.street }];
+        });
+      }
       return this.addresses().map((address) => ({ id: address.id, title: address.name || address.company || address.street, detail: [address.street, [address.postal, address.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') }));
+    });
+
+    ipcMain.on(PAGE_CHANNEL.autofillManage, (event) => {
+      if (event.sender.session !== this.session || !loginOrigin(event.senderFrame) || !realInputWithin(event.sender.id, INPUT_WINDOW_MS)) return;
+      this.onManage(event.sender);
     });
 
     ipcMain.handle(PAGE_CHANNEL.autofillGet, (event, kind: unknown, id: unknown): AddressFields | CardFields | null => {
@@ -100,6 +120,23 @@ export class Autofill {
 
   get available(): boolean {
     return safeStorage.isEncryptionAvailable();
+  }
+
+  importAddresses(list: unknown[]): number {
+    if (!this.available) return 0;
+    const keyOf = (fields: AddressFields) => [fields.name, fields.street, fields.postal, fields.email].map((part) => part.trim().toLowerCase()).join('|');
+    const known = new Set(this.addresses().map(keyOf));
+    let added = 0;
+    for (const entry of list.slice(0, MAX_ENTRIES)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const raw = entry as Record<string, unknown>;
+      const fields = Object.fromEntries(ADDRESS_KEYS.map((key) => [key, text(raw[key], LIMITS[key])])) as AddressFields;
+      if ((!fields.name && !fields.street && !fields.email) || known.has(keyOf(fields))) continue;
+      if (!this.store('address', '', fields)) break;
+      known.add(keyOf(fields));
+      added++;
+    }
+    return added;
   }
 
   get enabled(): boolean {

@@ -148,7 +148,7 @@ function fold(list: HTMLElement, searchLabel?: string): HTMLElement[] {
   more.id = `${list.id}-more`;
   let open = false;
   const apply = () => {
-    const rows = Array.from(list.children).filter((row): row is HTMLElement => row instanceof HTMLElement && row.classList.contains('row'));
+    const rows = Array.from(list.children).filter((row): row is HTMLElement => row instanceof HTMLElement && row.classList.contains('row') && !row.classList.contains('is-fixed'));
     const long = rows.length > FOLD_LIMIT;
     const needle = long ? search?.value.trim().toLowerCase() ?? '' : '';
     let shown = 0;
@@ -646,7 +646,7 @@ function autofill(): void {
     return [editButton, removeButton];
   };
   const adder = (id: string, text: string, run: () => void): HTMLDivElement => {
-    const row = make('div', 'row');
+    const row = make('div', 'row is-fixed');
     const button = make('button', 'button', text);
     button.type = 'button';
     button.id = id;
@@ -817,8 +817,8 @@ function bookmarks(): void {
 }
 
 function browserImport(): void {
-  const chosen: Record<ImportKind, boolean> = { bookmarks: true, history: true, passwords: true };
-  const labels: Record<ImportKind, string> = { bookmarks: S.importBookmarks, history: S.importHistory, passwords: S.importPasswords };
+  const chosen: Record<ImportKind, boolean> = { bookmarks: true, history: true, passwords: true, addresses: true };
+  const labels: Record<ImportKind, string> = { bookmarks: S.importBookmarks, history: S.importHistory, passwords: S.importPasswords, addresses: S.importAddresses };
   const pick = (kind: ImportKind, hint: string): HTMLDivElement => {
     const row = make('div', 'row');
     const toggle = make('button', 'switch');
@@ -838,7 +838,7 @@ function browserImport(): void {
   list.id = 'import-sources';
   let known = '';
   updaters.push((next) => {
-    const key = next.importSources.map((source) => `${source.id}:${source.name}:${source.has.bookmarks}${source.has.history}${source.has.passwords}`).join('|');
+    const key = next.importSources.map((source) => `${source.id}:${source.name}:${source.has.bookmarks}${source.has.history}${source.has.passwords}${source.has.addresses}`).join('|');
     if (key === known) return;
     known = key;
     if (next.importSources.length === 0) {
@@ -860,7 +860,7 @@ function browserImport(): void {
       }),
     );
   });
-  section('import', S.setImport, 'inbox', S.importNote, make('div', 'subhead', S.importWhat), card(pick('bookmarks', S.importBookmarksHint), pick('history', S.importHistoryHint), pick('passwords', S.importPasswordsHint)), make('div', 'subhead', S.importFrom), ...fold(list), ioNote('import'));
+  section('import', S.setImport, 'inbox', S.importNote, make('div', 'subhead', S.importWhat), card(pick('bookmarks', S.importBookmarksHint), pick('history', S.importHistoryHint), pick('passwords', S.importPasswordsHint), pick('addresses', S.importAddressesHint)), make('div', 'subhead', S.importFrom), ...fold(list), ioNote('import'));
 }
 
 function data(): void {

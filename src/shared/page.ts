@@ -15,6 +15,7 @@ export const PAGE_CHANNEL = {
   login: 'page:login',
   autofillList: 'page:autofill-list',
   autofillGet: 'page:autofill-get',
+  autofillManage: 'page:autofill-manage',
   background: 'page:background',
   settingsGet: 'settings:get',
   settingsSet: 'settings:set',

@@ -152,6 +152,10 @@ export class PasswordVault {
     });
   }
 
+  hasLogin(origin: string): boolean {
+    return this.data.items.some((item) => item.origin === origin);
+  }
+
   filledIn(webContentsId: number): boolean {
     return this.filled.has(webContentsId);
   }
