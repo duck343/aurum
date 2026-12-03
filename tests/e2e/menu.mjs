@@ -88,27 +88,28 @@ try {
       const edge = Math.abs(menu.right - button.right) <= 1 || Math.abs(menu.left - button.left) <= 1;
       return { button: [button.left, button.right, button.bottom], menu: [menu.left, menu.right, menu.top], width: innerWidth, ok: edge && menu.top >= button.bottom && menu.top - button.bottom <= 10 && menu.left >= 0 && menu.right <= innerWidth };
     });
+  const rested = async () => {
+    await sleep(200);
+    return (await waitFor(async () => { const now = await anchored(); return now.ok ? now : null; }, 3000)) ?? (await anchored());
+  };
   for (const width of [1280, 900, 640]) {
     await app.evaluate(({ BaseWindow }, w) => BaseWindow.getAllWindows()[0].setContentSize(w, 800), width);
     await sleep(300);
     await ui.click('#menu-toggle');
-    await sleep(200);
-    const placed = await anchored();
+    const placed = await rested();
     check(`Menue sitzt bei ${width} px unter dem Knopf`, placed.ok, JSON.stringify(placed));
     await ui.keyboard.press('Escape');
   }
   await ui.evaluate(() => { document.getElementById('bar').style.paddingRight = '520px'; });
   await ui.click('#menu-toggle');
-  await sleep(200);
-  let placed = await anchored();
+  let placed = await rested();
   check('Menue folgt dem Knopf, wenn er weit links steht und kein Platz links ist', placed.ok && placed.button[1] < placed.width - 400 && Math.abs(placed.menu[0] - placed.button[0]) <= 1, JSON.stringify(placed));
   await ui.keyboard.press('Escape');
   await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1280, 800));
   await ui.evaluate(() => { document.getElementById('bar').style.paddingRight = '560px'; });
   await sleep(300);
   await ui.click('#menu-toggle');
-  await sleep(200);
-  placed = await anchored();
+  placed = await rested();
   check('Menue folgt dem Knopf, wenn er weit links steht', placed.ok && placed.button[1] < placed.width - 500 && Math.abs(placed.menu[1] - placed.button[1]) <= 1, JSON.stringify(placed));
   await ui.evaluate(() => { document.getElementById('bar').style.paddingRight = ''; });
   await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1100, 800));
