@@ -880,3 +880,31 @@ button.row:focus-visible {
   [data-color="cyan"] { --g: #5fd4e2; }
   [data-color="orange"] { --g: #ffa25f; }
 }
+
+.fold-search {
+  margin: 0 0 8px;
+}
+
+.fold-more {
+  display: block;
+  height: 32px;
+  margin: 6px 0 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.fold-more:hover,
+.fold-more:active {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.row.is-first {
+  border-top: 0;
+}

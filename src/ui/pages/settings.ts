@@ -131,6 +131,50 @@ function card(...children: HTMLElement[]): HTMLDivElement {
   return box;
 }
 
+const FOLD_LIMIT = 6;
+
+function fold(list: HTMLElement, searchLabel?: string): HTMLElement[] {
+  const search = searchLabel ? make('input', 'text-input fold-search') : null;
+  if (search) {
+    search.type = 'search';
+    search.placeholder = searchLabel!;
+    search.setAttribute('aria-label', searchLabel!);
+    search.spellcheck = false;
+    search.id = `${list.id}-search`;
+  }
+  const none = make('div', 'empty fold-none', S.foldNone);
+  const more = make('button', 'fold-more');
+  more.type = 'button';
+  more.id = `${list.id}-more`;
+  let open = false;
+  const apply = () => {
+    const rows = Array.from(list.children).filter((row): row is HTMLElement => row instanceof HTMLElement && row.classList.contains('row'));
+    const long = rows.length > FOLD_LIMIT;
+    const needle = long ? search?.value.trim().toLowerCase() ?? '' : '';
+    let shown = 0;
+    for (const row of rows) {
+      const hit = !needle || (row.textContent ?? '').toLowerCase().includes(needle);
+      const visible = hit && (open || needle !== '' || shown < FOLD_LIMIT);
+      row.hidden = !visible;
+      row.classList.toggle('is-first', visible && shown === 0);
+      if (visible) shown++;
+    }
+    if (search) search.hidden = !long;
+    none.hidden = needle === '' || shown > 0;
+    more.hidden = !long || needle !== '';
+    more.textContent = open ? S.foldLess : S.foldMore(rows.length);
+    more.setAttribute('aria-expanded', String(open));
+  };
+  more.addEventListener('click', () => {
+    open = !open;
+    apply();
+  });
+  search?.addEventListener('input', apply);
+  new MutationObserver(apply).observe(list, { childList: true });
+  apply();
+  return [...(search ? [search] : []), list, none, more];
+}
+
 function general(): void {
   const themeRow = make('div', 'row');
   const segments = make('div', 'segments');
@@ -439,7 +483,7 @@ function shield(): void {
   resetAll.id = 'shield-reset-all';
   resetAll.addEventListener('click', () => void act('shield-reset-all'));
   resetRow.append(textBox(S.shieldResetAll, S.shieldResetAllHint), resetAll);
-  section('schutz', S.setShield, 'shield', S.shieldNote, card(switchRow('danger', S.dangerSwitchTitle, S.dangerSwitchHint, 'danger', (next) => next.danger)), make('div', 'subhead', S.shieldDefaults), defaults, make('div', 'subhead', S.shieldSites), list, card(resetRow));
+  section('schutz', S.setShield, 'shield', S.shieldNote, card(switchRow('danger', S.dangerSwitchTitle, S.dangerSwitchHint, 'danger', (next) => next.danger)), make('div', 'subhead', S.shieldDefaults), defaults, make('div', 'subhead', S.shieldSites), ...fold(list), card(resetRow));
 }
 
 function passwords(): void {
@@ -519,7 +563,7 @@ function passwords(): void {
   armed(pwExport, S.pwExportButton, S.pwExportConfirm, () => void act('passwords-export'));
   pwExportRow.append(textBox(S.pwExportTitle, S.pwExportHint), pwExport);
   options.append(pwImportRow, pwExportRow, ioNote('passwords'));
-  section('passwoerter', S.passwords, 'key', S.passwordLocked, options, make('div', 'subhead', S.pwSavedTitle), saved, neverHead, never);
+  section('passwoerter', S.passwords, 'key', S.passwordLocked, options, make('div', 'subhead', S.pwSavedTitle), ...fold(saved, S.pwSearch), neverHead, ...fold(never));
 }
 
 function autofill(): void {
@@ -671,7 +715,7 @@ function autofill(): void {
       cardList.replaceChildren(...(next.passwordsAvailable ? (rows.length ? rows : [make('div', 'empty', S.afNoCards)]) : [make('div', 'empty', S.afUnavailable)]), adder('card-add', S.afAddCard, () => cardEditor.open('', {})));
     }
   });
-  section('autofill', S.setAutofill, 'card', S.afNote, options, make('div', 'subhead', S.afAddresses), addressList, addressEditor.form, make('div', 'subhead', S.afCards), cardList, cardEditor.form, make('p', 'section-note is-after', S.afCardLimit));
+  section('autofill', S.setAutofill, 'card', S.afNote, options, make('div', 'subhead', S.afAddresses), ...fold(addressList), addressEditor.form, make('div', 'subhead', S.afCards), ...fold(cardList), cardEditor.form, make('p', 'section-note is-after', S.afCardLimit));
 }
 
 function shortcuts(): void {
@@ -816,7 +860,7 @@ function browserImport(): void {
       }),
     );
   });
-  section('import', S.setImport, 'inbox', S.importNote, make('div', 'subhead', S.importWhat), card(pick('bookmarks', S.importBookmarksHint), pick('history', S.importHistoryHint), pick('passwords', S.importPasswordsHint)), make('div', 'subhead', S.importFrom), list, ioNote('import'));
+  section('import', S.setImport, 'inbox', S.importNote, make('div', 'subhead', S.importWhat), card(pick('bookmarks', S.importBookmarksHint), pick('history', S.importHistoryHint), pick('passwords', S.importPasswordsHint)), make('div', 'subhead', S.importFrom), ...fold(list), ioNote('import'));
 }
 
 function data(): void {
@@ -952,7 +996,7 @@ function extensions(): void {
       }),
     );
   });
-  section('erweiterungen', S.setExtensions, 'puzzle', S.extNote, off, sources, installed, list);
+  section('erweiterungen', S.setExtensions, 'puzzle', S.extNote, off, sources, installed, ...fold(list));
 }
 
 function tools(): void {
