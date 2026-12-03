@@ -226,7 +226,8 @@ function setup(): HTMLElement {
   const box = make('div', 'w-step is-single');
   const left = make('div', 'w-col is-wide');
   const rows = make('div', 'w-rows');
-  const sources = (settings?.importSources ?? []).slice(0, 3);
+  const found = (settings?.importSources ?? []).filter((source) => source.has.bookmarks);
+  const sources = [...found.filter((source) => !source.id.includes('-')), ...found.filter((source) => source.id.includes('-'))].slice(0, 3);
   for (const source of sources) {
     const state = imported.get(source.id);
     const action = state === 'done' ? status(S.wImportDone, true) : state === 'fail' ? status(S.wImportFail, false) : button('w-secondary', S.wImportGo, async () => {

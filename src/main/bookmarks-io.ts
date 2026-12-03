@@ -1,32 +1,8 @@
-import { app } from 'electron';
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import type { BookmarkEntry, BookmarkImport } from '../shared/data';
 
 const WINDOWS_EPOCH_OFFSET_MS = 11644473600000;
 const MAX_IMPORT_CHARS = 48 * 1024 * 1024;
-
-export interface ImportSource {
-  id: string;
-  name: string;
-  file: string;
-}
-
-const BROWSERS: Array<{ id: string; name: string; dir: string[] }> = [
-  { id: 'chrome', name: 'Chrome', dir: ['Google', 'Chrome', 'User Data', 'Default'] },
-  { id: 'edge', name: 'Edge', dir: ['Microsoft', 'Edge', 'User Data', 'Default'] },
-  { id: 'brave', name: 'Brave', dir: ['BraveSoftware', 'Brave-Browser', 'User Data', 'Default'] },
-];
-
-function localAppData(): string {
-  const override = !app.isPackaged ? process.argv.find((arg) => arg.startsWith('--aurum-import-root='))?.slice(20) : undefined;
-  return override || process.env.LOCALAPPDATA || path.join(app.getPath('home'), 'AppData', 'Local');
-}
-
-export function importSources(): ImportSource[] {
-  const base = localAppData();
-  return BROWSERS.map((browser) => ({ id: browser.id, name: browser.name, file: path.join(base, ...browser.dir, 'Bookmarks') })).filter((source) => existsSync(source.file));
-}
 
 interface ChromiumNode {
   type?: string;

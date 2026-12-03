@@ -43,10 +43,19 @@ export interface BulkVisitItem {
   at: number;
 }
 
+export interface HistoryImport {
+  url: string;
+  title: string;
+  visits: number;
+  typed: number;
+  at: number;
+}
+
 export interface DataArgs {
   open: { file: string };
   visit: { url: string; title: string; typed: boolean; at: number };
   bulkVisit: { items: BulkVisitItem[] };
+  historyImport: { items: HistoryImport[] };
   title: { url: string; title: string };
   suggest: { text: string; limit: number };
   bookmarkAdd: { url: string; title: string; folder?: string };
@@ -67,6 +76,7 @@ export interface DataResults {
   open: OpenResult;
   visit: null;
   bulkVisit: number;
+  historyImport: number;
   title: null;
   suggest: Suggestion[];
   bookmarkAdd: null;

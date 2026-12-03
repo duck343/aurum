@@ -1,6 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import path from 'node:path';
-import type { BookmarkEntry, BookmarkImport, BulkVisitItem, DataArgs, DataOp, DataReply, DataResults, HistoryEntry, OpenResult, Suggestion, TopEntry } from '../shared/data';
+import type { BookmarkEntry, BookmarkImport, BulkVisitItem, HistoryImport, DataArgs, DataOp, DataReply, DataResults, HistoryEntry, OpenResult, Suggestion, TopEntry } from '../shared/data';
 
 interface Pending {
   op: DataOp;
@@ -165,6 +165,10 @@ export class DataStore {
 
   bulkVisit(items: BulkVisitItem[]): Promise<number> {
     return this.request('bulkVisit', { items });
+  }
+
+  historyImport(items: HistoryImport[]): Promise<number> {
+    return this.request('historyImport', { items });
   }
 
   suggest(text: string, limit = 8): Promise<Suggestion[]> {

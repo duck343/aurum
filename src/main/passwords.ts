@@ -259,15 +259,21 @@ export class PasswordVault {
     const userAt = col(['username', 'user', 'login', 'login_username', 'email']);
     const passAt = col(['password', 'login_password']);
     if (urlAt < 0 || passAt < 0) return result;
+    return this.importLogins(rows.slice(1, 20001).map((row) => ({ url: row[urlAt] ?? '', username: userAt >= 0 ? row[userAt] ?? '' : '', password: row[passAt] ?? '' })));
+  }
+
+  importLogins(entries: Array<{ url: string; username: string; password: string }>): { added: number; updated: number; skipped: number } {
+    const result = { added: 0, updated: 0, skipped: 0 };
+    if (!this.available) return result;
     const now = Date.now();
-    for (const row of rows.slice(1, 20001)) {
-      const password = row[passAt] ?? '';
+    for (const entry of entries.slice(0, 20000)) {
+      const password = entry.password;
       let origin: string | null = null;
       try {
-        const url = new URL((row[urlAt] ?? '').trim());
+        const url = new URL(entry.url.trim());
         if (url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) origin = url.origin;
       } catch {}
-      const username = (userAt >= 0 ? row[userAt] ?? '' : '').slice(0, 200);
+      const username = entry.username.slice(0, 200);
       if (!origin || !password || password.length > 500) {
         result.skipped++;
         continue;

@@ -2,13 +2,14 @@ import { BaseWindow, ClipboardItem, Menu, WebContentsView, app, clipboard, dialo
 import { randomUUID } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import type { BookmarkEntry, BookmarkImport } from '../shared/data';
-import { importSources, parseNetscape, readChromium, toNetscape } from './bookmarks-io';
+import type { BookmarkEntry, BookmarkImport, HistoryImport } from '../shared/data';
+import { parseNetscape, toNetscape } from './bookmarks-io';
+import { importSources, readBrowser } from './browser-import';
 import os from 'node:os';
 import path from 'node:path';
 import { comboOf, partsOf } from '../shared/keys';
 import { PAGE_CHANNEL } from '../shared/page';
-import { CHANNEL, GROUP_COLORS, SHIELD_KEYS, type DownloadAction, type ExtensionInstallAsk, type GroupColor, type ListEntry, type MediaTab, type NoticeAction, type PanelKind, type SettingsState, type ShieldKey, type ShellState, type SuggestionItem, type TabGroup, type TabInfo } from '../shared/types';
+import { CHANNEL, GROUP_COLORS, SHIELD_KEYS, type ImportKind, type DownloadAction, type ExtensionInstallAsk, type GroupColor, type ListEntry, type MediaTab, type NoticeAction, type PanelKind, type SettingsState, type ShieldKey, type ShellState, type SuggestionItem, type TabGroup, type TabInfo } from '../shared/types';
 import { DOWNLOAD_ACTIONS } from './downloads';
 import { SLEEP_CHOICES, type Hub, type HubWindow, type WindowSnapshot } from './hub';
 import { isReaderUrl } from './reader';
@@ -59,6 +60,8 @@ interface SavedBounds {
   maximized?: boolean;
 }
 
+const IMPORT_KINDS: ImportKind[] = ['bookmarks', 'history', 'passwords'];
+
 export interface DataPort {
   visit(url: string, title: string, typed: boolean): void;
   setTitle(url: string, title: string): void;
@@ -70,6 +73,7 @@ export interface DataPort {
   clearHistory(since?: number): Promise<void>;
   bookmarkEntries(): Promise<BookmarkEntry[]>;
   importBookmarks(items: BookmarkImport[]): Promise<number>;
+  importHistory(items: HistoryImport[]): Promise<number>;
   editBookmark(url: string, title: string, folder: string): Promise<void>;
 }
 
@@ -1033,7 +1037,7 @@ export class Shell implements HubWindow {
     });
   }
 
-  private note(scope: 'bookmarks' | 'passwords', text: string): void {
+  private note(scope: 'bookmarks' | 'passwords' | 'import', text: string): void {
     this.hub.ioNote = { scope, text };
     this.push();
   }
@@ -1052,7 +1056,7 @@ export class Shell implements HubWindow {
         const found = importSources().find((entry) => entry.id === source);
         if (!found) return false;
         label = found.name;
-        items = readChromium(found.file, M().fromBrowser(found.name));
+        items = (await readBrowser(found, ['bookmarks'], M().fromBrowser(found.name))).bookmarks;
       }
     } catch {
       this.note('bookmarks', M().importFailed);
@@ -1066,6 +1070,42 @@ export class Shell implements HubWindow {
     this.bookmarked.clear();
     this.note('bookmarks', M().bookmarksImported(added, items.length, label));
     return true;
+  }
+
+  private async importBrowser(arg: string): Promise<boolean> {
+    let wanted: { source?: unknown; kinds?: unknown } = {};
+    try {
+      wanted = JSON.parse(arg) as typeof wanted;
+    } catch {}
+    const found = importSources().find((entry) => entry.id === wanted.source);
+    const kinds = (Array.isArray(wanted.kinds) ? wanted.kinds : []).filter((kind): kind is ImportKind => IMPORT_KINDS.includes(kind as ImportKind));
+    if (!found || kinds.length === 0 || this.options.private) return false;
+    const batch = await readBrowser(found, kinds, M().fromBrowser(found.name));
+    const parts: string[] = [];
+    const failed = [...batch.failed];
+    if (kinds.includes('bookmarks') && found.has.bookmarks && !failed.includes('bookmarks')) {
+      const added = await this.options.data.importBookmarks(batch.bookmarks).catch(() => -1);
+      if (added < 0) failed.push('bookmarks');
+      else if (batch.bookmarks.length) parts.push(M().importBookmarks(added, batch.bookmarks.length));
+      this.bookmarked.clear();
+    }
+    if (kinds.includes('history') && found.has.history && !failed.includes('history')) {
+      const added = await this.options.data.importHistory(batch.history).catch(() => -1);
+      if (added < 0) failed.push('history');
+      else if (batch.history.length) parts.push(M().importHistory(added, batch.history.length));
+    }
+    let hint = '';
+    if (kinds.includes('passwords') && found.has.passwords && !failed.includes('passwords')) {
+      if (!this.hub.vault.available) failed.push('passwords');
+      else {
+        const result = this.hub.vault.importLogins(batch.logins);
+        if (batch.logins.length) parts.push(M().importPasswords(result.added, result.updated, batch.logins.length));
+        if (batch.locked > 0) hint = M().importLocked(batch.locked, found.name);
+      }
+    }
+    const text = [parts.length ? M().importDone(found.name, parts) : '', failed.length ? M().importUnread(failed.map((kind) => M().importKind[kind])) : '', hint].filter(Boolean).join(' ');
+    this.note('import', parts.length || failed.length ? text : [M().importNothing(found.name), hint].filter(Boolean).join(' '));
+    return parts.length > 0;
   }
 
   private async exportBookmarks(): Promise<boolean> {
@@ -1151,7 +1191,7 @@ export class Shell implements HubWindow {
       defaultWaiting: this.hub.defaultWaiting,
       language: this.hub.language,
       languageRestart: this.hub.language !== this.hub.languageAtStart,
-      importSources: importSources().map(({ id, name }) => ({ id, name })),
+      importSources: importSources().map(({ id, name, has }) => ({ id, name, has })),
       ioNote: this.hub.ioNote,
       downloadsDir: this.hub.downloadsDir(),
       downloadCustom: this.hub.downloadDir !== '',
@@ -1335,6 +1375,8 @@ export class Shell implements HubWindow {
         break;
       case 'bookmarks-import':
         return this.importBookmarks(text);
+      case 'browser-import':
+        return this.importBrowser(text);
       case 'bookmarks-export':
         return this.exportBookmarks();
       case 'passwords-import':

@@ -68,17 +68,17 @@ try {
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
-  check('Gefundene Browser werden angeboten (nur Chrome im Testordner)', await waitFor(async () => (await settings.$('#bookmarks-import-chrome')) && !(await settings.$('#bookmarks-import-edge'))));
-  await settings.click('#bookmarks-import-chrome');
-  const note1 = await waitFor(async () => { const t = await settings.textContent('#io-note-bookmarks'); return t.includes('übernommen') ? t : null; });
-  check('Chrome-Import uebernimmt gueltige Lesezeichen', note1?.startsWith('2 von 3'), note1);
+  check('Gefundene Browser werden angeboten (nur Chrome im Testordner)', await waitFor(async () => (await settings.$('#import-chrome')) && !(await settings.$('#import-edge'))));
+  await settings.click('#import-chrome');
+  const note1 = await waitFor(async () => { const t = await settings.textContent('#io-note-import'); return t.includes('übernommen') ? t : null; });
+  check('Chrome-Import uebernimmt gueltige Lesezeichen', note1?.includes('2 von 3 Lesezeichen'), note1);
   await pickOpen(htmlFile);
   await settings.click('#bookmarks-import-html');
   const note2 = await waitFor(async () => { const t = await settings.textContent('#io-note-bookmarks'); return t.includes('aus Importiert') ? t : null; });
   check('HTML-Import liest verschachtelte Ordner', note2?.startsWith('3 von 3'), note2);
-  await settings.click('#bookmarks-import-chrome');
-  const note3 = await waitFor(async () => { const t = await settings.textContent('#io-note-bookmarks'); return t.startsWith('0 von') ? t : null; });
-  check('Zweiter Import legt keine Doppelten an', !!note3, await settings.textContent('#io-note-bookmarks'));
+  await settings.click('#import-chrome');
+  const note3 = await waitFor(async () => { const t = await settings.textContent('#io-note-import'); return t.includes('0 von 3 Lesezeichen') ? t : null; });
+  check('Zweiter Import legt keine Doppelten an', !!note3, await settings.textContent('#io-note-import'));
 
   await ui.click('#menu-toggle');
   await ui.click('#open-bookmarks');

@@ -323,8 +323,8 @@ export interface SettingsState {
   defaultWaiting: boolean;
   language: LanguageChoice;
   languageRestart: boolean;
-  importSources: Array<{ id: string; name: string }>;
-  ioNote: { scope: 'bookmarks' | 'passwords'; text: string } | null;
+  importSources: Array<{ id: string; name: string; has: Record<ImportKind, boolean> }>;
+  ioNote: { scope: 'bookmarks' | 'passwords' | 'import'; text: string } | null;
   downloadsDir: string;
   downloadCustom: boolean;
   downloadAsk: boolean;
@@ -339,7 +339,9 @@ export interface SettingsState {
 
 export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | 'spelling' | 'dense' | 'tabsTop' | 'downloadDir' | 'downloadAsk' | 'autofill' | 'danger' | 'exitHistory' | 'exitSite' | 'exitCache' | `shield.${ShieldKey}`;
 
-export type SettingsAction = 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove' | 'engine-add' | 'engine-remove' | 'key-record' | 'key-cancel' | 'key-reset' | 'key-reset-all' | 'profile-add' | 'profile-rename' | 'profile-color' | 'profile-remove' | 'profile-launch';
+export type ImportKind = 'bookmarks' | 'history' | 'passwords';
+
+export type SettingsAction = 'browser-import' | 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove' | 'engine-add' | 'engine-remove' | 'key-record' | 'key-cancel' | 'key-reset' | 'key-reset-all' | 'profile-add' | 'profile-rename' | 'profile-color' | 'profile-remove' | 'profile-launch';
 
 export interface SettingsApi {
   get(): Promise<SettingsState | null>;

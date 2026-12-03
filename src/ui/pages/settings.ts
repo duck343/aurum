@@ -1,6 +1,6 @@
 import { ENGINES } from '../../shared/engines';
 import { comboLabel } from '../../shared/keys';
-import { GROUP_COLORS, SHIELD_KEYS, type ProfileInfo, type SettingsAction, type SettingsApi, type SettingsKey, type SettingsState, type ThemeChoice, type LanguageChoice } from '../../shared/types';
+import { GROUP_COLORS, SHIELD_KEYS, type ImportKind, type ProfileInfo, type SettingsAction, type SettingsApi, type SettingsKey, type SettingsState, type ThemeChoice, type LanguageChoice } from '../../shared/types';
 import { LANG, S, keyName } from '../strings';
 
 document.documentElement.lang = LANG;
@@ -29,6 +29,7 @@ const ICONS = {
   undo: '<path d="M3 8a5 5 0 1 0 1.6-3.67"/><path d="M3 2.75v2.6h2.6"/>',
   edit: '<path d="M10.6 2.9 13.1 5.4 5.6 12.9 2.75 13.25 3.1 10.4z"/><path d="m9.2 4.3 2.5 2.5"/>',
   bookmark: '<path d="M4.25 2.5h7.5v11L8 10.75 4.25 13.5z"/>',
+  inbox: '<path d="M8 2v7.25M5.25 6.5 8 9.25l2.75-2.75M2.75 10.25v3h10.5v-3"/>',
   puzzle: '<path d="M2.75 5.75h2.6a1.6 1.6 0 1 1 3.15 0h2.75v2.6a1.6 1.6 0 1 1 0 3.15v2H2.75z"/>',
 } as const;
 
@@ -718,7 +719,7 @@ function shortcuts(): void {
   section('tasten', S.setKeys, 'keyboard', S.keysNote, list, make('p', 'section-note is-after', S.keysHint), card(resetRow));
 }
 
-function ioNote(scope: 'bookmarks' | 'passwords'): HTMLParagraphElement {
+function ioNote(scope: 'bookmarks' | 'passwords' | 'import'): HTMLParagraphElement {
   const note = make('p', 'section-note io-note');
   note.id = `io-note-${scope}`;
   note.setAttribute('role', 'status');
@@ -760,22 +761,7 @@ function bookmarks(): void {
   fromFile.type = 'button';
   fromFile.id = 'bookmarks-import-html';
   fromFile.addEventListener('click', () => void act('bookmarks-import', 'html'));
-  let known = '';
-  updaters.push((next) => {
-    const key = next.importSources.map((source) => source.id).join(',');
-    if (key === known) return;
-    known = key;
-    sources.replaceChildren(
-      ...next.importSources.map((source) => {
-        const button = make('button', 'button', S.bmImportFrom(source.name));
-        button.type = 'button';
-        button.id = `bookmarks-import-${source.id}`;
-        button.addEventListener('click', () => void act('bookmarks-import', source.id));
-        return button;
-      }),
-      fromFile,
-    );
-  });
+  sources.append(fromFile);
   importRow.append(textBox(S.bmImportTitle, S.bmImportHint), sources);
   const exportRow = make('div', 'row');
   const exportButton = make('button', 'button', S.bmExportButton);
@@ -784,6 +770,53 @@ function bookmarks(): void {
   exportButton.addEventListener('click', () => void act('bookmarks-export'));
   exportRow.append(textBox(S.bmExportTitle, S.bmExportHint), exportButton);
   section('lesezeichen', S.setBookmarks, 'bookmark', null, card(importRow, exportRow), ioNote('bookmarks'));
+}
+
+function browserImport(): void {
+  const chosen: Record<ImportKind, boolean> = { bookmarks: true, history: true, passwords: true };
+  const labels: Record<ImportKind, string> = { bookmarks: S.importBookmarks, history: S.importHistory, passwords: S.importPasswords };
+  const pick = (kind: ImportKind, hint: string): HTMLDivElement => {
+    const row = make('div', 'row');
+    const toggle = make('button', 'switch');
+    toggle.type = 'button';
+    toggle.id = `import-kind-${kind}`;
+    toggle.setAttribute('role', 'switch');
+    toggle.setAttribute('aria-label', labels[kind]);
+    toggle.setAttribute('aria-checked', 'true');
+    toggle.addEventListener('click', () => {
+      chosen[kind] = !chosen[kind];
+      toggle.setAttribute('aria-checked', String(chosen[kind]));
+    });
+    row.append(textBox(labels[kind], hint), toggle);
+    return row;
+  };
+  const list = make('div', 'card');
+  list.id = 'import-sources';
+  let known = '';
+  updaters.push((next) => {
+    const key = next.importSources.map((source) => `${source.id}:${source.name}:${source.has.bookmarks}${source.has.history}${source.has.passwords}`).join('|');
+    if (key === known) return;
+    known = key;
+    if (next.importSources.length === 0) {
+      const row = make('div', 'row');
+      row.append(textBox(S.importNone, S.importNoneHint));
+      list.replaceChildren(row);
+      return;
+    }
+    list.replaceChildren(
+      ...next.importSources.map((source) => {
+        const row = make('div', 'row');
+        const kinds = (Object.keys(labels) as ImportKind[]).filter((kind) => source.has[kind]);
+        const button = make('button', 'button', S.importButton);
+        button.type = 'button';
+        button.id = `import-${source.id}`;
+        button.addEventListener('click', () => void act('browser-import', JSON.stringify({ source: source.id, kinds: kinds.filter((kind) => chosen[kind]) })));
+        row.append(textBox(source.name, S.importHas(kinds.map((kind) => labels[kind]))), button);
+        return row;
+      }),
+    );
+  });
+  section('import', S.setImport, 'inbox', S.importNote, make('div', 'subhead', S.importWhat), card(pick('bookmarks', S.importBookmarksHint), pick('history', S.importHistoryHint), pick('passwords', S.importPasswordsHint)), make('div', 'subhead', S.importFrom), list, ioNote('import'));
 }
 
 function data(): void {
@@ -1091,6 +1124,7 @@ shield();
 passwords();
 autofill();
 bookmarks();
+browserImport();
 data();
 extensions();
 shortcuts();

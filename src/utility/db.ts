@@ -437,6 +437,39 @@ const handlers: Handlers = {
     }
     return n;
   },
+  historyImport: (a) => {
+    const { db: d, st: s } = need();
+    const known = cached('SELECT id FROM urls WHERE url = ?');
+    const visited = cached('SELECT 1 AS x FROM visits WHERE url_id = ? AND at = ?');
+    const merge = cached(
+      `INSERT INTO urls(url, title, host, visit_count, typed_count, last_visit) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(url) DO UPDATE SET
+         title = CASE WHEN urls.title = '' THEN excluded.title ELSE urls.title END,
+         visit_count = MAX(urls.visit_count, excluded.visit_count),
+         typed_count = MAX(urls.typed_count, excluded.typed_count),
+         last_visit = MAX(urls.last_visit, excluded.last_visit)
+       RETURNING id, visit_count, typed_count, last_visit`,
+    );
+    let added = 0;
+    d.exec('BEGIN');
+    try {
+      for (const item of a.items.slice(0, 50000)) {
+        if (typeof item.url !== 'string' || !/^https?:/i.test(item.url) || item.url.length > 2048) continue;
+        const at = Math.round(Number(item.at));
+        if (!Number.isFinite(at) || at <= 0) continue;
+        const fresh = !known.get(item.url);
+        const row = merge.get(item.url, String(item.title ?? '').slice(0, 300), hostOf(item.url), Math.max(1, Math.round(Number(item.visits)) || 1), Math.max(0, Math.round(Number(item.typed)) || 0), at) as unknown as UrlRow;
+        if (!visited.get(row.id, at)) s.insertVisit.run(row.id, at);
+        setStats(row.id, row.visit_count, row.typed_count, row.last_visit);
+        if (fresh) added++;
+      }
+      d.exec('COMMIT');
+    } catch (e) {
+      d.exec('ROLLBACK');
+      throw e;
+    }
+    return added;
+  },
   title: (a) => {
     need().st.setTitle.run(a.title, a.url);
     return null;
