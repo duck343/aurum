@@ -1,4 +1,5 @@
-import { applyVars, cleanLook, luminance, themeColors, themeOf, type Look, type LookAsset } from '../../shared/look';
+import { applyVars, cleanLook, hsl, luminance, themeColors, themeOf, type Look, type LookAsset } from '../../shared/look';
+import { themedLogo } from '../logo-tone';
 import { LOCALE, S } from '../strings';
 
 export const keepAsset = (entry: unknown): LookAsset | null => (entry && typeof entry === 'object' ? (entry as LookAsset) : null);
@@ -67,6 +68,8 @@ function paintBackdrop(): void {
   const bg = look.background;
   const plain = bg.kind === 'waves' && look.theme === 'aurum' && bg.dim === 0 && bg.blur === 0;
   backdrop.hidden = plain;
+  if (bg.kind === 'waves' && look.theme !== 'aurum') root.dataset.ground = 'black';
+  else delete root.dataset.ground;
   main.classList.toggle('is-clear', !plain);
   root.style.setProperty('--dim', String(bg.dim / 100));
   root.style.setProperty('--blur', `${bg.blur}px`);
@@ -85,12 +88,13 @@ function paintBackdrop(): void {
   if (!layer) return;
   layer.dataset.kind = bg.kind;
   layer.dataset.fit = bg.fit;
-  layer.toggleAttribute('data-tinted', look.theme !== 'aurum');
+  if (look.theme === 'aurum') delete layer.dataset.tinted;
+  else layer.dataset.tinted = hsl(themeOf(look).accent)[1] < 0.3 ? 'gray' : 'color';
   layer.style.backgroundImage = '';
   if (bg.kind === 'color') layer.style.backgroundImage = `linear-gradient(165deg, ${bg.color}, ${bg.color2})`;
   else if (bg.kind === 'theme') {
     const theme = themeOf(look);
-    const page = themeColors(look, dark.matches)?.page ?? (dark.matches ? '#0c1119' : '#e8ecf5');
+    const page = themeColors(look, dark.matches)?.page ?? (dark.matches ? '#0c0f14' : '#e8ecf5');
     layer.style.backgroundImage = `radial-gradient(90% 70% at 18% 108%, color-mix(in oklab, ${theme.accent} 62%, ${page}), transparent 70%), radial-gradient(80% 60% at 92% 100%, color-mix(in oklab, ${theme.tint} 85%, ${page}), transparent 72%), linear-gradient(${page}, ${page})`;
   } else if (bg.kind === 'file' && bg.file?.kind === 'image') layer.style.backgroundImage = `url("${source('background', bg.file)}")`;
 }
@@ -167,6 +171,15 @@ export function placeBlocks(): void {
   }
 }
 
+let logoRun = 0;
+
+function paintStock(): void {
+  const run = ++logoRun;
+  void themedLogo('assets/logo.png', look).then((url) => {
+    if (run === logoRun && stockLogo.getAttribute('src') !== url) stockLogo.src = url;
+  });
+}
+
 export function applyLook(next: unknown): void {
   look = cleanLook(next, keepAsset);
   applyVars(root.style, {
@@ -180,6 +193,7 @@ export function applyLook(next: unknown): void {
   }, themeColors(look, dark.matches));
   paintBackdrop();
   paintMark();
+  paintStock();
   paintSearch();
   paintTiles();
   placeBlocks();

@@ -74,7 +74,22 @@
 
 .backdrop-layer[data-kind="waves"][data-tinted] {
   background-image: linear-gradient(var(--wave-tint), var(--wave-tint)), var(--start-image);
+  background-blend-mode: hue, normal;
+}
+
+.backdrop-layer[data-kind="waves"][data-tinted="gray"] {
   background-blend-mode: color, normal;
+}
+
+@media (prefers-color-scheme: dark) {
+  .backdrop-layer[data-kind="waves"][data-tinted] {
+    filter: blur(var(--blur)) contrast(1.32);
+  }
+
+  [data-ground="black"] {
+    --glass-rgb: 34 38 46;
+    --glass: rgb(34 38 46 / 0.6);
+  }
 }
 
 .backdrop-layer[data-kind="file"][data-fit="contain"] {

@@ -1,5 +1,6 @@
 import { applyVars, themeColors } from '../shared/look';
 import { fitIcon } from './icon-tone';
+import { themedLogo } from './logo-tone';
 import type { NoticeAction } from '../shared/types';
 import type { AurumApi, DownloadAction, ExtensionActionState, ExtensionItem, MenuCommand, DownloadState, FindResult, ListEntry, MediaTab, PanelKind, PasswordEntry, ShellState, SuggestionItem, Switcher, TabGroup, TabSummary } from '../shared/types';
 import type { ShieldKey } from '../shared/types';
@@ -491,11 +492,17 @@ let deleting = false;
 
 const darkMode = window.matchMedia('(prefers-color-scheme: dark)');
 let themeKey = '';
+let tabLogo = '';
 
 function paintTheme(next: ShellState): void {
   const key = JSON.stringify([next.look, darkMode.matches]);
   if (key === themeKey) return;
   themeKey = key;
+  void themedLogo(LOGO_SMALL, next.look).then((url) => {
+    if (themeKey !== key) return;
+    tabLogo = url;
+    for (const image of document.querySelectorAll<HTMLImageElement>('.tab-logo')) image.src = url;
+  });
   applyVars(document.documentElement.style, {
     '--chrome': (c) => c.chrome,
     '--raised': (c) => c.raised,
@@ -1311,7 +1318,7 @@ function setTabIcon(node: TabNode, tab: TabSummary): void {
     const logo = document.createElement('img');
     logo.alt = '';
     logo.className = 'tab-logo';
-    logo.src = LOGO_SMALL;
+    logo.src = tabLogo || LOGO_SMALL;
     node.iconBox.append(logo);
   } else if (tab.favicon) {
     const image = document.createElement('img');

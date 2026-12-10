@@ -1,4 +1,5 @@
 import { fitIcon } from '../icon-tone';
+import { themedLogo } from '../logo-tone';
 import { THEMES, applyVars, themeColors } from '../../shared/look';
 import { ENGINES } from '../../shared/engines';
 import { comboLabel } from '../../shared/keys';
@@ -1131,7 +1132,11 @@ function about(): void {
   const logo = document.createElement('img');
   logo.className = 'about-logo';
   logo.alt = '';
-  logo.src = 'assets/logo.png';
+  updaters.push((next) => {
+    void themedLogo('assets/logo.png', next.look).then((url) => {
+      if (logo.getAttribute('src') !== url) logo.src = url;
+    });
+  });
   const text = make('div', 'row-text');
   const version = make('div', 'row-hint');
   text.append(make('div', 'about-name', 'Aurum'), make('div', 'row-hint', S.aboutText), version);

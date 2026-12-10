@@ -176,8 +176,11 @@ try {
   await start.click('#ed-tab-theme');
   await start.click('#ed-theme-ocean');
   await waitFor(async () => (await lookOf(app)).theme === 'ocean');
-  const chrome = await waitFor(() => ui.evaluate(() => document.documentElement.style.getPropertyValue('--chrome')));
-  check('Farbthema faerbt das Fenster', /^#[0-9a-f]{6}$/.test(chrome ?? '') && chrome !== '#0b0d11', chrome);
+  const colors = await waitFor(() => ui.evaluate(() => {
+    const s = document.documentElement.style;
+    return s.getPropertyValue('--focus') ? { chrome: s.getPropertyValue('--chrome'), focus: s.getPropertyValue('--focus') } : null;
+  }));
+  check('Farbthema: Fenster bleibt schwarz, Akzent wird farbig', colors?.chrome === '#0b0d11' && colors.focus === '#3cc8cf', JSON.stringify(colors));
   await sleep(300);
   await shot(app, 'anpassen-modus.png');
   await start.click('#ed-done');
@@ -205,9 +208,24 @@ try {
   }
   check('Kontrast aller Farbthemen geprueft', true);
   await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark'; });
-  await app.evaluate(() => globalThis.aurumDebug.hub.setLook({ theme: 'midnight', background: { kind: 'waves', dim: 0 } }));
-  await sleep(500);
-  await shot(app, 'thema-mitternacht.png');
+  const size = (await lookOf(app)).logo.size;
+  for (const theme of ['midnight', 'ocean', 'forest', 'ember', 'rose', 'violet', 'graphite']) {
+    await app.evaluate((_e, t) => globalThis.aurumDebug.hub.setLook({ theme: t, background: { kind: 'waves', dim: 0 }, logo: { kind: 'aurum', size: 72 } }), theme);
+    await sleep(600);
+    await shot(app, `thema-${theme}.png`);
+  }
+  const painted = await start.evaluate(() => {
+    const image = document.getElementById('start-logo');
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    const c = canvas.getContext('2d');
+    c.drawImage(image, 0, 0, 32, 32);
+    const d = c.getImageData(14, 16, 4, 4).data;
+    return { own: image.src.startsWith('data:'), spread: Math.max(d[0], d[1], d[2]) - Math.min(d[0], d[1], d[2]) };
+  });
+  check('Logo uebernimmt die Themenfarbe', painted.own && painted.spread < 40, JSON.stringify(painted));
+  check('Logo auch im Tab gefaerbt', await ui.evaluate(() => [...document.querySelectorAll('.tab-logo')].every((i) => i.src.startsWith('data:image/png'))));
+  await app.evaluate((_e, s) => globalThis.aurumDebug.hub.setLook({ theme: 'midnight', logo: { kind: 'clock', size: s } }), size);
 
   const marks = [['Mathe', 'Schule'], ['Deutsch', 'Schule'], ['Nachrichten', 'Lesen'], ['Rezepte', 'Lesen'], ['Werkzeug', '']];
   for (const [name, folder] of marks) {
