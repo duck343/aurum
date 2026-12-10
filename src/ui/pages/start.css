@@ -62,6 +62,7 @@
 }
 
 .backdrop-layer[data-kind="waves"][data-tinted] {
+  background-color: var(--start-base);
   background-image: linear-gradient(var(--wave-tint), var(--wave-tint)), var(--start-image);
   background-blend-mode: hue, normal;
 }
@@ -111,6 +112,10 @@
   width: var(--logo-size);
   height: var(--logo-size);
   margin: 0;
+}
+
+[data-themed] #start-logo {
+  visibility: hidden;
 }
 
 .start-mark .start-logo.is-own {

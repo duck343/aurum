@@ -176,7 +176,9 @@ let logoRun = 0;
 function paintStock(): void {
   const run = ++logoRun;
   void themedLogo('assets/logo.png', look).then((url) => {
-    if (run === logoRun && stockLogo.getAttribute('src') !== url) stockLogo.src = url;
+    if (run !== logoRun) return;
+    if (stockLogo.getAttribute('src') !== url) stockLogo.src = url;
+    delete root.dataset.themed;
   });
 }
 

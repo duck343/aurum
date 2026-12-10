@@ -211,7 +211,7 @@ if (!app.requestSingleInstanceLock()) {
     };
     const escapeAttribute = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
     const startPage = {
-      'pages/start.html': (html: string) => html.replace('<html lang="de">', () => `<html lang="de" data-look="${escapeAttribute(JSON.stringify(hub?.look ?? {}))}" data-token="${lookToken}"${leanMachine() ? ' data-lean' : ''}>`),
+      'pages/start.html': (html: string) => html.replace('<html lang="de">', () => `<html lang="de" data-look="${escapeAttribute(JSON.stringify(hub?.look ?? {}))}" data-token="${lookToken}"${leanMachine() ? ' data-lean' : ''}${hub && hub.look.theme !== 'aurum' ? ' data-themed' : ''}>`),
     };
     const lookFiles = { 'pages/look/background': lookFile('background'), 'pages/look/logo': lookFile('logo'), 'pages/icon': siteIcon };
     registerAppProtocol(pageSession, 'pages', {

@@ -225,6 +225,18 @@ try {
   });
   check('Logo uebernimmt die Themenfarbe', painted.own && painted.spread < 40, JSON.stringify(painted));
   check('Logo auch im Tab gefaerbt', await ui.evaluate(() => [...document.querySelectorAll('.tab-logo')].every((i) => i.src.startsWith('data:image/png'))));
+  await app.evaluate(() => globalThis.aurumDebug.hub.setLook({ theme: 'rose' }));
+  await sleep(300);
+  await start.evaluate(() => document.documentElement.style.setProperty('--start-image', 'url("assets/fehlt.webp")'));
+  await sleep(400);
+  const bare = await app.evaluate(async () => {
+    const image = await globalThis.aurumDebug.hub.windows[0].captureTab(globalThis.aurumDebug.hub.windows[0].currentTab());
+    const { width, height } = image.getSize();
+    const at = (Math.floor(height * 0.15) * width + Math.floor(width * 0.1)) * 4;
+    return [...image.toBitmap().subarray(at, at + 3)];
+  });
+  check('Kein buntes Aufblitzen, solange das Wellenbild fehlt', Math.max(...bare) < 30, bare.join());
+  await start.evaluate(() => document.documentElement.style.removeProperty('--start-image'));
   await app.evaluate((_e, s) => globalThis.aurumDebug.hub.setLook({ theme: 'midnight', logo: { kind: 'clock', size: s } }), size);
 
   const marks = [['Mathe', 'Schule'], ['Deutsch', 'Schule'], ['Nachrichten', 'Lesen'], ['Rezepte', 'Lesen'], ['Werkzeug', '']];
