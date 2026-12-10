@@ -227,6 +227,7 @@ export interface AutomationHost {
   closeWindow(id: number): boolean;
   agent(): AgentPages | null;
   hold(contents: WebContents): Promise<void>;
+  script(contents: WebContents): void;
 }
 
 interface Step {
@@ -505,6 +506,7 @@ export function automationHandlers(host: AutomationHost): Record<string, Control
       const wc = await page(tab);
       if (wc.isLoading()) await settle(wc);
       if (typeof params.expression !== 'string' || !params.expression.trim()) throw new Error('expression fehlt');
+      host.script(wc);
       const code = `(async () => { const value = await (async () => (${params.expression}))(); const json = JSON.stringify(value === undefined ? null : value, (k, v) => (v instanceof Element ? v.outerHTML.slice(0, 2000) : v instanceof NodeList || v instanceof HTMLCollection ? Array.from(v) : v)); return json === undefined ? 'null' : json; })()`;
       const json = await Promise.race([run<string>(wc, code), sleep(20000).then((): string => { throw new Error('Ausdruck lief laenger als 20 s'); })]);
       return { ...brief(tab), value: json.length > 200000 ? `${json.slice(0, 200000)} [gekuerzt]` : JSON.parse(json) };

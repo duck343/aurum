@@ -4,7 +4,7 @@ import path from 'node:path';
 import { KEY_ACTIONS, Keymap, cleanKeys } from '../shared/keys';
 import { LOOK_DEFAULT, cleanLook, mergeLook, type Look, type LookSlot, type LookState } from '../shared/look';
 import type { KeyEntry, KeyNote, LanguageChoice, SettingsState, TabGroup, ThemeChoice, UpdateState } from '../shared/types';
-import { agentDrives, clearPasswordFields, noteAgent, type AgentPages } from './agent-pages';
+import { agentDrives, clearPasswordFields, noteAgent, noteScript, userMayPick, watchAgent, type AgentPages } from './agent-pages';
 import { Autofill } from './autofill';
 import { automationHandlers } from './automation';
 import { ControlServer, type ControlStatus } from './control';
@@ -143,10 +143,10 @@ export class Hub {
   constructor(pageSession: Session, readonly shields: ShieldRules, mcpForced: boolean) {
     shields.onChange(() => this.pushAll());
     this.downloads = new Downloads(pageSession, () => this.pushAll(), () => ({ dir: this.downloadsDir(), ask: this.downloadAsk }));
-    this.vault = new PasswordVault(pageSession, () => this.pushAll(), agentDrives);
+    this.vault = new PasswordVault(pageSession, () => this.pushAll(), agentDrives, userMayPick);
     this.autofill = new Autofill(pageSession, () => this.mcpStatus !== 'connected', (origin) => this.vault.hasLogin(origin), (contents) => this.windows.find((window) => window.ownsContents(contents))?.showSettings('autofill'));
     this.control = new ControlServer(
-      automationHandlers({
+      watchAgent(automationHandlers({
         list: () => this.windows.flatMap((window) => window.tabList()),
         current: () => this.focused()!.currentTab(),
         byId: (id) => this.windows.flatMap((window) => window.tabList()).find((tab) => tab.id === id) ?? null,
@@ -167,8 +167,10 @@ export class Hub {
         },
         windowOf: (tab) => this.ownerOf(tab)?.win.id ?? null,
         agent: () => this.agent,
+        script: (wc) => noteScript(wc),
         hold: async (wc) => {
-          if (!noteAgent(wc) || !this.vault.filledIn(wc.id)) return;
+          noteAgent(wc);
+          if (!this.vault.filledIn(wc.id)) return;
           await clearPasswordFields(wc);
           await new Promise<void>((resolve) => setTimeout(resolve, 150));
           await clearPasswordFields(wc);
@@ -197,7 +199,7 @@ export class Hub {
           target.win.close();
           return true;
         },
-      }),
+      })),
       (status) => {
         this.mcpStatus = status;
         this.pushAll();

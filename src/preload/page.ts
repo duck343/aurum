@@ -625,9 +625,9 @@ function startPasswords(): void {
     if (!password) return;
     const token = ++asked;
     ipcRenderer.invoke(PAGE_CHANNEL.logins).then(
-      (logins: Login[]) => {
-        if (token !== asked || document.activeElement !== field || !Array.isArray(logins) || logins.length === 0) return;
-        if (password.value && logins.length < 2) return;
+      ({ logins, emptyOnly }: { logins: Login[]; emptyOnly: boolean }) => {
+        if (token !== asked || document.activeElement !== field || logins.length === 0) return;
+        if (password.value && (emptyOnly || logins.length < 2)) return;
         openMenu(field, password, logins);
       },
       () => {},

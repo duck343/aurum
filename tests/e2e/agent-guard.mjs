@@ -123,6 +123,47 @@ try {
   const menu = await page.evaluate(() => Array.from(document.documentElement.children).some((el) => el.tagName === 'DIV' && el.hasAttribute('popover') && el.matches(':popover-open')));
   check('Auch die Auswahl gespeicherter Zugaenge bleibt dort zu', menu === false);
 
+  const popover = (p) => p.evaluate(() => Array.from(document.documentElement.children).some((el) => el.tagName === 'DIV' && el.hasAttribute('popover') && el.matches(':popover-open')));
+  const leave = async (p) => { await p.evaluate(() => document.activeElement?.blur()); await sleep(150); };
+  await agent.call('open', { input: `${site}/login`, in_place: true });
+  await sleep(1500);
+  page = await findPage(app, (u) => u === `${site}/login`);
+  await leave(page);
+  const poke = await agent.call('act', { steps: [{ action: 'click', selector: '#p' }] });
+  check('Agent hat wirklich ins Feld geklickt', poke.ok && await page.evaluate(() => document.activeElement?.id === 'p'), JSON.stringify(poke).slice(0, 300));
+  await sleep(1000);
+  check('Klick des Agenten oeffnet keine Auswahl', (await popover(page)) === false && (await valueOf(page)) === '');
+  await leave(page);
+  await sleep(3200);
+  check('Vor dem eigenen Klick ist das Feld leer', (await valueOf(page)) === '');
+  await page.click('#p');
+  const offered = await waitFor(() => popover(page), 3000);
+  check('Eigener Klick ins leere Feld zeigt die Auswahl', offered === true);
+  const spot = await page.evaluate(() => {
+    const host = Array.from(document.documentElement.children).find((el) => el.hasAttribute('popover'));
+    const r = host.getBoundingClientRect();
+    const field = document.getElementById('p').getBoundingClientRect();
+    return { x: field.left + 40, y: Math.max(r.bottom - 22, field.bottom + 24) };
+  });
+  await page.mouse.click(spot.x, spot.y);
+  check('Eigener Klick auf den Eintrag fuegt das Passwort ein', (await waitFor(async () => (await valueOf(page)) === SECRET, 3000)) === true, JSON.stringify([spot, await valueOf(page)]));
+  await leave(page);
+  await sleep(1700);
+  await page.click('#p');
+  await sleep(800);
+  check('Bei gefuelltem Feld erscheint keine Auswahl', (await popover(page)) === false);
+  const peek = await agent.call('eval', { expression: "document.getElementById('p').value" });
+  check('Agent liest auch das selbst eingefuegte Passwort nicht', peek.ok && peek.result.value === '', JSON.stringify(peek));
+  await leave(page);
+  await sleep(3200);
+  await page.click('#p');
+  await sleep(1000);
+  check('Nach Agenten-Skripten bleibt die Auswahl bis zum Neuladen zu', (await popover(page)) === false);
+  await ui.click('#reload');
+  check('Neuladen durch den Nutzer fuellt wieder aus', (await waitFor(async () => (await valueOf(page)) === SECRET, 5000)) === true, await valueOf(page));
+  const after = await agent.call('eval', { expression: "document.getElementById('p').value" });
+  check('Danach sieht der Agent es wieder nicht', after.ok && after.result.value === '', JSON.stringify(after));
+
   const background = await agent.call('open', { input: `${site}/login` });
   await sleep(1500);
   const third = await agent.call('eval', { tab: background.result?.id, expression: "document.getElementById('p').value" });

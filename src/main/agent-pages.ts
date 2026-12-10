@@ -1,5 +1,6 @@
 import { WebContentsView, type Session, type WebContents } from 'electron';
 import path from 'node:path';
+import { realInputWithin } from './real-input';
 
 const WORLD = 1002;
 const MAX_URLS = 50;
@@ -21,8 +22,54 @@ const CLEAR_PASSWORDS = `(() => {
   }
 })()`;
 
+const AGENT_QUIET_MS = 2500;
+const CLICK_WINDOW_MS = 1500;
+const PASSIVE = new Set(['tabs', 'windows', 'fetch']);
+const scripted = new Set<number>();
+let working = 0;
+let workedAt = 0;
+
 export function agentDrives(id: number): boolean {
-  return agentContents.has(id) || driven.has(id);
+  return agentContents.has(id) || driven.has(id) || scripted.has(id);
+}
+
+export function userMayPick(id: number): boolean {
+  if (!agentDrives(id)) return true;
+  if (agentContents.has(id) || scripted.has(id)) return false;
+  if (working > 0 || Date.now() - workedAt < AGENT_QUIET_MS) return false;
+  return realInputWithin(id, CLICK_WINDOW_MS);
+}
+
+export function releaseAgent(wc: WebContents): void {
+  if (working === 0 && !agentContents.has(wc.id)) driven.delete(wc.id);
+}
+
+export function noteScript(wc: WebContents): void {
+  const id = wc.id;
+  if (scripted.has(id)) return;
+  scripted.add(id);
+  const clean = () => {
+    scripted.delete(id);
+    if (!wc.isDestroyed()) wc.off('did-navigate', clean);
+  };
+  wc.on('did-navigate', clean);
+  wc.once('destroyed', clean);
+}
+
+export function watchAgent<T extends Record<string, (params: Record<string, unknown>) => Promise<unknown>>>(handlers: T): T {
+  const out: Record<string, (params: Record<string, unknown>) => Promise<unknown>> = {};
+  for (const [name, run] of Object.entries(handlers)) {
+    out[name] = PASSIVE.has(name) ? run : async (params) => {
+      working++;
+      try {
+        return await run(params);
+      } finally {
+        working--;
+        workedAt = Date.now();
+      }
+    };
+  }
+  return out as T;
 }
 
 export function noteAgent(wc: WebContents): boolean {

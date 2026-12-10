@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import type { BookmarkEntry, BookmarkImport, HistoryImport } from '../shared/data';
+import { releaseAgent } from './agent-pages';
 import { parseNetscape, toNetscape } from './bookmarks-io';
 import { themeColors, type Look } from '../shared/look';
 import { importSources, readBrowser } from './browser-import';
@@ -2102,12 +2103,16 @@ export class Shell implements HubWindow {
   private readonly handlers: Array<[string, (...args: unknown[]) => void]> = [
     [CHANNEL.navigate, (input) => {
       if (typeof input !== 'string' || input.length > 8192) return;
+      this.freeFromAgent();
       this.current.navigate(input);
       this.current.contents?.focus();
     }],
     [CHANNEL.back, () => this.current.back()],
     [CHANNEL.forward, () => this.current.forward()],
-    [CHANNEL.reload, () => this.current.reload()],
+    [CHANNEL.reload, () => {
+      this.freeFromAgent();
+      this.current.reload();
+    }],
     [CHANNEL.stop, () => this.current.stop()],
     [CHANNEL.focusPage, () => this.current.contents?.focus()],
     [CHANNEL.ready, () => {
@@ -2242,6 +2247,7 @@ export class Shell implements HubWindow {
         this.createTab({ url }, { activate: true });
         return;
       }
+      this.freeFromAgent();
       void this.current.load(url);
       this.current.contents?.focus();
     }],
@@ -2303,6 +2309,11 @@ export class Shell implements HubWindow {
   ];
 
   private readonly bound: Array<[string, (event: IpcMainEvent, ...args: unknown[]) => void]> = [];
+
+  private freeFromAgent(): void {
+    const contents = this.current.contents;
+    if (contents) releaseAgent(contents);
+  }
 
   private bind(): void {
     for (const [channel, handler] of this.handlers) {

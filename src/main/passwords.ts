@@ -89,6 +89,7 @@ export class PasswordVault {
     private readonly session: Session,
     private readonly onChange: (webContentsId: number) => void,
     private readonly withheld: (webContentsId: number) => boolean = () => false,
+    private readonly mayPick: (webContentsId: number) => boolean = () => true,
   ) {
     const raw = readJson<Partial<Data>>(FILE, {});
     this.data = {
@@ -129,17 +130,19 @@ export class PasswordVault {
     });
 
     ipcMain.handle(PAGE_CHANNEL.logins, (event) => {
-      if (event.sender.session !== this.session || !this.available || this.withheld(event.sender.id)) return [];
+      const none = { logins: [], emptyOnly: true };
+      if (event.sender.session !== this.session || !this.available || !this.mayPick(event.sender.id)) return none;
       const origin = loginOrigin(event.senderFrame);
-      if (!origin) return [];
-      return this.data.items
+      if (!origin) return none;
+      const logins = this.data.items
         .filter((item) => item.origin === origin)
         .sort((a, b) => b.used - a.used)
         .map((item) => ({ id: item.id, username: item.username }));
+      return { logins, emptyOnly: this.withheld(event.sender.id) };
     });
 
     ipcMain.handle(PAGE_CHANNEL.login, (event, id: unknown) => {
-      if (event.sender.session !== this.session || !this.available || typeof id !== 'string' || this.withheld(event.sender.id)) return null;
+      if (event.sender.session !== this.session || !this.available || typeof id !== 'string' || !this.mayPick(event.sender.id)) return null;
       const origin = loginOrigin(event.senderFrame);
       const item = origin ? this.data.items.find((entry) => entry.id === id && entry.origin === origin) : undefined;
       if (!item) return null;
