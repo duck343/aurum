@@ -30,6 +30,18 @@
   }
 }
 
+@media (max-width: 1920px) and (max-resolution: 1.2dppx) {
+  :root {
+    --start-image: url("assets/start-light-m.webp");
+  }
+}
+
+@media (max-width: 1920px) and (max-resolution: 1.2dppx) and (prefers-color-scheme: dark) {
+  :root {
+    --start-image: url("assets/start-dark-m.webp");
+  }
+}
+
 * {
   box-sizing: border-box;
 }

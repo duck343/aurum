@@ -18,7 +18,7 @@ const CSP_PAGES = "default-src 'none'; script-src 'self'; style-src 'self'; img-
 
 export type Scope = 'ui' | 'pages';
 
-export function registerAppProtocol(ses: Session, scope: Scope, dynamic: Record<string, (url: URL) => Promise<unknown>> = {}, files: Record<string, (request: Request) => Promise<Response>> = {}): void {
+export function registerAppProtocol(ses: Session, scope: Scope, dynamic: Record<string, (url: URL) => Promise<unknown>> = {}, files: Record<string, (request: Request) => Promise<Response>> = {}, rewrite: Record<string, (html: string) => string> = {}): void {
   const base = path.join(__dirname, '..', 'ui');
   const notFound = () => new Response(null, { status: 404 });
   ses.protocol.handle('app', async (request) => {
@@ -55,7 +55,9 @@ export function registerAppProtocol(ses: Session, scope: Scope, dynamic: Record<
     const inPages = relative.startsWith('pages/');
     if ((scope === 'ui') === inPages) return notFound();
     try {
-      const data = await readFile(file);
+      const change = rewrite[relative];
+      const raw = await readFile(file);
+      const data = change ? Buffer.from(change(raw.toString('utf8'))) : raw;
       return new Response(new Uint8Array(data), {
         headers: {
           'content-type': type,

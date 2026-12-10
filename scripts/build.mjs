@@ -33,7 +33,7 @@ await Promise.all([
   build({ ...common, entryPoints: [join(root, 'src/preload/extension-worker.ts')], outfile: join(out, 'preload/extension-worker.js'), platform: 'browser', format: 'cjs', target: 'chrome156', external: ['electron'], minify: true, sourcemap: false }),
   build({
     ...common,
-    entryPoints: { ui: join(root, 'src/ui/ui.ts'), welcome: join(root, 'src/ui/welcome.ts'), 'pages/start': join(root, 'src/ui/pages/start.ts'), 'pages/error': join(root, 'src/ui/pages/error.ts'), 'pages/settings': join(root, 'src/ui/pages/settings.ts'), 'pages/reader': join(root, 'src/ui/pages/reader.ts') },
+    entryPoints: { ui: join(root, 'src/ui/ui.ts'), welcome: join(root, 'src/ui/welcome.ts'), 'pages/start': join(root, 'src/ui/pages/start.ts'), 'pages/edit': join(root, 'src/ui/pages/edit.ts'), 'pages/error': join(root, 'src/ui/pages/error.ts'), 'pages/settings': join(root, 'src/ui/pages/settings.ts'), 'pages/reader': join(root, 'src/ui/pages/reader.ts') },
     outdir: join(out, 'ui'),
     platform: 'browser',
     format: 'iife',
@@ -41,7 +41,7 @@ await Promise.all([
   }),
 ]);
 
-for (const file of ['index.html', 'ui.css', 'welcome.css', 'pages/start.html', 'pages/error.html', 'pages/settings.html', 'pages/reader.html', 'pages/pages.css', 'pages/start.css', 'pages/settings.css', 'pages/reader.css']) {
+for (const file of ['index.html', 'ui.css', 'welcome.css', 'pages/start.html', 'pages/error.html', 'pages/settings.html', 'pages/reader.html', 'pages/pages.css', 'pages/start.css', 'pages/edit.css', 'pages/settings.css', 'pages/reader.css']) {
   cpSync(join(root, 'src/ui', file), join(out, 'ui', file));
 }
 

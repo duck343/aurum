@@ -65,7 +65,6 @@ async function launch() {
     start = await waitFor(find, 15000);
   }
   await start.waitForSelector('#customize');
-  await waitFor(() => start.evaluate(() => !document.documentElement.classList.contains('is-loading')));
   return { app, ui, start };
 }
 const lookOf = (app) => app.evaluate(() => globalThis.aurumDebug.hub.look);
@@ -90,6 +89,7 @@ try {
   check('Logo sitzt wie vorher mittig, 56 px', Math.abs(before.width - 56) < 1 && Math.abs(before.left + 28 - (await start.evaluate(() => innerWidth)) / 2) < 10, JSON.stringify(before));
 
   await start.click('#customize');
+  await start.waitForSelector('#editor #ed-body');
   check('Bearbeiten-Modus oeffnet sich', await start.isVisible('#editor') && !(await start.isVisible('#customize')));
   await start.click('#ed-bg-color');
   await waitFor(async () => (await lookOf(app)).background.kind === 'color');

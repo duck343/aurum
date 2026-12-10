@@ -254,6 +254,7 @@ export interface ShellState {
   dense: boolean;
   tabsTop: boolean;
   look: Pick<Look, 'theme' | 'tint' | 'accent'>;
+  lean: boolean;
   profile: ProfileInfo | null;
   profiles: ProfileInfo[];
   collapsed: boolean;

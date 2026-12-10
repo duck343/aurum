@@ -1,8 +1,8 @@
 import { LOOK_DEFAULT, THEMES, cleanLook, mergeLook, type Look, type LookSlot, type LookState } from '../../shared/look';
 import { S } from '../strings';
-import { applyLook, blocks, currentLook, keepAsset, onMediaFailed, placeBlocks } from './look';
+import { applyLook, blocks, currentLook, keepAsset, onMediaFailed, placeBlocks } from './look-shared';
 
-export interface LookApi {
+interface LookApi {
   lookSet(patch: unknown): Promise<LookState | null>;
   lookReset(): Promise<LookState | null>;
   lookPick(slot: LookSlot): Promise<LookState | null>;
@@ -34,8 +34,6 @@ let refreshers: Array<() => void> = [];
 let body: HTMLElement | null = null;
 let note: HTMLElement | null = null;
 let busy = false;
-
-export const isEditing = (): boolean => editing;
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
@@ -409,24 +407,13 @@ function makeDraggable(key: BlockName, element: HTMLElement): void {
 
 const STEPS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-export function startEditor(bridge: LookApi | null, tiles: () => void): void {
+function startEditor(bridge: LookApi | null, tiles: () => void): void {
   api = bridge;
   reloadTiles = tiles;
-  opener.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 2.9 13.1 5.4 5.6 12.9 2.75 13.25 3.1 10.4z"/><path d="m9.2 4.3 2.5 2.5"/></svg>';
-  opener.append(make('span', '', T.open));
   panel.setAttribute('aria-label', T.title);
-  if (!api) {
-    opener.hidden = true;
-    return;
-  }
+  if (!api) return;
   opener.addEventListener('click', open);
-  api.onLook((next) => {
-    if (pending) return;
-    const before = JSON.stringify(currentLook().tiles);
-    applyLook(next);
-    if (JSON.stringify(currentLook().tiles) !== before) reloadTiles();
-    refresh();
-  });
+  api.onLook(refresh);
   onMediaFailed(() => say(T.badVideo, true));
   for (const [key, element] of Object.entries(blocks) as Array<[BlockName, HTMLElement]>) makeDraggable(key, element);
   document.addEventListener('click', (event) => {
@@ -463,8 +450,6 @@ export function startEditor(bridge: LookApi | null, tiles: () => void): void {
     void take(section === 'logo' ? 'logo' : 'background', file);
   });
   window.addEventListener('pagehide', () => void flush());
-  if (location.hash === '#edit') {
-    history.replaceState(null, '', location.pathname);
-    open();
-  }
 }
+
+(window as unknown as { aurumEditor: unknown }).aurumEditor = { start: startEditor, open, busy: () => pending !== null, drop: (file: File) => take(section === 'logo' ? 'logo' : 'background', file) };

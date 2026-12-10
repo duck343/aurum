@@ -4,6 +4,7 @@ import { existsSync, statSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import type { BookmarkEntry, BookmarkImport, HistoryImport } from '../shared/data';
 import { releaseAgent } from './agent-pages';
+import { leanMachine } from './lean';
 import { parseNetscape, toNetscape } from './bookmarks-io';
 import { themeColors, type Look } from '../shared/look';
 import { importSources, readBrowser } from './browser-import';
@@ -1003,6 +1004,7 @@ export class Shell implements HubWindow {
       dense: this.hub.dense,
       tabsTop: this.hub.tabsTop,
       look: { theme: this.hub.look.theme, tint: this.hub.look.tint, accent: this.hub.look.accent },
+      lean: leanMachine(),
       ...this.profileState(),
       active: (() => {
         const prefs = this.hub.shields.forUrl(tab.pageUrl);

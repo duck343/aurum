@@ -1871,6 +1871,7 @@ function render(next: ShellState): void {
   if (next.welcome && !welcomeOpen) openWelcome();
   body.classList.toggle('is-collapsed', next.collapsed && !peeking);
   body.classList.toggle('is-dense', next.dense);
+  body.classList.toggle('is-lean', next.lean);
   if (tabsTop !== next.tabsTop) {
     tabsTop = next.tabsTop;
     body.classList.toggle('is-top', tabsTop);

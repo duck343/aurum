@@ -15,6 +15,7 @@ import { Cosmetics } from './net/cosmetic';
 import { DangerList } from './net/danger';
 import { Dispatcher } from './net/dispatcher';
 import { UA_DATA_SCRIPT, acceptLanguage, type UaData } from './net/hints';
+import { leanMachine } from './lean';
 import { ShieldService } from './net/engine';
 import { serveLookFile } from './look-files';
 import { lockDownPages, lockDownUi } from './permissions';
@@ -208,6 +209,10 @@ if (!app.requestSingleInstanceLock()) {
         headers: { 'content-type': match[1]!, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" },
       });
     };
+    const escapeAttribute = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const startPage = {
+      'pages/start.html': (html: string) => html.replace('<html lang="de">', () => `<html lang="de" data-look="${escapeAttribute(JSON.stringify(hub?.look ?? {}))}" data-token="${lookToken}"${leanMachine() ? ' data-lean' : ''}>`),
+    };
     const lookFiles = { 'pages/look/background': lookFile('background'), 'pages/look/logo': lookFile('logo'), 'pages/icon': siteIcon };
     registerAppProtocol(pageSession, 'pages', {
       'pages/look.json': async () => ({ look: hub?.look ?? null, token: lookToken }),
@@ -242,12 +247,12 @@ if (!app.requestSingleInstanceLock()) {
         for (const tile of tiles) tile.icon = favicons.icon(tile.url);
         return tiles;
       },
-    }, lookFiles);
+    }, lookFiles, startPage);
     if (privateSession !== pageSession) registerAppProtocol(privateSession, 'pages', {
       'pages/look.json': async () => ({ look: hub?.look ?? null, token: lookToken }),
       'pages/reader.json': async (url) => reader.get(url.searchParams.get('id')),
       'pages/top.json': async () => [],
-    }, lookFiles);
+    }, lookFiles, startPage);
     lockDownUi(uiSession);
     setTimeout(() => void shareMcpServer().catch(() => {}), 3000).unref();
     const drm = startDrm();

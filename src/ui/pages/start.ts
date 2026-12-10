@@ -1,8 +1,25 @@
 import { calculate } from '../../shared/calc';
 import { LANG, LOCALE, S } from '../strings';
 import { fitIcon } from '../icon-tone';
-import { isEditing, startEditor, type LookApi } from './edit';
-import { applyLook, placeBlocks, setToken } from './look';
+import type { Look, LookSlot, LookState } from '../../shared/look';
+import * as page from './look';
+
+const { applyLook, placeBlocks, setToken } = page;
+
+interface LookApi {
+  lookSet(patch: unknown): Promise<LookState | null>;
+  lookReset(): Promise<LookState | null>;
+  lookPick(slot: LookSlot): Promise<LookState | null>;
+  lookDrop(slot: LookSlot, file: File): Promise<LookState | null>;
+  onLook(listener: (look: Look) => void): void;
+}
+
+interface Editor {
+  start(api: LookApi, tiles: () => void): void;
+  open(): void;
+  busy(): boolean;
+  drop(file: File): Promise<void>;
+}
 
 interface StartApi extends LookApi {
   suggest(text: string): Promise<Array<{ url: string; title: string; kind: string }>>;
@@ -98,18 +115,77 @@ window.addEventListener('focus', () => {
   focusStart();
   void loadTiles();
 });
-void fetch('look.json')
-  .then((response) => response.json())
-  .then((found: { look?: unknown; token?: unknown } | null) => {
-    setToken(found?.token);
-    applyLook(found?.look);
-  })
-  .catch(() => applyLook({}))
-  .finally(() => {
-    document.documentElement.classList.remove('is-loading');
-    startEditor(startApi ?? null, () => void loadTiles());
-    if (document.hasFocus()) focusStart();
+const { look: savedLook = '{}', token: lookToken } = document.documentElement.dataset;
+setToken(lookToken);
+try {
+  applyLook(JSON.parse(savedLook));
+} catch {
+  applyLook({});
+}
+
+const opener = document.getElementById('customize') as HTMLButtonElement;
+let editor: Promise<Editor> | null = null;
+let loaded: Editor | null = null;
+
+function isEditing(): boolean {
+  return document.documentElement.classList.contains('is-editing');
+}
+
+function loadEditor(api: LookApi): Promise<Editor> {
+  editor ??= (async () => {
+    const shared = window as unknown as { aurumPage: typeof page; aurumEditor: Editor };
+    shared.aurumPage = page;
+    const style = document.createElement('link');
+    style.rel = 'stylesheet';
+    style.href = 'edit.css';
+    const script = document.createElement('script');
+    script.src = 'edit.js';
+    const ready = Promise.all([style, script].map((element) => new Promise((resolve, reject) => {
+      element.addEventListener('load', resolve, { once: true });
+      element.addEventListener('error', reject, { once: true });
+    })));
+    document.head.append(style, script);
+    await ready;
+    loaded = shared.aurumEditor;
+    loaded.start(api, () => void loadTiles());
+    return loaded;
+  })();
+  editor.catch(() => { editor = null; });
+  return editor;
+}
+
+opener.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 2.9 13.1 5.4 5.6 12.9 2.75 13.25 3.1 10.4z"/><path d="m9.2 4.3 2.5 2.5"/></svg>';
+opener.append(S.edit.open);
+opener.hidden = !startApi;
+if (startApi) {
+  const api = startApi;
+  const openEditor = () => void loadEditor(api).then((found) => found.open(), () => {});
+  opener.addEventListener('click', openEditor, { once: true });
+  api.onLook((next) => {
+    if (loaded?.busy()) return;
+    const before = JSON.stringify(page.currentLook().tiles);
+    applyLook(next);
+    if (JSON.stringify(page.currentLook().tiles) !== before) void loadTiles();
   });
+  document.addEventListener('dragover', (event) => {
+    if (loaded || !event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  });
+  document.addEventListener('drop', (event) => {
+    const file = event.dataTransfer?.files[0];
+    if (loaded || !file) return;
+    event.preventDefault();
+    void loadEditor(api).then((found) => {
+      found.open();
+      return found.drop(file);
+    }, () => {});
+  });
+  if (location.hash === '#edit') {
+    history.replaceState(null, '', location.pathname);
+    openEditor();
+  }
+}
 if (document.hasFocus()) focusStart();
 void loadTiles();
 
