@@ -1,3 +1,5 @@
+import type { Look } from './look';
+
 export const SHIELD_KEYS = ['ads', 'banners', 'cookies', 'params', 'https', 'popups', 'fingerprint', 'scripts'] as const;
 export type ShieldKey = (typeof SHIELD_KEYS)[number];
 export type ShieldPrefs = Record<ShieldKey, boolean>;
@@ -251,6 +253,7 @@ export interface ShellState {
   compact: boolean;
   dense: boolean;
   tabsTop: boolean;
+  look: Pick<Look, 'theme' | 'tint' | 'accent'>;
   profile: ProfileInfo | null;
   profiles: ProfileInfo[];
   collapsed: boolean;
@@ -278,6 +281,7 @@ export interface ListEntry {
   title: string;
   time: number;
   folder?: string;
+  icon?: string | null;
 }
 
 export type PanelKind = 'history' | 'bookmarks' | 'downloads' | 'passwords';
@@ -295,6 +299,7 @@ export interface SettingsState {
   spelling: boolean;
   dense: boolean;
   tabsTop: boolean;
+  look: Look;
   sleep: boolean;
   sleepMinutes: number;
   mcp: 'off' | 'waiting' | 'connected';
@@ -341,7 +346,7 @@ export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' 
 
 export type ImportKind = 'bookmarks' | 'history' | 'passwords' | 'addresses';
 
-export type SettingsAction = 'browser-import' | 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove' | 'engine-add' | 'engine-remove' | 'key-record' | 'key-cancel' | 'key-reset' | 'key-reset-all' | 'profile-add' | 'profile-rename' | 'profile-color' | 'profile-remove' | 'profile-launch';
+export type SettingsAction = 'look-set' | 'look-reset' | 'look-edit' | 'browser-import' | 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove' | 'engine-add' | 'engine-remove' | 'key-record' | 'key-cancel' | 'key-reset' | 'key-reset-all' | 'profile-add' | 'profile-rename' | 'profile-color' | 'profile-remove' | 'profile-launch';
 
 export interface SettingsApi {
   get(): Promise<SettingsState | null>;
@@ -399,6 +404,7 @@ export interface AurumApi {
   removeEntry(kind: 'history' | 'bookmarks', url: string): Promise<void>;
   editBookmark(url: string, title: string, folder: string): Promise<void>;
   openUrl(url: string, newTab: boolean): void;
+  openPinned(url: string): void;
   downloadAction(id: number, action: DownloadAction): void;
   downloadsSeen(): void;
   copyText(text: string): void;
@@ -479,6 +485,7 @@ export const CHANNEL = {
   removeEntry: 'ui:remove-entry',
   editBookmark: 'ui:edit-bookmark',
   openUrl: 'ui:open-url',
+  openPinned: 'ui:open-pinned',
   downloadAction: 'ui:download-action',
   downloadsSeen: 'ui:downloads-seen',
   copyText: 'ui:copy-text',

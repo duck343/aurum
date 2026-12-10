@@ -1,5 +1,6 @@
 :root {
   color-scheme: light dark;
+  --focus-fill: color-mix(in srgb, currentColor 20%, transparent);
   --page: #ffffff;
   --text: #10131a;
   --muted: #5a6272;
@@ -240,6 +241,12 @@ body {
   object-fit: contain;
 }
 
+@media (prefers-color-scheme: dark) {
+  .is-dark-icon {
+    filter: invert(1);
+  }
+}
+
 @media (max-width: 520px) {
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -290,8 +297,8 @@ body {
 }
 
 .error-retry:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: inset 0 0 0 100vmax var(--focus-fill);
 }
 
 .error-proceed {
@@ -311,8 +318,8 @@ body {
 }
 
 .error-proceed:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: inset 0 0 0 100vmax var(--focus-fill);
 }
 
 .error.is-danger h1 {

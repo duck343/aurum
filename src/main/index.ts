@@ -1,4 +1,5 @@
 import { Menu, app, protocol, session, type WebContents } from 'electron';
+import { randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import { writeFile } from 'node:fs/promises';
@@ -15,6 +16,7 @@ import { DangerList } from './net/danger';
 import { Dispatcher } from './net/dispatcher';
 import { UA_DATA_SCRIPT, acceptLanguage, type UaData } from './net/hints';
 import { ShieldService } from './net/engine';
+import { serveLookFile } from './look-files';
 import { lockDownPages, lockDownUi } from './permissions';
 import { isPrivate, openPrivateWindow, removeOwnProfileOnQuit, sweepPrivate } from './private';
 import { registerAppProtocol } from './protocol';
@@ -23,7 +25,7 @@ import { reader } from './reader';
 import { ShieldRules } from './shield-rules';
 import { Updater } from './updater';
 import { SitePermissions } from './site-permissions';
-import { readJson } from './store';
+import { readJson, writeJson } from './store';
 import type { Extensions as ExtensionService, ExtensionHost } from './extensions';
 import { Hub, type HubWindow, type NewWindow } from './hub';
 import { Shell, hasRestorable, type DataPort } from './window';
@@ -108,7 +110,9 @@ async function clearForExit(): Promise<void> {
   await Promise.race([Promise.all(jobs), new Promise<void>((resolve) => setTimeout(resolve, EXIT_CLEAR_LIMIT_MS))]);
 }
 
-function dataPort(source: DataStore): DataPort {
+const HINTS_FILE = 'hints.json';
+
+function dataPort(source: DataStore, favicons: FaviconCache): DataPort {
   return {
     visit: (url, title, typed) => (isPrivate ? Promise.resolve() : source.visit(url, title, typed)),
     setTitle: (url, title) => (isPrivate ? Promise.resolve() : source.setTitle(url, title)),
@@ -122,9 +126,10 @@ function dataPort(source: DataStore): DataPort {
       }
       const needle = query.toLowerCase();
       const rows = await source.bookmarkList();
+      void favicons.ensure(rows.slice(0, 80).map((row) => row.url));
       return rows
         .filter((row) => !needle || row.url.toLowerCase().includes(needle) || row.title.toLowerCase().includes(needle) || row.folder.toLowerCase().includes(needle))
-        .map((row) => ({ url: row.url, title: row.title, time: row.addedAt, folder: row.folder }));
+        .map((row) => ({ url: row.url, title: row.title, time: row.addedAt, folder: row.folder, icon: favicons.icon(row.url) }));
     },
     remove: (kind, url) => (kind === 'history' ? source.historyRemove(url) : source.bookmarkRemove(url)),
     clearHistory: (since) => source.historyClear(since),
@@ -187,14 +192,38 @@ if (!app.requestSingleInstanceLock()) {
     });
     registerAppProtocol(uiSession, 'ui');
     const engineHosts = (): Set<string> => new Set(allEngines().map((engine) => new URL(engine.url.replace('%s', 'x')).hostname));
+    const lookToken = randomUUID();
+    const lookFile = (slot: 'background' | 'logo') => async (request: Request) => {
+      if (new URL(request.url).searchParams.get('t') !== lookToken) return new Response(null, { status: 404 });
+      return serveLookFile(request, hub?.look[slot].file ?? null);
+    };
+    const siteIcon = async (request: Request) => {
+      const query = new URL(request.url).searchParams;
+      const site = query.get('u') ?? '';
+      if (query.get('t') !== lookToken || !/^https?:\/\//i.test(site)) return new Response(null, { status: 404 });
+      await favicons.ensure([site]);
+      const match = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(favicons.icon(site) ?? '');
+      if (!match) return new Response(null, { status: 404 });
+      return new Response(new Uint8Array(Buffer.from(match[2]!, 'base64')), {
+        headers: { 'content-type': match[1]!, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" },
+      });
+    };
+    const lookFiles = { 'pages/look/background': lookFile('background'), 'pages/look/logo': lookFile('logo'), 'pages/icon': siteIcon };
     registerAppProtocol(pageSession, 'pages', {
+      'pages/look.json': async () => ({ look: hub?.look ?? null, token: lookToken }),
       'pages/reader.json': async (url) => reader.get(url.searchParams.get('id')),
       'pages/top.json': async () => {
-        if (!store) return [];
+        if (!store || hub?.look.tiles.source === 'none') return [];
+        const limit = hub?.look.tiles.count ?? 8;
+        if (hub?.look.tiles.source === 'bookmarks') {
+          const saved = (await store.bookmarkList()).filter((row) => /^https?:/i.test(row.url)).slice(0, limit);
+          await favicons.ensure(saved.map((row) => row.url));
+          return saved.map((row) => ({ url: row.url, title: row.title, name: row.title, icon: favicons.icon(row.url) }));
+        }
         const seen = new Set<string>();
         const searchHosts = engineHosts();
         const tiles: Array<{ url: string; title: string; icon?: string | null }> = [];
-        for (const row of await store.top(40)) {
+        for (const row of await store.top(Math.max(40, limit * 4))) {
           let host = '';
           try {
             const url = new URL(row.url);
@@ -207,17 +236,18 @@ if (!app.requestSingleInstanceLock()) {
           if (seen.has(host) || hub?.hiddenTiles.has(host)) continue;
           seen.add(host);
           tiles.push({ url: row.url, title: row.title });
-          if (tiles.length >= 8) break;
+          if (tiles.length >= limit) break;
         }
         await favicons.ensure(tiles.map((tile) => tile.url));
         for (const tile of tiles) tile.icon = favicons.icon(tile.url);
         return tiles;
       },
-    });
+    }, lookFiles);
     if (privateSession !== pageSession) registerAppProtocol(privateSession, 'pages', {
+      'pages/look.json': async () => ({ look: hub?.look ?? null, token: lookToken }),
       'pages/reader.json': async (url) => reader.get(url.searchParams.get('id')),
       'pages/top.json': async () => [],
-    });
+    }, lookFiles);
     lockDownUi(uiSession);
     setTimeout(() => void shareMcpServer().catch(() => {}), 3000).unref();
     const drm = startDrm();
@@ -262,6 +292,14 @@ if (!app.requestSingleInstanceLock()) {
     cosmetics.attach(pageSession, dispatcher);
     const privateDispatcher = privateSession === pageSession ? dispatcher : new Dispatcher(privateSession, shield, shieldRules, hooks, debounceFile);
     if (privateDispatcher !== dispatcher) cosmetics.attach(privateSession, privateDispatcher);
+    const useHints = (data: UaData | null | undefined): boolean => {
+      if (!data?.brands?.length || !data.fullVersionList?.length) return false;
+      dispatcher.hints.set(data);
+      privateDispatcher.hints.set(data);
+      return true;
+    };
+    const knownHints = readJson<{ chrome?: string; os?: string; data?: UaData }>(HINTS_FILE, {});
+    if (knownHints.chrome === process.versions.chrome && knownHints.os === os.release()) useHints(knownHints.data);
     const dangerFeed = !app.isPackaged ? option('aurum-danger-feed') : null;
     const danger = new DangerList({ seed: path.join(__dirname, '..', 'shield', 'danger.txt'), sources: dangerFeed ? dangerFeed.split(',') : undefined, enabled: () => hub?.danger !== false });
     dispatcher.danger = danger;
@@ -301,7 +339,7 @@ if (!app.requestSingleInstanceLock()) {
       private: isPrivate,
       openPrivate: (settings: Record<string, unknown>, url?: string) => openPrivateWindow(settings, url),
       sites,
-      data: dataPort(store),
+      data: dataPort(store, favicons),
       offscreen,
       inactive: perfFile !== null,
     };
@@ -370,7 +408,7 @@ if (!app.requestSingleInstanceLock()) {
       void shell.ui.webContents
         .executeJavaScript(UA_DATA_SCRIPT)
         .then((data: (UaData & { languages: string[] }) | null) => {
-          if (data?.brands?.length && data.fullVersionList?.length) dispatcher.hints.set(data);
+          if (useHints(data) && JSON.stringify(knownHints.data) !== JSON.stringify(data)) writeJson(HINTS_FILE, { chrome: process.versions.chrome, os: os.release(), data });
         })
         .catch(() => {});
     });

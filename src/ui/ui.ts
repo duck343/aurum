@@ -1,3 +1,5 @@
+import { applyVars, themeColors } from '../shared/look';
+import { fitIcon } from './icon-tone';
 import type { NoticeAction } from '../shared/types';
 import type { AurumApi, DownloadAction, ExtensionActionState, ExtensionItem, MenuCommand, DownloadState, FindResult, ListEntry, MediaTab, PanelKind, PasswordEntry, ShellState, SuggestionItem, Switcher, TabGroup, TabSummary } from '../shared/types';
 import type { ShieldKey } from '../shared/types';
@@ -487,6 +489,33 @@ function endTabDrag(event: PointerEvent | null, commit: boolean): void {
 }
 let deleting = false;
 
+const darkMode = window.matchMedia('(prefers-color-scheme: dark)');
+let themeKey = '';
+
+function paintTheme(next: ShellState): void {
+  const key = JSON.stringify([next.look, darkMode.matches]);
+  if (key === themeKey) return;
+  themeKey = key;
+  applyVars(document.documentElement.style, {
+    '--chrome': (c) => c.chrome,
+    '--raised': (c) => c.raised,
+    '--field': (c) => c.field,
+    '--field-rest': (c) => c.fieldRest,
+    '--field-focus': (c) => c.fieldFocus,
+    '--field-edge': (c) => c.fieldEdge,
+    '--popup': (c) => c.popup,
+    '--popup-edge': (c) => c.popupEdge,
+    '--focus': (c) => c.focus,
+    '--focus-ring': (c) => `${c.focus}38`,
+    '--progress': (c) => c.accent,
+    '--accent-ink': (c) => c.ink,
+  }, themeColors(next.look, darkMode.matches));
+}
+
+darkMode.addEventListener('change', () => {
+  if (state) paintTheme(state);
+});
+
 collapse.append(icon('sidebar'));
 newTab.append(icon('plus'), make('span', '', S.newTab), keyHint(S.newTabKeys));
 label(newTab, S.newTab, S.newTabKeys);
@@ -494,6 +523,22 @@ const newPrivate = byId<HTMLButtonElement>('new-private');
 newPrivate.append(icon('incognito'));
 label(newPrivate, S.newPrivateTab, S.newPrivateKeys);
 newPrivate.addEventListener('click', () => aurum.newPrivateTab());
+const sideBookmarks = byId<HTMLButtonElement>('side-bookmarks');
+sideBookmarks.append(icon('bookmark'));
+label(sideBookmarks, S.bookmarks, 'Strg+Umschalt+B');
+sideBookmarks.addEventListener('click', () => openPanel('bookmarks'));
+const panelAdd = byId<HTMLButtonElement>('panel-add');
+panelAdd.append(icon('plus'));
+label(panelAdd, S.bookmarkThis);
+panelAdd.addEventListener('click', () => {
+  aurum.toggleBookmark();
+  window.setTimeout(() => {
+    if (panel === 'bookmarks') void loadPanel();
+  }, 160);
+});
+const panelFolders = byId<HTMLDivElement>('panel-folders');
+panelFolders.setAttribute('aria-label', S.bookmarks);
+let bookmarkFolder: string | null = null;
 menuToggle.append(icon('menu'));
 label(menuToggle, S.menu);
 openBookmarks.append(icon('bookmark'), make('span', '', S.bookmarks));
@@ -1811,6 +1856,7 @@ function render(next: ShellState): void {
     profileBadgeName.textContent = next.profile.name || S.profileMain;
   }
   const previous = state;
+  paintTheme(next);
   renderTabs(next);
   state = next;
   const active = next.active;
@@ -2133,6 +2179,7 @@ function closeDownloadPop(): void {
 
 function markPanel(): void {
   openBookmarks.classList.toggle('is-open', panel === 'bookmarks');
+  sideBookmarks.classList.toggle('is-open', panel === 'bookmarks');
   openHistory.classList.toggle('is-open', panel === 'history');
   openDownloads.classList.toggle('is-open', panel === 'downloads');
   openPasswords.classList.toggle('is-open', panel === 'passwords');
@@ -2147,14 +2194,65 @@ function dayLabel(time: number): string {
   return date.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-function renderEntries(kind: 'history' | 'bookmarks', entries: ListEntry[], query: string): void {
+function bookmarkIcon(entry: ListEntry): HTMLElement {
+  const box = make('span', 'row-icon');
+  box.setAttribute('aria-hidden', 'true');
+  box.append(icon('globe'));
+  box.dataset.url = entry.url;
+  showIcon(box, entry.icon);
+  return box;
+}
+
+function showIcon(box: HTMLElement, source: string | null | undefined): void {
+  if (!source?.startsWith('data:image/') || box.querySelector('img')) return;
+  const image = make('img', '');
+  image.alt = '';
+  image.addEventListener('load', () => {
+    fitIcon(image);
+    box.replaceChildren(image);
+  }, { once: true });
+  image.src = source;
+}
+
+function lateIcons(): void {
+  for (const wait of [900, 3000]) {
+    window.setTimeout(async () => {
+      const open = [...panelList.querySelectorAll<HTMLElement>('.row-icon')].filter((box) => !box.querySelector('img'));
+      if (panel !== 'bookmarks' || open.length === 0) return;
+      const known = new Map((await aurum.list('bookmarks', '')).map((entry) => [entry.url, entry.icon]));
+      for (const box of open) showIcon(box, known.get(box.dataset.url ?? ''));
+    }, wait);
+  }
+}
+
+function renderFolders(folders: string[]): void {
+  const tops = [...new Set(folders.map((folder) => folder.split('/')[0]!))];
+  if (bookmarkFolder !== null && !tops.includes(bookmarkFolder)) bookmarkFolder = null;
+  panelFolders.hidden = panel !== 'bookmarks' || tops.length < 2;
+  panelFolders.replaceChildren(...[null, ...tops].map((folder) => {
+    const chip = make('button', 'folder-chip', folder ?? S.bookmarkAll);
+    chip.type = 'button';
+    chip.setAttribute('aria-pressed', String(bookmarkFolder === folder));
+    chip.addEventListener('click', () => {
+      bookmarkFolder = folder;
+      void loadPanel();
+    });
+    return chip;
+  }));
+}
+
+function renderEntries(kind: 'history' | 'bookmarks', all: ListEntry[], query: string): void {
   panelList.replaceChildren();
+  const active = state?.active;
+  panelAdd.hidden = kind !== 'bookmarks' || !active || active.bookmarked || !/^https?:/i.test(active.url);
+  if (kind === 'bookmarks') renderFolders([...new Set(all.map((entry) => entry.folder ?? '').filter(Boolean))]);
+  const entries = kind === 'bookmarks' && bookmarkFolder !== null ? all.filter((entry) => (entry.folder ?? '').split('/')[0] === bookmarkFolder) : all;
   panelEmpty.hidden = entries.length > 0;
   panelEmpty.textContent = query ? S.emptySearch : kind === 'history' ? S.emptyHistory : S.emptyBookmarks;
   let lastDay = '';
   const foldered = kind === 'bookmarks' && entries.some((entry) => entry.folder);
   let lastFolder: string | null = null;
-  const folders = [...new Set(entries.map((entry) => entry.folder ?? '').filter(Boolean))];
+  const folders = [...new Set(all.map((entry) => entry.folder ?? '').filter(Boolean))];
   for (const entry of entries) {
     if (foldered && (entry.folder ?? '') !== lastFolder) {
       lastFolder = entry.folder ?? '';
@@ -2167,11 +2265,15 @@ function renderEntries(kind: 'history' | 'bookmarks', entries: ListEntry[], quer
         panelList.append(make('div', 'panel-day', day));
       }
     }
-    const row = make('div', 'row');
+    const row = make('div', kind === 'bookmarks' ? 'row row-mark' : 'row');
     row.tabIndex = 0;
+    if (kind === 'bookmarks') {
+      row.title = entry.url;
+      row.append(bookmarkIcon(entry));
+    }
     const text = make('div', 'row-text');
     const time = kind === 'history' ? `${new Date(entry.time).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}, ` : '';
-    text.append(make('div', 'row-title', entry.title || hostOf(entry.url)), make('div', 'row-meta', `${time}${entry.url.replace(/^https?:\/\/(www\.)?/, '')}`));
+    text.append(make('div', 'row-title', entry.title || hostOf(entry.url)), make('div', 'row-meta', kind === 'bookmarks' ? hostOf(entry.url).replace(/^www\./, '') : `${time}${entry.url.replace(/^https?:\/\/(www\.)?/, '')}`));
     const remove = make('button', 'tool tool-small');
     remove.type = 'button';
     remove.append(icon('close'));
@@ -2191,10 +2293,20 @@ function renderEntries(kind: 'history' | 'bookmarks', entries: ListEntry[], quer
       if (event.button === 1) go(true);
     });
     row.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') go(event.ctrlKey);
+      if (event.key === 'Enter' && event.target === row) go(event.ctrlKey);
     });
     row.append(text);
     if (kind === 'bookmarks') {
+      const pin = make('button', 'tool tool-small row-pin');
+      pin.type = 'button';
+      pin.append(icon('pin'));
+      label(pin, S.bookmarkPin);
+      pin.addEventListener('click', (event) => {
+        event.stopPropagation();
+        closePanel();
+        aurum.openPinned(entry.url);
+      });
+      row.append(pin);
       const edit = make('button', 'tool tool-small row-edit-button');
       edit.type = 'button';
       edit.append(icon('edit'));
@@ -2492,6 +2604,9 @@ function openPanel(kind: PanelKind): void {
   panelList.replaceChildren();
   panelEmpty.hidden = true;
   panelBox.dataset.kind = kind;
+  panelAdd.hidden = true;
+  panelFolders.hidden = true;
+  bookmarkFolder = null;
   const docked = DOCKED.has(kind);
   panelBox.classList.toggle('is-docked', docked);
   panelFolder.hidden = kind !== 'downloads';
@@ -2510,6 +2625,7 @@ function openPanel(kind: PanelKind): void {
   } else {
     void loadPanel();
     panelSearch.focus();
+    if (kind === 'bookmarks') lateIcons();
   }
 }
 

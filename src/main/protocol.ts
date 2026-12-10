@@ -14,11 +14,11 @@ const TYPES: Record<string, string> = {
 
 const CSP_UI = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https: crx:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const CSP_READER = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; media-src https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-const CSP_PAGES = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const CSP_PAGES = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 export type Scope = 'ui' | 'pages';
 
-export function registerAppProtocol(ses: Session, scope: Scope, dynamic: Record<string, (url: URL) => Promise<unknown>> = {}): void {
+export function registerAppProtocol(ses: Session, scope: Scope, dynamic: Record<string, (url: URL) => Promise<unknown>> = {}, files: Record<string, (request: Request) => Promise<Response>> = {}): void {
   const base = path.join(__dirname, '..', 'ui');
   const notFound = () => new Response(null, { status: 404 });
   ses.protocol.handle('app', async (request) => {
@@ -39,6 +39,8 @@ export function registerAppProtocol(ses: Session, scope: Scope, dynamic: Record<
       return notFound();
     }
     if (relative === '') relative = 'index.html';
+    const served = files[relative];
+    if (served) return served(request).catch(notFound);
     const producer = dynamic[relative];
     if (producer) {
       const value = await producer(url).catch(() => null);

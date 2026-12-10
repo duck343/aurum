@@ -23,4 +23,8 @@ export const PAGE_CHANNEL = {
   settingsChanged: 'settings:changed',
   startSuggest: 'start:suggest',
   startHide: 'start:hide',
+  lookSet: 'look:set',
+  lookFile: 'look:file',
+  lookReset: 'look:reset',
+  lookChanged: 'look:changed',
 } as const;

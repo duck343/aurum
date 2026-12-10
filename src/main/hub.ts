@@ -2,6 +2,7 @@ import { app, type BaseWindow, type Session, type WebContents } from 'electron';
 import { existsSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { KEY_ACTIONS, Keymap, cleanKeys } from '../shared/keys';
+import { LOOK_DEFAULT, cleanLook, mergeLook, type Look, type LookSlot, type LookState } from '../shared/look';
 import type { KeyEntry, KeyNote, LanguageChoice, SettingsState, TabGroup, ThemeChoice, UpdateState } from '../shared/types';
 import { agentDrives, clearPasswordFields, noteAgent, type AgentPages } from './agent-pages';
 import { Autofill } from './autofill';
@@ -9,6 +10,7 @@ import { automationHandlers } from './automation';
 import { ControlServer, type ControlStatus } from './control';
 import { defaultStatus, openDefaultsPage, registerSelf } from './default-browser';
 import { Downloads } from './downloads';
+import { LookError, cleanLookFile, importLookFile, removeLookFile } from './look-files';
 import { Profiles } from './profiles';
 import { currentUrls } from './legacy';
 import { ENGINES, cleanEngine, cleanEngines, setCustomEngines, type Engine } from '../shared/engines';
@@ -24,6 +26,7 @@ import type { Updater } from './updater';
 const SESSION_FILE = 'session.json';
 const ZOOM_FILE = 'zoom.json';
 const TILES_FILE = 'tiles.json';
+const LOOK_FILE = 'look.json';
 const ZOOM_LIMIT = 500;
 const SETTINGS_FILE = 'settings.json';
 const MAX_CLOSED = 20;
@@ -58,6 +61,7 @@ export interface HubWindow {
   snapshot(): WindowSnapshot | null;
   push(): void;
   applyTabsPlace(): void;
+  applyLook(): void;
   noteBlocked(webContentsId: number): void;
   open(url: string): void;
   focus(): void;
@@ -108,6 +112,7 @@ export class Hub {
   spelling = this.saved.spelling !== false;
   dense = this.saved.dense === true;
   tabsTop = this.saved.tabsTop === true;
+  look: Look = cleanLook(readJson<unknown>(LOOK_FILE, {}), cleanLookFile);
   danger = this.saved.danger !== false;
   readonly keymap = new Keymap(cleanKeys(this.saved.keys));
   keyRecording: string | null = null;
@@ -401,6 +406,35 @@ export class Hub {
     else this.zoom.set(host, Math.round(factor * 100) / 100);
     while (this.zoom.size > ZOOM_LIMIT) this.zoom.delete(this.zoom.keys().next().value!);
     writeJson(ZOOM_FILE, Object.fromEntries(this.zoom));
+  }
+
+  private useLook(next: unknown): LookState {
+    const before = this.look;
+    this.look = cleanLook(next, cleanLookFile);
+    writeJson(LOOK_FILE, this.look);
+    for (const slot of ['background', 'logo'] as const) {
+      const old = before[slot].file?.file;
+      if (old && old !== this.look[slot].file?.file) setTimeout(() => void removeLookFile(old), 4000).unref();
+    }
+    for (const window of this.windows) window.applyLook();
+    return { look: this.look };
+  }
+
+  setLook(patch: unknown): LookState {
+    return this.useLook(mergeLook(this.look, patch));
+  }
+
+  resetLook(): LookState {
+    return this.useLook(LOOK_DEFAULT);
+  }
+
+  async setLookFile(slot: LookSlot, source: string): Promise<LookState> {
+    try {
+      const file = await importLookFile(slot, source);
+      return this.useLook({ ...this.look, [slot]: { ...this.look[slot], kind: 'file', file } });
+    } catch (error) {
+      return { look: this.look, error: error instanceof LookError ? error.code : 'unsupported' };
+    }
   }
 
   hideTile(url: string): boolean {

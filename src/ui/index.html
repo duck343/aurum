@@ -14,6 +14,7 @@
   <div class="new-row">
     <button class="new-tab" id="new-tab" type="button"></button>
     <button class="tool new-private" id="new-private" type="button"></button>
+    <button class="tool new-marks" id="side-bookmarks" type="button"></button>
   </div>
   <div class="tabs" id="tabs" role="tablist" aria-orientation="vertical"></div>
 </aside>
@@ -192,11 +193,13 @@
   <div class="panel-grip" id="panel-grip" role="separator" aria-orientation="vertical" tabindex="0"></div>
   <header class="panel-head">
     <h2 class="panel-title" id="panel-title"></h2>
+    <button class="tool tool-small" id="panel-add" type="button" hidden></button>
     <button class="tool tool-small" id="panel-folder" type="button" hidden></button>
     <button class="tool tool-small" id="panel-clear" type="button" hidden></button>
     <button class="tool tool-small" id="panel-close" type="button"></button>
   </header>
   <input class="panel-search" id="panel-search" type="text" spellcheck="false" autocomplete="off">
+  <div class="folder-chips" id="panel-folders" role="group" hidden></div>
   <div class="panel-list" id="panel-list"></div>
   <p class="panel-empty" id="panel-empty" hidden></p>
 </section>

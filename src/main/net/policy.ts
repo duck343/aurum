@@ -118,6 +118,17 @@ export function isIdentityProvider(url: string): boolean {
   }
 }
 
+const SIGN_IN_HOSTS = new Set(['accounts.google.com', 'appleid.apple.com', 'login.microsoftonline.com', 'login.live.com']);
+
+export function isSignInPage(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && SIGN_IN_HOSTS.has(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export const FEDCM_HIDE_SCRIPT = '(()=>{try{delete window.IdentityCredential;delete window.IdentityProvider}catch(e){}})();\n';
 
 export function isGoogleOwned(url: string): boolean {

@@ -4,6 +4,7 @@ import { existsSync, statSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import type { BookmarkEntry, BookmarkImport, HistoryImport } from '../shared/data';
 import { parseNetscape, toNetscape } from './bookmarks-io';
+import { themeColors, type Look } from '../shared/look';
 import { importSources, readBrowser } from './browser-import';
 import os from 'node:os';
 import path from 'node:path';
@@ -102,8 +103,11 @@ export interface ShellOptions {
 const live = new Set<Shell>();
 const routed = new Set<string>();
 
-function palette() {
-  return nativeTheme.shouldUseDarkColors ? THEME.dark : THEME.light;
+function palette(look: Look) {
+  const dark = nativeTheme.shouldUseDarkColors;
+  const base = dark ? THEME.dark : THEME.light;
+  const colors = themeColors(look, dark);
+  return colors ? { ...base, chrome: colors.chrome, page: colors.page } : base;
 }
 
 function restorable(tab: TabSnapshot, restore: boolean): boolean {
@@ -169,7 +173,7 @@ export class Shell implements HubWindow {
     if (options.hub.theme !== 'system') nativeTheme.themeSource = options.hub.theme;
     const saved = options.restore?.bounds;
     const bounds: SavedBounds = options.place ?? (saved ? fitBounds(saved) : restoreBounds());
-    const colors = palette();
+    const colors = palette(options.hub.look);
     this.win = new BaseWindow({
       ...(options.offscreen ? { x: -4000, y: 80, width: 1280, height: 800 } : bounds),
       show: !options.offscreen && !options.inactive,
@@ -484,7 +488,7 @@ export class Shell implements HubWindow {
       allow: (kind, url) => dispatcher.allow(kind, url),
       httpsFallback: (url) => dispatcher.httpsFallback(url),
       dangerous: (url) => dispatcher.dangerous(url),
-      internalBackground: () => palette().page,
+      internalBackground: () => palette(this.hub.look).page,
       onFocus: (tab) => {
         if (tab !== this.current && this.split?.includes(tab) && this.split.includes(this.current)) this.activate(tab);
       },
@@ -805,8 +809,15 @@ export class Shell implements HubWindow {
     return typeof id === 'number' ? this.tabs.find((tab) => tab.id === id) ?? null : null;
   }
 
+  applyLook(): void {
+    if (this.win.isDestroyed()) return;
+    this.applyTheme();
+    for (const tab of this.tabs) if (tab.isStartPage) tab.contents?.send(PAGE_CHANNEL.lookChanged, this.hub.look);
+    this.push();
+  }
+
   private readonly applyTheme = (): void => {
-    const colors = palette();
+    const colors = palette(this.hub.look);
     this.win.setBackgroundColor(colors.chrome);
     this.win.setTitleBarOverlay({ color: colors.chrome, symbolColor: colors.symbol, height: this.hub.tabsTop ? TAB_STRIP : TOOLBAR_HEIGHT });
   };
@@ -990,6 +1001,7 @@ export class Shell implements HubWindow {
       compact: this.narrow,
       dense: this.hub.dense,
       tabsTop: this.hub.tabsTop,
+      look: { theme: this.hub.look.theme, tint: this.hub.look.tint, accent: this.hub.look.accent },
       ...this.profileState(),
       active: (() => {
         const prefs = this.hub.shields.forUrl(tab.pageUrl);
@@ -1167,6 +1179,7 @@ export class Shell implements HubWindow {
       spelling: this.hub.spelling,
       dense: this.hub.dense,
       tabsTop: this.hub.tabsTop,
+      look: this.hub.look,
       sleep: this.hub.sleep,
       sleepMinutes: this.hub.sleepMinutes,
       mcp: this.hub.mcpStatus,
@@ -1381,6 +1394,22 @@ export class Shell implements HubWindow {
         return this.importBookmarks(text);
       case 'browser-import':
         return this.importBrowser(text);
+      case 'look-set': {
+        let patch: unknown = null;
+        try {
+          patch = JSON.parse(text);
+        } catch {
+          return false;
+        }
+        this.hub.setLook(patch);
+        return true;
+      }
+      case 'look-reset':
+        this.hub.resetLook();
+        return true;
+      case 'look-edit':
+        this.createTab({ url: `${START_URL}#edit` }, { activate: true });
+        return true;
       case 'bookmarks-export':
         return this.exportBookmarks();
       case 'passwords-import':
@@ -2200,6 +2229,13 @@ export class Shell implements HubWindow {
       this.current.stopFind();
       this.current.contents?.focus();
     }],
+    [CHANNEL.openPinned, (url) => {
+      if (typeof url !== 'string' || !/^https?:/i.test(url)) return;
+      const known = this.tabs.find((tab) => tab.pinned && tab.pageUrl === url);
+      const tab = known ?? this.createTab({ url }, { activate: true });
+      if (known) this.activate(known);
+      else this.togglePin(tab);
+    }],
     [CHANNEL.openUrl, (url, newTab) => {
       if (typeof url !== 'string' || !isOpenable(url)) return;
       if (newTab === true) {
@@ -2315,6 +2351,17 @@ export class Shell implements HubWindow {
     this.handle(PAGE_CHANNEL.startHide, (event, url) => {
       if (!this.fromStart(event) || typeof url !== 'string') return false;
       return this.hub.hideTile(url);
+    });
+    this.handle(PAGE_CHANNEL.lookSet, (event, patch) => (this.fromStart(event) ? this.hub.setLook(patch) : null));
+    this.handle(PAGE_CHANNEL.lookReset, (event) => (this.fromStart(event) ? this.hub.resetLook() : null));
+    this.handle(PAGE_CHANNEL.lookFile, async (event, slot, source) => {
+      if (!this.fromStart(event) || (slot !== 'background' && slot !== 'logo') || typeof source !== 'string') return null;
+      if (source) return path.isAbsolute(source) ? this.hub.setLookFile(slot, source) : null;
+      const pictures = ['png', 'apng', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'avif', 'svg', 'bmp', 'ico', 'heic', 'heif', 'tif', 'tiff', 'jxl', 'jxr', 'wdp', 'jp2', 'dds', 'tga', 'psd', 'dng', 'cr2', 'cr3', 'nef', 'arw', 'raf', 'orf', 'rw2'];
+      const videos = ['mp4', 'm4v', 'webm', 'mov', 'mkv', 'ogv', 'avi', 'wmv', 'mpg', 'mpeg', 'flv'];
+      const picked = await dialog.showOpenDialog(this.win, { properties: ['openFile'], filters: [{ name: M().lookFilter, extensions: [...pictures, ...videos] }, { name: '*.*', extensions: ['*'] }] });
+      const file = picked.canceled ? undefined : picked.filePaths[0];
+      return file ? this.hub.setLookFile(slot, file) : { look: this.hub.look };
     });
     this.handle(CHANNEL.passwordList, (event) => (this.fromUi(event) ? this.hub.vault.list() : []));
     this.handle(CHANNEL.passwordCopy, (event, id) => this.fromUi(event) && typeof id === 'string' && this.hub.vault.copy(id));

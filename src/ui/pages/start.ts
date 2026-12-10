@@ -1,7 +1,10 @@
 import { calculate } from '../../shared/calc';
 import { LANG, LOCALE, S } from '../strings';
+import { fitIcon } from '../icon-tone';
+import { isEditing, startEditor, type LookApi } from './edit';
+import { applyLook, placeBlocks, setToken } from './look';
 
-interface StartApi {
+interface StartApi extends LookApi {
   suggest(text: string): Promise<Array<{ url: string; title: string; kind: string }>>;
   hide(url: string): Promise<boolean>;
 }
@@ -13,11 +16,10 @@ const form = document.getElementById('start-form') as HTMLFormElement;
 const input = document.getElementById('start-input') as HTMLInputElement;
 
 function focusStart(): void {
-  if (document.activeElement === document.body) input.focus({ preventScroll: true });
+  if (document.activeElement === document.body && !isEditing()) input.focus({ preventScroll: true });
 }
 
 document.title = S.startTitle;
-input.placeholder = S.startPlaceholder;
 input.setAttribute('aria-label', S.addressLabel);
 
 const tiles = document.getElementById('tiles') as HTMLElement;
@@ -27,7 +29,7 @@ async function loadTiles(): Promise<void> {
   const request = ++tilesRequest;
   try {
     const response = await fetch('top.json');
-    const items = await response.json() as Array<{ url: string; title: string; icon?: string | null }> | null;
+    const items = await response.json() as Array<{ url: string; title: string; name?: string; icon?: string | null }> | null;
     if (request !== tilesRequest) return;
     const links = [];
     for (const item of items ?? []) {
@@ -43,7 +45,7 @@ async function loadTiles(): Promise<void> {
       const badge = document.createElement('span');
       badge.className = 'tile-badge';
       badge.setAttribute('aria-hidden', 'true');
-      badge.textContent = host.charAt(0).toUpperCase();
+      badge.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M1.75 8h12.5M8 1.75c2 2.1 2 10.4 0 12.5M8 1.75c-2 2.1-2 10.4 0 12.5"/></svg>';
       if (item.icon && item.icon.startsWith('data:image/')) {
         const image = document.createElement('img');
         image.alt = '';
@@ -51,6 +53,7 @@ async function loadTiles(): Promise<void> {
         image.height = 16;
         image.decoding = 'async';
         image.addEventListener('load', () => {
+          fitIcon(image);
           badge.textContent = '';
           badge.classList.add('has-icon');
           badge.append(image);
@@ -59,7 +62,7 @@ async function loadTiles(): Promise<void> {
       }
       const name = document.createElement('span');
       name.className = 'tile-name';
-      name.textContent = host;
+      name.textContent = item.name || host;
       link.title = item.title || host;
       link.append(badge, name);
       const cell = document.createElement('div');
@@ -85,7 +88,8 @@ async function loadTiles(): Promise<void> {
     }
     if (!tiles.contains(document.activeElement)) {
       tiles.replaceChildren(...links);
-      tiles.hidden = links.length === 0;
+      tiles.hidden = links.length === 0 && !isEditing();
+      placeBlocks();
     }
   } catch {}
 }
@@ -94,6 +98,18 @@ window.addEventListener('focus', () => {
   focusStart();
   void loadTiles();
 });
+void fetch('look.json')
+  .then((response) => response.json())
+  .then((found: { look?: unknown; token?: unknown } | null) => {
+    setToken(found?.token);
+    applyLook(found?.look);
+  })
+  .catch(() => applyLook({}))
+  .finally(() => {
+    document.documentElement.classList.remove('is-loading');
+    startEditor(startApi ?? null, () => void loadTiles());
+    if (document.hasFocus()) focusStart();
+  });
 if (document.hasFocus()) focusStart();
 void loadTiles();
 

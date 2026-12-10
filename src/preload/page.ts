@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webFrame } from 'electron';
+import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import { PAGE_CHANNEL, type PagePayload } from '../shared/page';
 import type { SettingsApi, SettingsState } from '../shared/types';
 import { S } from '../ui/strings';
@@ -761,6 +761,16 @@ function exposeStart(): void {
   contextBridge.exposeInMainWorld('aurumStart', {
     suggest: (text: unknown) => ipcRenderer.invoke(PAGE_CHANNEL.startSuggest, String(text).slice(0, 512)),
     hide: (url: unknown) => ipcRenderer.invoke(PAGE_CHANNEL.startHide, String(url).slice(0, 2048)),
+    lookSet: (patch: unknown) => ipcRenderer.invoke(PAGE_CHANNEL.lookSet, patch),
+    lookReset: () => ipcRenderer.invoke(PAGE_CHANNEL.lookReset),
+    lookPick: (slot: unknown) => ipcRenderer.invoke(PAGE_CHANNEL.lookFile, slot, ''),
+    lookDrop: (slot: unknown, file: File) => {
+      const source = webUtils.getPathForFile(file);
+      return source ? ipcRenderer.invoke(PAGE_CHANNEL.lookFile, slot, source) : Promise.resolve(null);
+    },
+    onLook: (listener: (look: unknown) => void) => {
+      ipcRenderer.on(PAGE_CHANNEL.lookChanged, (_event, look: unknown) => listener(look));
+    },
   });
 }
 

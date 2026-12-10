@@ -41,7 +41,7 @@ await Promise.all([
   }),
 ]);
 
-for (const file of ['index.html', 'ui.css', 'welcome.css', 'pages/start.html', 'pages/error.html', 'pages/settings.html', 'pages/reader.html', 'pages/pages.css', 'pages/settings.css', 'pages/reader.css']) {
+for (const file of ['index.html', 'ui.css', 'welcome.css', 'pages/start.html', 'pages/error.html', 'pages/settings.html', 'pages/reader.html', 'pages/pages.css', 'pages/start.css', 'pages/settings.css', 'pages/reader.css']) {
   cpSync(join(root, 'src/ui', file), join(out, 'ui', file));
 }
 

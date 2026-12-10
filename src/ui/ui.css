@@ -1,5 +1,6 @@
 :root {
   color-scheme: light dark;
+  --focus-fill: color-mix(in srgb, currentColor 20%, transparent);
   --side: 248px;
   --top: 0px;
   --chrome: #dde1e8;
@@ -213,8 +214,8 @@ svg {
 }
 
 :is(.tool, .new-tab, .chip, .tab, .pin, .row, .suggest-row):focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -1px;
+  outline: none;
+  box-shadow: inset 0 0 0 100vmax var(--focus-fill);
 }
 
 .side {
@@ -291,6 +292,24 @@ svg {
   flex: none;
   border-radius: 5px;
   color: var(--muted);
+}
+
+.new-marks {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 5px;
+  color: var(--muted);
+}
+
+.new-marks:hover:not(:disabled),
+.new-marks:focus-visible,
+.new-marks.is-open {
+  color: var(--text);
+}
+
+.is-top .new-marks {
+  display: none;
 }
 
 .new-private:hover:not(:disabled),
@@ -775,8 +794,8 @@ svg {
 
 .shield:focus-visible,
 .switch:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -1px;
+  outline: none;
+  box-shadow: inset 0 0 0 100vmax var(--focus-fill);
 }
 
 .shield.is-off {
@@ -1706,8 +1725,8 @@ svg {
 }
 
 .pop-action:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -1px;
+  outline: none;
+  box-shadow: inset 0 0 0 100vmax var(--focus-fill);
 }
 
 .pw {
@@ -1757,7 +1776,7 @@ svg {
 
 .pw-fields {
   margin: 12px 0 0;
-  border: 1px solid var(--edge-soft);
+  border: 1px solid transparent;
   border-radius: 10px;
   background: var(--hover);
 }
@@ -1770,7 +1789,6 @@ svg {
 }
 
 .pw-field + .pw-field {
-  border-top: 1px solid var(--edge-soft);
 }
 
 .pw-field dt {
@@ -1824,15 +1842,15 @@ svg {
 
 .pw-primary:focus-visible,
 .pw-generate:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: inset 0 0 0 100vmax var(--focus-fill);
 }
 
 .pw-generate {
   width: 100%;
   height: 34px;
   margin-bottom: 8px;
-  border: 1px solid var(--field-edge);
+  border: 1px solid transparent;
   border-radius: 17px;
   background: none;
   font-size: 12.5px;
@@ -1855,8 +1873,8 @@ svg {
 
 .panel[data-kind="bookmarks"] {
   inset: calc(var(--top) + 49px) auto auto calc(var(--side) + 4px);
-  width: min(340px, calc((100vw - var(--side)) * 0.48));
-  max-height: min(520px, calc(100vh - 64px));
+  width: min(380px, calc((100vw - var(--side)) * 0.48));
+  max-height: min(600px, calc(100vh - 64px));
   border-radius: 7px;
 }
 
@@ -1879,7 +1897,7 @@ svg {
   height: 34px;
   margin-bottom: 8px;
   padding: 0 12px;
-  border: 1px solid var(--edge-soft);
+  border: 1px solid transparent;
   border-radius: 17px;
   background: var(--field-rest);
   font: inherit;
@@ -1923,6 +1941,94 @@ svg {
 .row-text {
   flex: 1;
   min-width: 0;
+}
+
+.folder-chips {
+  flex: none;
+  display: flex;
+  gap: 18px;
+  margin: 0 8px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.folder-chip {
+  flex: none;
+  max-width: 160px;
+  height: 28px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.folder-chip:hover {
+  color: var(--text);
+}
+
+.folder-chip[aria-pressed="true"] {
+  color: var(--focus);
+  font-weight: 600;
+}
+
+.folder-chip:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 100vmax var(--focus-fill);
+}
+
+.row.row-mark {
+  min-height: 38px;
+  gap: 11px;
+  padding: 3px 4px 3px 8px;
+  border-radius: 6px;
+}
+
+.row-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.row-icon img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.row-mark .row-text {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.row-mark .row-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.row-mark .row-meta {
+  flex: 0 1 auto;
+  max-width: 45%;
+  padding-right: 8px;
+}
+
+.row-mark > .tool-small {
+  display: none;
+}
+
+.row-mark:is(:hover, :focus-within) > .tool-small {
+  display: grid;
+  opacity: 1;
+}
+
+.row-mark:is(:hover, :focus-within) .row-meta {
+  display: none;
 }
 
 .row-title,
@@ -2051,7 +2157,7 @@ svg {
 .chip-engine {
   height: 26px;
   padding: 0 11px;
-  border: 1px solid var(--field-edge);
+  border: 1px solid transparent;
   border-radius: 13px;
   background: none;
   font-size: 12.5px;
@@ -2292,8 +2398,8 @@ svg {
 }
 
 .dl-pop-all:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: inset 0 0 0 100vmax var(--focus-fill);
 }
 
 .dl-pop-all kbd {
@@ -2375,8 +2481,8 @@ svg {
 }
 
 .group:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: inset 0 0 0 100vmax var(--focus-fill);
 }
 
 .group.is-drop {
@@ -2429,7 +2535,7 @@ svg {
   min-width: 0;
   height: 22px;
   padding: 0 6px;
-  border: 1px solid var(--field-edge);
+  border: 1px solid transparent;
   border-radius: 4px;
   background: var(--field);
   color: var(--text);
@@ -2440,8 +2546,7 @@ svg {
 }
 
 .group-input:focus {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 3px var(--focus-ring);
+  background-color: var(--field-focus);
 }
 
 .tab.in-group {
@@ -3011,7 +3116,7 @@ body.is-peek {
   margin-bottom: 1px;
 }
 
-.is-dense :is(.new-tab, .new-private) {
+.is-dense :is(.new-tab, .new-private, .new-marks) {
   height: 30px;
 }
 
@@ -3052,8 +3157,8 @@ body.is-peek {
 }
 
 .profile-badge:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: inset 0 0 0 100vmax var(--focus-fill);
 }
 
 .profile-badge[hidden] {
@@ -3318,4 +3423,10 @@ body.is-top {
 
 .is-top .tab-ghost {
   transform: rotate(-0.6deg) scale(1.02);
+}
+
+@media (prefers-color-scheme: dark) {
+  .is-dark-icon {
+    filter: invert(1);
+  }
 }

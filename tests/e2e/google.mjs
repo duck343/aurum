@@ -112,6 +112,8 @@ try {
     const email = await waitFor(() => google.evaluate(() => !!document.querySelector('input[type=email], #identifierId')), 15000);
     const g = await google.evaluate(() => ({ title: document.title, text: document.body.innerText.slice(0, 600), keys: Object.keys(window.chrome ?? {}).join(',') }));
     check('Google-Anmeldeseite laedt mit E-Mail-Feld', email && !/nicht sicher|not be secure|rejected/i.test(g.text + google.url()), `${google.url()} | ${g.title} | ${g.text}`);
+    const plain = await google.evaluate(() => ['getImageData'].every((k) => Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, k).value.toString.call(CanvasRenderingContext2D.prototype[k]) && CanvasRenderingContext2D.prototype[k].prototype === undefined) && MediaDevices.prototype.enumerateDevices.prototype === undefined);
+    check('Anmeldeseite sieht unveraenderte Browserfunktionen (kein Fingerabdruck-Rauschen)', plain);
     check('window.chrome auch auf accounts.google.com ergaenzt', g.keys.includes('loadTimes'), g.keys);
   }
 } catch (err) {

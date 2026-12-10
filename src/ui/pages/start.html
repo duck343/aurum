@@ -1,20 +1,27 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" class="is-loading">
 <head>
 <meta charset="utf-8">
 <title>Startseite</title>
 <link rel="icon" href="assets/logo-small.png">
 <link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="start.css">
 </head>
 <body>
-<main class="start">
-  <img class="start-logo" src="assets/logo.png" alt="Aurum" width="56" height="56">
-  <form class="start-form" id="start-form">
+<div class="backdrop" id="backdrop" hidden></div>
+<main class="start" id="start">
+  <div class="start-mark block" id="block-logo">
+    <img class="start-logo" id="start-logo" src="assets/logo.png" alt="Aurum" width="56" height="56">
+  </div>
+  <form class="start-form block" id="start-form">
     <input class="start-input" id="start-input" type="text" inputmode="url" spellcheck="false" autocomplete="off" autocapitalize="off" role="combobox" aria-expanded="false" aria-controls="start-suggest" aria-autocomplete="list">
     <div class="start-suggest" id="start-suggest" role="listbox" hidden></div>
   </form>
-  <nav class="tiles" id="tiles" hidden></nav>
+  <nav class="tiles block" id="tiles" hidden></nav>
 </main>
+<div class="guide" id="guide" hidden></div>
+<button class="customize" id="customize" type="button"></button>
+<aside class="editor" id="editor" hidden></aside>
 <script src="start.js"></script>
 </body>
 </html>

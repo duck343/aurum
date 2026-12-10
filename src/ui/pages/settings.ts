@@ -1,3 +1,5 @@
+import { fitIcon } from '../icon-tone';
+import { THEMES, applyVars, themeColors } from '../../shared/look';
 import { ENGINES } from '../../shared/engines';
 import { comboLabel } from '../../shared/keys';
 import { GROUP_COLORS, SHIELD_KEYS, type ImportKind, type ProfileInfo, type SettingsAction, type SettingsApi, type SettingsKey, type SettingsState, type ThemeChoice, type LanguageChoice } from '../../shared/types';
@@ -131,6 +133,26 @@ function card(...children: HTMLElement[]): HTMLDivElement {
   return box;
 }
 
+const pageToken: Promise<string> = fetch('look.json').then((response) => response.json()).then((found: { token?: string }) => found.token ?? '', () => '');
+
+function siteIcon(site: string): HTMLElement {
+  const box = make('span', 'site-icon');
+  box.setAttribute('aria-hidden', 'true');
+  box.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M1.75 8h12.5M8 1.75c2 2.1 2 10.4 0 12.5M8 1.75c-2 2.1-2 10.4 0 12.5"/></svg>';
+  const url = /^https?:/i.test(site) ? site : `https://${site}`;
+  void pageToken.then((token) => {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.addEventListener('load', () => {
+      fitIcon(image);
+      box.replaceChildren(image);
+    }, { once: true });
+    image.src = `icon?t=${token}&u=${encodeURIComponent(url)}`;
+  });
+  return box;
+}
+
+const darkMode = window.matchMedia('(prefers-color-scheme: dark)');
 const FOLD_LIMIT = 6;
 
 function fold(list: HTMLElement, searchLabel?: string): HTMLElement[] {
@@ -276,6 +298,64 @@ function general(): void {
   });
   const downloadCard = card(dirRow, switchRow('download-ask', S.downloadAskTitle, S.downloadAskHint, 'downloadAsk', (next) => next.downloadAsk));
   section('allgemein', S.setGeneral, 'gear', null, card(defaultRow, langRow, themeRow, switchRow('tabs-top', S.tabsTopTitle, S.tabsTopHint, 'tabsTop', (next) => next.tabsTop), switchRow('dense', S.denseTitle, S.denseHint, 'dense', (next) => next.dense), switchRow('restore', S.restoreTitle, S.restoreHint, 'restore', (next) => next.restore), switchRow('spelling', S.spellingTitle, S.spellingHint, 'spelling', (next) => next.spelling), switchRow('sleep', S.sleepTitle, S.sleepHint, 'sleep', (next) => next.sleep), delayRow), downloadCard);
+}
+
+function appearance(): void {
+  const row = make('div', 'row is-stacked');
+  const list = make('div', 'themes');
+  list.setAttribute('role', 'radiogroup');
+  list.setAttribute('aria-label', S.lookTitle);
+  for (const theme of [...THEMES, { id: 'own', tint: '', accent: '' }]) {
+    const item = make('button', 'theme');
+    item.type = 'button';
+    item.id = `look-${theme.id}`;
+    item.setAttribute('role', 'radio');
+    const swatch = make('span', 'theme-swatch');
+    item.append(swatch, make('span', '', S.themeNames[theme.id as keyof typeof S.themeNames]));
+    item.addEventListener('click', () => void act('look-set', JSON.stringify({ theme: theme.id })));
+    updaters.push((next) => {
+      const { tint, accent } = theme.id === 'own' ? next.look : theme;
+      swatch.style.backgroundImage = `linear-gradient(135deg, ${tint} 50%, ${accent} 50%)`;
+      item.setAttribute('aria-checked', String(next.look.theme === theme.id));
+    });
+    list.append(item);
+  }
+  row.append(textBox(S.lookTitle, S.lookHint), list);
+  const own = make('div', 'row');
+  own.append(textBox(S.themeNames.own));
+  for (const [key, text] of [['tint', S.edit.tint], ['accent', S.edit.accent]] as const) {
+    const picker = make('input', 'color-input');
+    picker.type = 'color';
+    picker.id = `look-${key}`;
+    picker.title = text;
+    picker.setAttribute('aria-label', text);
+    picker.addEventListener('change', () => void act('look-set', JSON.stringify({ [key]: picker.value })));
+    updaters.push((next) => {
+      if (document.activeElement !== picker) picker.value = next.look[key];
+    });
+    own.append(picker);
+  }
+  const pageRow = make('div', 'row');
+  const edit = make('button', 'button', S.edit.open);
+  edit.type = 'button';
+  edit.id = 'look-edit';
+  edit.addEventListener('click', () => void act('look-edit'));
+  pageRow.append(textBox(S.customizePage, S.lookPageHint), edit);
+  updaters.push((next) => {
+    own.hidden = next.look.theme !== 'own';
+    applyVars(document.documentElement.style, {
+      '--bg': (c) => c.page,
+      '--edge': (c) => c.popupEdge,
+      '--accent': (c) => c.accent,
+      '--accent-soft': (c) => `${c.accent}28`,
+      '--accent-ink': (c) => c.ink,
+      '--focus': (c) => c.focus,
+    }, themeColors(next.look, darkMode.matches));
+  });
+  darkMode.addEventListener('change', () => {
+    if (state) render(state);
+  });
+  section('aussehen', S.lookSection, 'edit', null, card(row, own, pageRow));
 }
 
 function profiles(): void {
@@ -472,7 +552,7 @@ function shield(): void {
         button.type = 'button';
         button.addEventListener('click', () => void act('shield-remove', entry.host));
         const parts = [entry.off ? S.shieldSiteOff : '', entry.custom.length ? `${S.shieldSiteCustom(entry.custom.length)}: ${entry.custom.map((key) => S.shieldsPrefs[key] ?? key).join(', ')}` : ''].filter(Boolean).join(' · ');
-        row.append(make('span', 'badge', entry.host.charAt(0)), textBox(entry.host, parts, true), button);
+        row.append(siteIcon(entry.host), textBox(entry.host, parts, true), button);
         return row;
       }),
     );
@@ -532,7 +612,7 @@ function passwords(): void {
           remove.setAttribute('aria-label', S.passwordDelete);
           remove.append(icon('trash'));
           remove.addEventListener('click', () => void act('password-delete', entry.id));
-          row.append(make('span', 'badge', name.charAt(0)), text, copy, remove);
+          row.append(siteIcon(entry.origin), text, copy, remove);
           return row;
         }),
       );
@@ -545,7 +625,7 @@ function passwords(): void {
         const button = make('button', 'button', S.pwNeverRemove);
         button.type = 'button';
         button.addEventListener('click', () => void act('never-remove', origin));
-        row.append(make('span', 'badge', site(origin).charAt(0)), textBox(site(origin)), button);
+        row.append(siteIcon(origin), textBox(site(origin)), button);
         return row;
       }),
     );
@@ -696,7 +776,9 @@ function autofill(): void {
         const title = entry.name || entry.company || entry.street;
         const detail = [entry.street, [entry.postal, entry.city].filter(Boolean).join(' '), entry.country].filter(Boolean).join(', ');
         const { id, ...values } = entry;
-        row.append(make('span', 'badge', title.charAt(0)), textBox(title, detail || entry.email || ' '), ...tools(() => addressEditor.open(id, values), () => void act('address-remove', id)));
+        const badge = make('span', 'badge');
+        badge.append(icon('user'));
+        row.append(badge, textBox(title, detail || entry.email || ' '), ...tools(() => addressEditor.open(id, values), () => void act('address-remove', id)));
         return row;
       });
       addressList.replaceChildren(...(next.passwordsAvailable ? (rows.length ? rows : [make('div', 'empty', S.afNoAddresses)]) : [make('div', 'empty', S.afUnavailable)]), adder('address-add', S.afAddAddress, () => addressEditor.open('', {})));
@@ -965,7 +1047,7 @@ function extensions(): void {
           image.src = item.icon;
           badge.append(image);
         } else {
-          badge.textContent = item.name.charAt(0);
+          badge.append(icon('puzzle'));
         }
         const hint = [S.extVersion(item.version), item.unpacked ? S.extUnpacked : ''].filter(Boolean).join(', ');
         const text = textBox(item.name, item.description ? `${hint}. ${item.description}` : hint, true);
@@ -1162,6 +1244,7 @@ function watchSections(): void {
 document.title = S.settings;
 nav.append(make('h1', 'nav-title', S.settings));
 general();
+appearance();
 profiles();
 search();
 shield();
