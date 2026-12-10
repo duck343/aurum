@@ -6,6 +6,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -288,11 +289,13 @@ try {
 
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].showSettings('aussehen'));
   const settings = await waitFor(() => app.windows().find((p) => p.url().includes('settings.html')));
-  await settings.waitForSelector('#look-forest');
+  await settings.waitForSelector('#look-forest', { state: 'attached' });
+  await reveal(settings, 'look-forest');
   await settings.click('#look-forest');
   check('Farbthema in den Einstellungen', await waitFor(async () => (await lookOf(app)).theme === 'forest'));
   await sleep(400);
   await shot(app, 'einstellungen-aussehen.png');
+  await reveal(settings, 'look-edit');
   await settings.click('#look-edit');
   const again = await waitFor(() => app.windows().filter((p) => p.url().startsWith(START)).at(-1));
   check('Einstellungen oeffnen den Bearbeiten-Modus', await waitFor(() => again.isVisible('#editor')));

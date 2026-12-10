@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -115,8 +116,9 @@ try {
 
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].openSettings('allgemein'));
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
-  await settings.waitForSelector('#tabs-top');
+  await settings.waitForSelector('#tabs-top', { state: 'attached' });
   check('Schalter steht auf aus', (await settings.getAttribute('#tabs-top', 'aria-checked')) === 'false');
+  await reveal(settings, 'tabs-top');
   await settings.click('#tabs-top');
   const top = await waitFor(async () => { const now = await strip(ui); return now.top ? now : null; });
   check('Einschalten wirkt sofort ohne Neustart', !!top);

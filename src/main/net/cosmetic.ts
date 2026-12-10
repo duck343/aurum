@@ -120,7 +120,7 @@ ${found.injectedScript}
     if (!url) return null;
     const top = this.topUrl(frame, url);
     const prefs = dispatcher.prefsForUrl(top);
-    if (isSignInPage(top)) return { script: CHROME_SCRIPT, css: '', generic: false, procedural: [] };
+    if (isSignInPage(top)) return { script: CHROME_SCRIPT + permissionScript(this.undecided?.(url) ?? []), css: '', generic: false, procedural: [] };
     const chrome = CHROME_SCRIPT + (isGoogleOwned(top) ? '' : FEDCM_HIDE_SCRIPT) + permissionScript(this.undecided?.(url) ?? []) + (this.mediaAllowed?.(url) ? '' : MEDIA_SCRIPT);
     if (!prefs.on) return { script: chrome + GPC_SCRIPT, css: '', generic: false, procedural: [] };
     const guard = (prefs.fingerprint ? fingerprintScript(dispatcher.siteOf(top)) : '') + GPC_SCRIPT + (prefs.cookies && frame !== frame.top && dispatcher.thirdParty(url, top) && !isIdentityProvider(url) ? COOKIE_SCRIPT : '');

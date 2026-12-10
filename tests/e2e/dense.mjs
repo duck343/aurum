@@ -5,6 +5,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -85,7 +86,7 @@ const shot = async (app, name) => {
 const openSettings = async (app) => {
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].open('app://aurum/pages/settings.html'));
   const page = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')), 10000);
-  await page.waitForSelector('#dense');
+  await page.waitForSelector('#dense', { state: 'attached' });
   return page;
 };
 
@@ -105,6 +106,7 @@ try {
 
   const settings = await openSettings(app);
   check('Schalter steht auf aus', (await settings.getAttribute('#dense', 'aria-checked')) === 'false');
+  await reveal(settings, 'dense');
   await settings.click('#dense');
   const dense = await waitFor(async () => {
     const now = await sizes(ui);

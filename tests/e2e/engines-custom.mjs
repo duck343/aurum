@@ -5,6 +5,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -55,11 +56,12 @@ const type = async (ui, text) => {
 const openSettings = async (app) => {
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].open('app://aurum/pages/settings.html#suche'));
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')), 10000);
-  await settings.waitForSelector('#engine-add');
+  await settings.waitForSelector('#engine-add', { state: 'attached' });
   return settings;
 };
 const submit = async (settings, fields) => {
   for (const [name, value] of Object.entries(fields)) await settings.fill(`#engine-form input[name="${name}"]`, value);
+  await reveal(settings, 'engine-form');
   await settings.click('#engine-form button[type="submit"]');
 };
 
@@ -69,6 +71,7 @@ try {
   let settings = await openSettings(app);
   const builtIn = await settings.locator('#suche .engine').count();
   check('Eingebaute Suchmaschinen sind gelistet', builtIn >= 8);
+  await reveal(settings, 'engine-add');
   await settings.click('#engine-add');
   check('Formular oeffnet sich', await settings.isVisible('#engine-form'));
   await submit(settings, { name: 'Ohne Platzhalter', url: `${base}/suche?q=`, keyword: 'ohne' });
@@ -83,7 +86,7 @@ try {
   check('Eigene Suchmaschine erscheint in der Liste', await waitFor(async () => (await settings.locator('#suche .engine').count()) === builtIn + 1 && (await settings.textContent('#suche [data-id="custom-lok"]')).includes('@lok')));
   check('Formular schliesst und ist geleert', !(await settings.isVisible('#engine-form')));
   check('Eintrag steht in den Einstellungen', await waitFor(() => saved().engines?.[0]?.keyword === 'lok' && saved().engines[0].name === 'Lokale Suche', 4000), JSON.stringify(saved().engines));
-  await settings.evaluate(() => document.getElementById('engine-add').scrollIntoView({ block: 'center' }));
+  await reveal(settings, 'engine-add');
   await sleep(450);
   const image = await app.evaluate(async ({ desktopCapturer, BaseWindow }) => {
     const win = BaseWindow.getAllWindows()[0];

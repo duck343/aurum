@@ -22,12 +22,12 @@ export function spellLanguages(ses: Session): string[] {
   return chosen;
 }
 
-export function applySpelling(sessions: Session[], on: boolean): void {
+export function applySpelling(sessions: Session[], on: boolean, wanted: string[] = []): void {
   for (const ses of new Set(sessions)) {
     ses.setSpellCheckerEnabled(on);
     if (!on) continue;
     try {
-      ses.setSpellCheckerLanguages(spellLanguages(ses));
+      ses.setSpellCheckerLanguages(wanted.length && wanted.length <= 5 && wanted.every((code) => ses.availableSpellCheckerLanguages.includes(code)) ? wanted : spellLanguages(ses));
     } catch {}
   }
 }

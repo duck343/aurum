@@ -6,6 +6,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -66,7 +67,7 @@ const launch = async (extra) => {
 const openSettings = async (app) => {
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].command('profiles'));
   const page = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')), 10000);
-  await page.waitForSelector('#profile-new');
+  await page.waitForSelector('#profile-new', { state: 'attached' });
   return page;
 };
 const rows = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#profile .profile')).map((row) => ({
@@ -123,7 +124,9 @@ try {
   const first = await rows(settings);
   check('Liste zeigt nur das Standardprofil als dieses Fenster', first.length === 1 && first[0].id === 'main' && first[0].current && !first[0].open && !first[0].remove && first[0].placeholder === 'Standard', JSON.stringify(first));
 
+  await reveal(settings, 'profile-new');
   await settings.fill('#profile-new', '  Arbeit  ');
+  await reveal(settings, 'profile-add');
   await settings.click('#profile-add');
   const made = await waitFor(async () => {
     const list = await rows(settings);
@@ -141,9 +144,12 @@ try {
   });
   check('Mit zwei Profilen zeigt das Fenster sein Profil an', marked && marked.text === 'Standard' && marked.color === made[0].color, JSON.stringify(marked));
 
+  await reveal(settings, 'profile-new');
   await settings.fill('#profile-new', 'arbeit');
+  await reveal(settings, 'profile-add');
   await settings.click('#profile-add');
   check('Gleicher Name wird abgelehnt', await waitFor(async () => (await settings.textContent('#profile .form-error')) === 'Der Name fehlt oder ist schon vergeben.') && (await rows(settings)).length === 2);
+  await reveal(settings, 'profile-new');
   await settings.fill('#profile-new', '');
 
   await settings.click(`.profile[data-id="${id}"] .profile-name`);
@@ -155,7 +161,7 @@ try {
   check('Klick auf den Punkt wechselt die Farbe', await waitFor(() => saved().profiles[0].color !== made[1].color), JSON.stringify(saved()));
   const palette = await main.app.evaluate(() => globalThis.aurumDebug.hub.windows[0].state().profiles.map((item) => item.name));
   check('Fensterzustand kennt beide Profile fuer die Befehlsleiste', palette.length === 2 && palette[1] === 'Büro', JSON.stringify(palette));
-  await settings.evaluate(() => document.getElementById('profile').scrollIntoView());
+  await reveal(settings, 'profile');
   await shot(main.app, 'profile.png');
 
   await settings.click(`.profile[data-id="${id}"] [data-action="open"]`);

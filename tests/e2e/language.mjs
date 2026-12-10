@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -66,9 +67,10 @@ try {
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
-  await settings.waitForSelector('#lang-system');
+  await settings.waitForSelector('#lang-system', { state: 'attached' });
   check('Englisch: Einstellungen', (await settings.textContent('body')).includes('General') && (await settings.textContent('body')).includes('Language'));
   check('Neustart-Hinweis anfangs verborgen', await settings.isHidden('#lang-restart'));
+  await reveal(settings, 'lang-de');
   await settings.click('#lang-de');
   check('Sprachwechsel zeigt Neustart-Hinweis', await waitFor(() => settings.isVisible('#lang-restart')));
   check('Sprache wird gespeichert', await waitFor(() => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).language === 'de'));

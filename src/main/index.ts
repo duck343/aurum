@@ -16,6 +16,9 @@ import { DangerList } from './net/danger';
 import { Dispatcher } from './net/dispatcher';
 import { UA_DATA_SCRIPT, acceptLanguage, type UaData } from './net/hints';
 import { leanMachine } from './lean';
+import { applyDns, applyProxy } from './network-settings';
+import { SiteData } from './site-data';
+import { cleanMore } from './more-settings';
 import { ShieldService } from './net/engine';
 import { serveLookFile } from './look-files';
 import { lockDownPages, lockDownUi } from './permissions';
@@ -64,7 +67,9 @@ if (app.isPackaged && !process.env.NODE_ENV) process.env.NODE_ENV = 'production'
 if (!app.commandLine.hasSwitch('user-data-dir')) {
   app.setPath('userData', profileDir(storeBuild));
 }
-const chosenLanguage = readJson<{ language?: string }>('settings.json', {}).language;
+const earlySettings = readJson<{ language?: string; more?: unknown }>('settings.json', {});
+const chosenLanguage = earlySettings.language;
+if (!cleanMore(earlySettings.more).hardware) app.disableHardwareAcceleration();
 const forcedLanguage = option('aurum-lang') ?? chosenLanguage;
 if (forcedLanguage === 'de' || forcedLanguage === 'en') app.commandLine.appendSwitch('lang', forcedLanguage === 'de' ? 'de-DE' : 'en-US');
 app.commandLine.appendSwitch('enable-features', 'ParallelDownloading');
@@ -91,24 +96,25 @@ protocol.registerSchemesAsPrivileged([
 
 let hub: Hub | null = null;
 let store: DataStore | null = null;
-let exitSession: Electron.Session | null = null;
+let siteData: SiteData | null = null;
 let exitCleared = false;
 const EXIT_CLEAR_LIMIT_MS = 4000;
 
 function exitClearWanted(): boolean {
   const want = hub?.clearOnExit;
-  return !exitCleared && !isPrivate && !!want && (want.history || want.site || want.cache);
+  return !exitCleared && !isPrivate && !!want && (want.history || want.site || want.cache || hub!.more.exitDownloads || hub!.more.downloadKeep === 'exit');
 }
 
 async function clearForExit(): Promise<void> {
   if (!exitClearWanted()) return;
   exitCleared = true;
   const want = hub!.clearOnExit;
-  const jobs: Array<Promise<unknown>> = [];
-  if (want.history && store) jobs.push(store.historyClear().catch(() => {}));
-  if (want.site && exitSession) jobs.push(exitSession.clearStorageData().catch(() => {}));
-  if ((want.cache || want.site) && exitSession) jobs.push(exitSession.clearCache().catch(() => {}));
-  await Promise.race([Promise.all(jobs), new Promise<void>((resolve) => setTimeout(resolve, EXIT_CLEAR_LIMIT_MS))]);
+  const kinds: import('../shared/types').ClearKind[] = [];
+  if (want.history) kinds.push('history');
+  if (want.site) kinds.push('cookies', 'storage');
+  if (want.cache || want.site) kinds.push('cache');
+  if (hub!.more.exitDownloads || hub!.more.downloadKeep === 'exit') kinds.push('downloads');
+  await Promise.race([siteData?.clearData(kinds, hub!.more.exitKeep).catch(() => {}), new Promise<void>((resolve) => setTimeout(resolve, EXIT_CLEAR_LIMIT_MS))]);
 }
 
 const HINTS_FILE = 'hints.json';
@@ -134,6 +140,8 @@ function dataPort(source: DataStore, favicons: FaviconCache): DataPort {
     },
     remove: (kind, url) => (kind === 'history' ? source.historyRemove(url) : source.bookmarkRemove(url)),
     clearHistory: (since) => source.historyClear(since),
+    historySites: () => source.historySites(),
+    historySiteClear: (site) => source.historySiteClear(site),
     bookmarkEntries: () => source.bookmarkList(),
     importBookmarks: (items) => source.bookmarkImport(items),
     importHistory: (items) => source.historyImport(items),
@@ -173,7 +181,7 @@ if (!app.requestSingleInstanceLock()) {
     void clearForExit().finally(() => app.quit());
   });
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     const readyAt = Date.now();
     Menu.setApplicationMenu(null);
     const created = process.getCreationTime() ?? readyAt;
@@ -182,7 +190,6 @@ if (!app.requestSingleInstanceLock()) {
     const privateSession = isPrivate ? pageSession : session.fromPartition('aurum-private-tabs');
     if (isPrivate) removeOwnProfileOnQuit();
     else setTimeout(sweepPrivate, 5000).unref();
-    exitSession = isPrivate ? null : pageSession;
     const favicons = new FaviconCache(pageSession);
     app.on('web-contents-created', (_event, contents) => {
       if (contents.session !== pageSession) return;
@@ -319,6 +326,10 @@ if (!app.requestSingleInstanceLock()) {
     if (privateSession !== pageSession) hub.downloads.watch(privateSession, true);
     hub.spellSessions = [pageSession, privateSession];
     hub.applySpelling();
+    applyDns(hub.more, true);
+    await applyProxy([pageSession, privateSession], hub.more, true);
+    const data = dataPort(store, favicons);
+    siteData = new SiteData(pageSession, hub, sites, data);
     const updateFeed = !app.isPackaged ? option('aurum-update-feed') : null;
     hub.updater = new Updater({
       supported: !isPrivate && hub.profiles.isMain && process.platform === 'win32' && (updateFeed !== null || (app.isPackaged && !storeBuild)),
@@ -344,7 +355,8 @@ if (!app.requestSingleInstanceLock()) {
       private: isPrivate,
       openPrivate: (settings: Record<string, unknown>, url?: string) => openPrivateWindow(settings, url),
       sites,
-      data: dataPort(store, favicons),
+      data,
+      siteData,
       offscreen,
       inactive: perfFile !== null,
     };

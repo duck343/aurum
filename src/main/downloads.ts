@@ -1,7 +1,7 @@
 import { app, shell, type DownloadItem, type Session } from 'electron';
 import { existsSync, linkSync, renameSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
-import type { DownloadAction, DownloadPhase, DownloadState } from '../shared/types';
+import type { DownloadAction, DownloadKeep, DownloadPhase, DownloadState } from '../shared/types';
 import { adoptPart } from './legacy';
 import { readJson, writeJson, writeJsonNow } from './store';
 
@@ -74,6 +74,7 @@ export class Downloads {
     private readonly session: Session,
     private readonly onChange: () => void,
     private readonly target: () => DownloadTarget = () => ({ dir: app.getPath('downloads'), ask: false }),
+    private readonly keep: () => DownloadKeep = () => 'always',
   ) {
     const raw = readJson<{ items?: unknown }>(FILE, {});
     for (const stored of Array.isArray(raw.items) ? (raw.items as Stored[]) : []) {
@@ -103,8 +104,10 @@ export class Downloads {
       if (this.entries.length >= MAX_LISTED) break;
     }
 
+    this.prune();
     app.on('before-quit', () => {
       this.quitting = true;
+      if (this.keep() === 'exit') this.clearFinished();
       for (const entry of this.entries) {
         if (!entry.item) continue;
         this.keepPart(entry, entry.item);
@@ -263,7 +266,24 @@ export class Downloads {
   }
 
   list(): DownloadState[] {
+    this.prune();
     return this.entries.map((entry) => ({ ...entry.state, time: entry.time }));
+  }
+
+  clearFinished(since = 0, before = Infinity): number {
+    let removed = 0;
+    for (let index = this.entries.length - 1; index >= 0; index--) {
+      const entry = this.entries[index]!;
+      if (entry.item || !['done', 'cancelled', 'failed'].includes(entry.state.phase) || entry.time < since || entry.time >= before) continue;
+      this.entries.splice(index, 1);
+      removed++;
+    }
+    if (removed) this.save(this.quitting);
+    return removed;
+  }
+
+  private prune(): void {
+    if (this.keep() === 'day') this.clearFinished(0, Date.now() - 86400000);
   }
 
   act(id: number, action: DownloadAction): void {

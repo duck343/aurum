@@ -6,6 +6,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -79,7 +80,7 @@ try {
 
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].open('app://aurum/pages/settings.html#ueber'));
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')), 10000);
-  await settings.waitForSelector('#update-button');
+  await settings.waitForSelector('#update-button', { state: 'attached' });
   check('Einstellungen zeigen den aktuellen Stand', await waitFor(async () => /neuesten Stand|up to date/.test(await settings.textContent('#update-status'))), await settings.textContent('#update-status'));
 
   feed = { version: current, files: files() };
@@ -107,6 +108,7 @@ try {
   check('Knopf heisst Jetzt aktualisieren', await waitFor(async () => /Jetzt aktualisieren|Update now/.test(await settings.textContent('#update-button'))));
   check('Punkt am Menueknopf', await waitFor(() => ui.evaluate(() => document.getElementById('menu-toggle').classList.contains('has-update'))));
   await shot('update-einstellungen.png');
+  await reveal(settings, 'update-button');
   await settings.click('#update-button');
   check('Falsche Pruefsumme bricht ab', await waitFor(async () => (await state()).phase === 'failed'), JSON.stringify(await state()));
   check('Bei falscher Pruefsumme wird nichts gestartet und nichts behalten', !existsSync(marker) && !existsSync(target));
@@ -135,6 +137,7 @@ try {
     return hits.feed === feedHits && (await state()).phase === 'installing';
   })());
 
+  await reveal(settings, 'updates');
   await settings.click('#updates');
   check('Schalter aus wird gespeichert', await waitFor(() => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).updates === false, 4000));
   check('Zustand kennt den Schalter', (await state()).auto === false);

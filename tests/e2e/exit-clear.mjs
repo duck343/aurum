@@ -5,6 +5,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -79,12 +80,14 @@ try {
   await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1280, 900));
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].open('app://aurum/pages/settings.html#daten'));
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')), 10000);
-  await settings.waitForSelector('#exit-history');
+  await settings.waitForSelector('#exit-history', { state: 'attached' });
   check('Schalter stehen anfangs auf aus', (await settings.getAttribute('#exit-history', 'aria-checked')) === 'false' && (await settings.getAttribute('#exit-site', 'aria-checked')) === 'false' && (await settings.getAttribute('#exit-cache', 'aria-checked')) === 'false');
+  await reveal(settings, 'exit-history');
   await settings.click('#exit-history');
+  await reveal(settings, 'exit-site');
   await settings.click('#exit-site');
   check('Auswahl wird gespeichert', await waitFor(() => saved().clearOnExit?.history === true && saved().clearOnExit?.site === true && saved().clearOnExit?.cache === false, 4000), JSON.stringify(saved().clearOnExit));
-  await settings.evaluate(() => document.getElementById('exit-history').scrollIntoView({ block: 'center' }));
+  await reveal(settings, 'exit-history');
   await sleep(450);
   const image = await app.evaluate(async ({ desktopCapturer, BaseWindow }) => {
     const win = BaseWindow.getAllWindows()[0];
@@ -110,7 +113,7 @@ try {
   check('Auch beim Schliessen ueber das Fenster wird geloescht', (await history(ui)).length === 0 && (await visit(app)) === 'Daten cookie=false local=false');
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].open('app://aurum/pages/settings.html#daten'));
   const again = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')), 10000);
-  await again.waitForSelector('#exit-history');
+  await again.waitForSelector('#exit-history', { state: 'attached' });
   await again.evaluate(() => {
     window.aurumSettings.set('exitHistory', false);
     window.aurumSettings.set('exitSite', false);

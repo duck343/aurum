@@ -306,7 +306,7 @@ export const DE = {
   shieldsPeek: 'Anzeigen',
   shieldsPeekHide: 'Ausblenden',
   shieldsBlockedList: 'Blockierte Adressen',
-  shieldsSettings: 'Schutz-Einstellungen',
+  shieldsSettings: 'Einstellungen für diese Website',
   popupsOne: '1 Popup blockiert',
   popupsMany: 'Popups blockiert',
   popupOpen: 'Trotzdem öffnen',

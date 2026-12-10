@@ -5,7 +5,7 @@ import type { BlockedHost } from '../../shared/types';
 import type { ShieldRules, SiteShield } from '../shield-rules';
 import { LAYER_COOKIES, LAYER_MAIN, type ShieldService } from './engine';
 import { ClientHints } from './hints';
-import { debounce, isIdentityProvider, loadDebounce, upgradable } from './policy';
+import { debounce, isIdentityProvider, isSignInPage, loadDebounce, upgradable } from './policy';
 
 const TYPES: Record<string, string> = {
   mainFrame: 'document',
@@ -144,6 +144,12 @@ export class Dispatcher {
         callback({});
         return;
       }
+      if (isSignInPage(source)) {
+        this.stats.skipped++;
+        callback({});
+        if (main || type === 'subFrame') this.hooks.onDocument(url, 0);
+        return;
+      }
       const prefs = own ?? this.prefsFor(id, source);
       if (prefs.on && prefs.scripts && type === 'script') {
         this.stats.blocked++;
@@ -197,7 +203,6 @@ export class Dispatcher {
 
     session.webRequest.onBeforeSendHeaders({ urls: URLS }, (details, callback) => {
       const headers = details.requestHeaders;
-      headers['Sec-GPC'] = '1';
       const id = details.webContentsId;
       if (this.hooks.onRange) {
         const range = headerKey(headers, 'range');
@@ -206,6 +211,11 @@ export class Dispatcher {
       const main = details.resourceType === 'mainFrame';
       this.hints.apply(details.url, main || id === undefined ? undefined : this.tops.get(id), headers);
       const top = !main && id !== undefined ? this.tops.get(id) : undefined;
+      if (isSignInPage(main ? details.url : top ?? '')) {
+        callback({ requestHeaders: headers });
+        return;
+      }
+      headers['Sec-GPC'] = '1';
       const prefs = top ? this.prefsFor(id, top) : null;
       if (top && prefs?.on && prefs.cookies && this.thirdParty(details.url, top) && !isIdentityProvider(details.url)) {
         const cookie = headerKey(headers, 'cookie');
@@ -233,7 +243,7 @@ export class Dispatcher {
       if (main) this.hints.learn(details.url, details.responseHeaders);
       const top = main ? details.url : id !== undefined ? this.tops.get(id) : undefined;
       const prefs = main ? this.rules.forUrl(details.url) : this.prefsFor(id, top || details.referrer || details.url);
-      if (!prefs.on) {
+      if (!prefs.on || isSignInPage(top ?? '')) {
         callback({});
         return;
       }

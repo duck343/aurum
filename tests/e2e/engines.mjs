@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -86,14 +87,17 @@ try {
   await ui.click('#open-settings');
   await sleep(500);
   check('Zweiter Klick oeffnet keinen zweiten Tab', app.windows().filter((p) => p.url().startsWith('app://aurum/pages/settings.html')).length === 1);
+  await reveal(settings, 'suche');
   await settings.click('.engine[data-id="duckduckgo"]');
   check('Auswahl markiert DuckDuckGo', await waitFor(() => settings.$eval('.engine[aria-checked="true"] .row-title', (n) => n.textContent === 'DuckDuckGo')));
   const other = theme === 'light' ? 'dark' : 'light';
+  await reveal(settings, 'aussehen');
   await settings.click(`#theme-${other}`);
   check('Design laesst sich umschalten', await waitFor(() => app.evaluate(({ nativeTheme }, want) => nativeTheme.themeSource === want, other)));
+  await reveal(settings, 'aussehen');
   await settings.click(`#theme-${theme}`);
   await waitFor(() => app.evaluate(({ nativeTheme }, want) => nativeTheme.themeSource === want, theme));
-  await settings.evaluate(() => document.getElementById('passwoerter').scrollIntoView());
+  await reveal(settings, 'passwoerter');
   await capture(app, `einstellungen-unten-${theme}`);
   await ui.click('#address');
   await ui.fill('#address', 'wetter wien');

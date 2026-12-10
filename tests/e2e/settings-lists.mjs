@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -57,7 +58,7 @@ try {
   await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark'; });
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].openSettings('passwoerter'));
   const page = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
-  await page.waitForSelector('#password-list');
+  await page.waitForSelector('#password-list', { state: 'attached' });
   const view = () => page.evaluate(() => {
     const rows = Array.from(document.querySelectorAll('#password-list .row'));
     const more = document.getElementById('password-list-more');
@@ -75,30 +76,37 @@ try {
   check('Lange Liste zeigt nur sechs Eintraege', many && many.shown === 6, JSON.stringify(many));
   check('Knopf nennt die Gesamtzahl', many?.more === 'Alle 40 anzeigen', many?.more);
   check('Suchfeld erscheint', many?.search === true);
-  await page.evaluate(() => document.getElementById('password-list-more')?.scrollIntoView({ block: 'end', behavior: 'instant' }));
+  await reveal(page, 'password-list-more');
   await sleep(600);
   await shot('einstellungen-liste-kurz.png');
 
+  await reveal(page, 'password-list-search');
   await page.fill('#password-list-search', 'seite17');
   const found = await waitFor(async () => { const now = await view(); return now.shown === 1 ? now : null; });
   check('Suche findet den Eintrag ueber die Seite', found && found.titles[0] === 'seite17.example' && found.more === null, JSON.stringify(found));
+  await reveal(page, 'password-list-search');
   await page.fill('#password-list-search', 'NUTZER3');
   const byUser = await waitFor(async () => { const now = await view(); return now.shown === 11 ? now : null; });
   check('Suche findet auch ueber den Benutzernamen, ohne Gross- und Kleinschreibung', !!byUser, JSON.stringify(await view()));
+  await reveal(page, 'password-list-search');
   await page.fill('#password-list-search', 'gibtesnicht');
   const nothing = await waitFor(async () => { const now = await view(); return now.shown === 0 ? now : null; });
   check('Kein Treffer wird gesagt', nothing && nothing.none === true, JSON.stringify(nothing));
+  await reveal(page, 'password-list-search');
   await page.fill('#password-list-search', '');
   const back = await waitFor(async () => { const now = await view(); return now.shown === 6 ? now : null; });
   check('Leeres Suchfeld zeigt wieder sechs', back && back.more === 'Alle 40 anzeigen' && back.none === false, JSON.stringify(back));
 
+  await reveal(page, 'password-list-more');
   await page.click('#password-list-more');
   const open = await waitFor(async () => { const now = await view(); return now.shown === 40 ? now : null; });
   check('Aufklappen zeigt alle', open && open.more === 'Weniger anzeigen', JSON.stringify(open));
-  check('Seite ist eingeklappt deutlich kuerzer', open && back && open.height - back.height > 1200, `${back?.height} -> ${open?.height}`);
+  check('Seite ist eingeklappt deutlich kuerzer', open && back && open.height - back.height > 900, `${back?.height} -> ${open?.height}`);
+  await reveal(page, 'password-list');
   await page.click('#password-list .row:not([hidden]) button[aria-label="Löschen"]');
   const afterDelete = await waitFor(async () => { const now = await view(); return now.total === 39 ? now : null; });
   check('Nach dem Loeschen bleibt die Liste aufgeklappt', afterDelete && afterDelete.shown === 39, JSON.stringify(afterDelete));
+  await reveal(page, 'password-list-more');
   await page.click('#password-list-more');
   const closed = await waitFor(async () => { const now = await view(); return now.shown === 6 ? now : null; });
   check('Zuklappen zeigt wieder sechs und die neue Zahl', closed && closed.more === 'Alle 39 anzeigen', JSON.stringify(closed));
@@ -110,6 +118,7 @@ try {
     for (let i = 0; i < 8; i += 1) hub.autofill.saveAddress({ name: `Person ${i}`, street: `Weg ${i}`, postal: '1010', city: 'Wien' });
     hub.pushAll();
   });
+  await reveal(page, 'address-add');
   const addressList = await waitFor(async () => {
     const info = await page.evaluate(() => ({ total: document.querySelectorAll('#address-list .row:not(.is-fixed)').length, shown: document.querySelectorAll('#address-list .row:not(.is-fixed):not([hidden])').length, adder: !!document.getElementById('address-add')?.offsetParent, more: document.getElementById('address-list-more')?.textContent }));
     return info.total === 8 ? info : null;

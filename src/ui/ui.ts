@@ -4,6 +4,7 @@ import { themedLogo } from './logo-tone';
 import type { NoticeAction } from '../shared/types';
 import type { AurumApi, DownloadAction, ExtensionActionState, ExtensionItem, MenuCommand, DownloadState, FindResult, ListEntry, MediaTab, PanelKind, PasswordEntry, ShellState, SuggestionItem, Switcher, TabGroup, TabSummary } from '../shared/types';
 import type { ShieldKey } from '../shared/types';
+import { siteOf } from '../shared/site';
 import { calculate } from '../shared/calc';
 import { ENGINES, QUICK_ENGINES, findEngine, keywordSearch, setCustomEngines } from '../shared/engines';
 import { LANG, LOCALE, S, keyName, setKeyOverrides } from './strings';
@@ -232,8 +233,9 @@ shieldsPeek.addEventListener('click', () => showBlocked(shieldsPeek.getAttribute
 showBlocked(false);
 shieldsSettings.append(make('span', '', S.shieldsSettings), icon('forward'));
 shieldsSettings.addEventListener('click', () => {
+  const site = state?.active.shieldable ? siteOf(state.active.url) : '';
   closeShields();
-  aurum.openSettings();
+  aurum.openSettings(site ? `websites/${site}` : undefined);
 });
 const shieldsNote = byId<HTMLParagraphElement>('shields-note');
 const shieldsPopups = byId<HTMLDivElement>('shields-popups');

@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -131,13 +132,13 @@ try {
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
   check('Strg+Umschalt+Entf oeffnet Einstellungen bei Daten', settings && settings.url().endsWith('#daten'), settings?.url());
   await waitFor(() => settings.evaluate(() => !!document.getElementById('ueber')));
-  await settings.evaluate(() => document.getElementById('ueber').scrollIntoView());
+  await reveal(settings, 'ueber');
   const about = await waitFor(async () => {
-    const text = await settings.textContent('#ueber');
+    const text = (await settings.textContent('#leistung')) + (await settings.textContent('#ueber'));
     return /Arbeitsspeicher jetzt: [\d.]+ MB in \d+ Prozessen/.test(text) && text.includes('Profilordner') && text.includes('Electron') ? text : null;
   });
   check('Info zeigt Speicher, Prozesse, Tabs und Ordner', !!about, await settings.textContent('#ueber'));
-  await settings.evaluate(() => document.getElementById('ueber').scrollIntoView({ block: 'end', behavior: 'instant' }));
+  await reveal(settings, 'ueber');
   await sleep(900);
   await shot('about-dark.png');
 } catch (err) {

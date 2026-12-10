@@ -5,6 +5,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -108,14 +109,16 @@ try {
 
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].open('app://aurum/pages/settings.html'));
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')), 10000);
-  await settings.waitForSelector('#spelling');
+  await settings.waitForSelector('#spelling', { state: 'attached' });
   check('Schalter steht auf an', (await settings.getAttribute('#spelling', 'aria-checked')) === 'true');
+  await reveal(settings, 'spelling');
   await settings.click('#spelling');
   check('Ausschalten wird gespeichert', await waitFor(() => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).spelling === false, 4000));
   check('Ausschalten wirkt sofort, auch fuer private Tabs', await waitFor(async () => {
     const now = await spell();
     return !now.on && !now.privateOn;
   }));
+  await reveal(settings, 'spelling');
   await settings.click('#spelling');
   const bdic = existsSync(join(profile, 'Dictionaries')) ? readdirSync(join(profile, 'Dictionaries')) : [];
   console.log(`     Geladene Woerterbuch-Dateien im Profil: ${bdic.length ? bdic.join(', ') : 'keine'}`);

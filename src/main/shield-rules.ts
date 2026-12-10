@@ -112,6 +112,11 @@ export class ShieldRules {
     this.changed();
   }
 
+  resetDefaults(): void {
+    this.defaults = { ...SHIELD_DEFAULTS };
+    this.changed();
+  }
+
   private changed(): void {
     this.version++;
     if (this.persist) writeJson(FILE, { off: [...this.off], sites: Object.fromEntries(this.sites), defaults: this.defaults });

@@ -215,6 +215,14 @@ export class DataStore {
     return this.request('historyClear', since === undefined ? {} : { since }).then(() => undefined);
   }
 
+  historySites(): Promise<DataResults['historySites']> {
+    return this.request('historySites', {});
+  }
+
+  historySiteClear(site: string): Promise<number> {
+    return this.request('historySiteClear', { site });
+  }
+
   top(limit = 10): Promise<TopEntry[]> {
     return this.request('top', { limit });
   }

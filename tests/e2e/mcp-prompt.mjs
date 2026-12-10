@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -54,7 +55,8 @@ try {
   check('Prompt nennt alle zehn Werkzeuge', ['aurum_fetch', 'aurum_eval', 'aurum_tabs', 'aurum_open', 'aurum_read', 'aurum_act', 'aurum_screenshot', 'aurum_tab', 'aurum_windows', 'aurum_window'].every((name) => prompt?.includes(name)));
   check('Prompt nennt Regeln zu Kaeufen und Passwoertern', /Passw/.test(prompt ?? '') && /frag/i.test(prompt ?? ''));
   check('Serverpfad im Prompt existiert', server.endsWith('aurum-mcp.mjs') && existsSync(server), server);
-  await page.evaluate(() => document.getElementById('werkzeuge').scrollIntoView({ block: 'start' }));
+  await reveal(page, 'werkzeuge');
+  await reveal(page, 'mcp-prompt-copy');
   await page.click('#mcp-prompt-copy');
   const copied = await waitFor(() => app.evaluate(({ clipboard }) => clipboard.readText()).then((text) => (text === prompt ? text : null)));
   check('Kopieren legt den Prompt in die Zwischenablage', !!copied);

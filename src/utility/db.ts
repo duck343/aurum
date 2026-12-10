@@ -1,5 +1,6 @@
 import { parentPort } from 'node:worker_threads';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
+import { hostMatches, siteOf, validSite } from '../shared/site';
 import type { BookmarkEntry, DataArgs, DataOp, DataReply, DataRequest, DataResults, HistoryEntry, Suggestion, TopEntry } from '../shared/data';
 
 const SCHEMA_VERSION = 1;
@@ -529,6 +530,38 @@ const handlers: Handlers = {
   historyClear: (a) => {
     historyClear(a.since);
     return null;
+  },
+  historySites: () => {
+    const rows = new Map<string, DataResults['historySites'][number]>();
+    for (const row of need().db.prepare("SELECT host, url, visit_count, last_visit FROM urls WHERE url LIKE 'http://%' OR url LIKE 'https://%'").iterate()) {
+      const { host, url, visit_count, last_visit } = row as unknown as UrlRow;
+      try {
+        const origin = new URL(url).origin;
+        const entry = rows.get(host) ?? { host, visits: 0, lastVisit: 0, entries: 0, origins: [] };
+        entry.visits += visit_count;
+        entry.lastVisit = Math.max(entry.lastVisit, last_visit);
+        entry.entries++;
+        if (!entry.origins.includes(origin)) entry.origins.push(origin);
+        rows.set(host, entry);
+      } catch {}
+    }
+    return [...rows.values()];
+  },
+  historySiteClear: (a) => {
+    if (!validSite(a.site)) return 0;
+    const { db: d } = need();
+    const hosts = (d.prepare('SELECT DISTINCT host FROM urls').all() as unknown as { host: string }[]).filter(({ host }) => hostMatches(host, a.site) && siteOf(host) === a.site);
+    let count = 0;
+    d.exec('BEGIN');
+    try {
+      for (const { host } of hosts) count += Number(cached('DELETE FROM urls WHERE host = ?').run(host).changes);
+      d.exec('COMMIT');
+    } catch (error) {
+      d.exec('ROLLBACK');
+      throw error;
+    }
+    reloadStats();
+    return count;
   },
   top: (a) => top(a.limit),
   close: () => {

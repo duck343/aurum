@@ -8,6 +8,7 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -189,6 +190,7 @@ try {
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')), 8000);
+  await reveal(settings, 'mcp');
   await settings.click('#mcp');
   check('Ausschalten trennt und loescht die Verbindungsdatei', await waitFor(async () => !existsSync(mcpFile) && !(await ui.isVisible('#remote')), 4000));
   const after = await client.callTool({ name: 'aurum_tabs', arguments: {} });

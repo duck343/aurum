@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -145,7 +146,7 @@ ${'<h3>'.repeat(150000)}
   await app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }); }, hostile);
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].openSettings('daten'));
   const settings = await findPage(app, (u) => u.startsWith('app://aurum/pages/settings.html'));
-  await settings.waitForSelector('#bookmarks-import-html');
+  await settings.waitForSelector('#bookmarks-import-html', { state: 'attached' });
   const before = Date.now();
   await settings.evaluate(() => document.getElementById('bookmarks-import-html').click());
   const note = await waitFor(async () => { const t = await settings.textContent('#io-note-bookmarks'); return t && t.includes('von') ? t : null; }, 20000);

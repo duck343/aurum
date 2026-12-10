@@ -1,9 +1,11 @@
 import type { WebContents } from 'electron';
 import type { PermissionAsk, PermissionKind, SitePermission } from '../shared/types';
 import { readJson, writeJson } from './store';
+import { siteOf } from '../shared/site';
 
 const FILE = 'site-permissions.json';
-const KINDS: PermissionKind[] = ['camera', 'microphone', 'location', 'notifications'];
+export const PERMISSION_KINDS: PermissionKind[] = ['camera', 'microphone', 'location', 'notifications'];
+const KINDS = PERMISSION_KINDS;
 
 type Decision = 'allow' | 'block';
 
@@ -45,6 +47,7 @@ export function kindsFor(permission: string, details: { mediaTypes?: string[]; m
 }
 
 export class SitePermissions {
+  defaults: Record<PermissionKind, 'ask' | 'block'> = { camera: 'ask', microphone: 'ask', location: 'ask', notifications: 'ask' };
   private readonly decisions: Record<string, Partial<Record<PermissionKind, Decision>>>;
   private readonly pending = new Map<number, Pending>();
   private nextId = 1;
@@ -52,6 +55,7 @@ export class SitePermissions {
   constructor(private readonly onChange: (webContentsId: number) => void) {
     const raw = readJson<Record<string, Record<string, string>>>(FILE, {});
     this.decisions = {};
+    for (const kind of KINDS) if (raw.defaults?.[kind] === 'block') this.defaults[kind] = 'block';
     for (const [origin, entry] of Object.entries(raw)) {
       if (!originOf(origin) || !entry || typeof entry !== 'object') continue;
       const clean: Partial<Record<PermissionKind, Decision>> = {};
@@ -104,7 +108,7 @@ export class SitePermissions {
 
   private proceed(contents: WebContents, origin: string, kinds: PermissionKind[], callback: (granted: boolean) => void): void {
     const stored = this.decisions[origin] ?? {};
-    if (kinds.some((kind) => stored[kind] === 'block')) {
+    if (kinds.some((kind) => stored[kind] === 'block' || (!stored[kind] && this.defaults[kind] === 'block'))) {
       callback(false);
       return;
     }
@@ -149,7 +153,7 @@ export class SitePermissions {
     if (choice !== 'dismiss' && keep) {
       const site = (this.decisions[entry.ask.origin] ??= {});
       for (const kind of entry.ask.kinds) site[kind] = choice;
-      writeJson(FILE, this.decisions);
+      this.save();
     }
     this.settle(webContentsId, choice === 'allow');
   }
@@ -168,14 +172,49 @@ export class SitePermissions {
     const origin = originOf(url);
     if (!origin) return [];
     const site = this.decisions[origin] ?? {};
-    return KINDS.filter((kind) => !site[kind]);
+    return KINDS.filter((kind) => !site[kind] && this.defaults[kind] === 'ask');
   }
 
   reset(url: string): void {
     const origin = originOf(url);
     if (!origin || !this.decisions[origin]) return;
     delete this.decisions[origin];
-    writeJson(FILE, this.decisions);
+    this.save();
+  }
+
+  entries(): Array<[string, Partial<Record<PermissionKind, Decision>>]> {
+    return Object.entries(this.decisions).map(([origin, choices]) => [origin, { ...choices }]);
+  }
+
+  setDefault(kind: unknown, choice: unknown): boolean {
+    if (!KINDS.includes(kind as PermissionKind) || (choice !== 'ask' && choice !== 'block')) return false;
+    this.defaults[kind as PermissionKind] = choice;
+    this.save();
+    return true;
+  }
+
+  clear(site?: string): void {
+    for (const origin of Object.keys(this.decisions)) if (!site || siteOf(origin) === site) delete this.decisions[origin];
+    for (const [id, entry] of this.pending) if (!site || siteOf(entry.ask.origin) === site) this.settle(id, false);
+    this.save();
+  }
+
+  setSite(site: string, kind: PermissionKind, choice: 'ask' | Decision): void {
+    const origins = new Set([`https://${site}`, `https://www.${site}`, ...Object.keys(this.decisions).filter((origin) => siteOf(origin) === site)]);
+    for (const origin of origins) {
+      if (!originOf(origin)) continue;
+      if (choice === 'ask') {
+        delete this.decisions[origin]?.[kind];
+        if (!Object.keys(this.decisions[origin] ?? {}).length) delete this.decisions[origin];
+      } else {
+        (this.decisions[origin] ??= {})[kind] = choice;
+      }
+    }
+    this.save();
+  }
+
+  private save(): void {
+    writeJson(FILE, { ...this.decisions, defaults: this.defaults });
   }
 
   private settle(webContentsId: number, granted: boolean): void {

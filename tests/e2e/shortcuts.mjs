@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -51,7 +52,7 @@ const tabCount = (app) => app.evaluate(() => globalThis.aurumDebug.hub.windows[0
 const openSettings = async (app) => {
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].open('app://aurum/pages/settings.html#tasten'));
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')), 10000);
-  await settings.waitForSelector('#key-list .row');
+  await settings.waitForSelector('#key-list .row', { state: 'attached' });
   return settings;
 };
 const rowText = (settings, id) => settings.textContent(`#key-list [data-key="${id}"]`);
@@ -109,7 +110,7 @@ try {
   const panelOpen = await waitFor(() => ui.evaluate(() => { const node = document.getElementById('panel'); return !!node && !node.hidden && /Verlauf|History/.test(node.textContent ?? ''); }));
   check('Strg+T oeffnet jetzt den Verlauf statt eines Tabs', (await tabCount(app)) === count && panelOpen, JSON.stringify({ before: count, after: await tabCount(app), panelOpen, html: await ui.evaluate(() => document.getElementById('panel')?.outerHTML.slice(0, 200)) }));
   await ui.keyboard.press('Escape');
-  await settings.evaluate(() => document.getElementById('key-list').scrollIntoView({ block: 'start' }));
+  await reveal(settings, 'key-list');
   await sleep(450);
   const image = await app.evaluate(async ({ desktopCapturer, BaseWindow }) => {
     const win = BaseWindow.getAllWindows()[0];

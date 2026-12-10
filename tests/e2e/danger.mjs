@@ -5,6 +5,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -120,8 +121,9 @@ try {
 
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].open('app://aurum/pages/settings.html#schutz'));
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')), 10000);
-  await settings.waitForSelector('#danger');
+  await settings.waitForSelector('#danger', { state: 'attached' });
   check('Schalter steht auf an', (await settings.getAttribute('#danger', 'aria-checked')) === 'true');
+  await reveal(settings, 'danger');
   await settings.click('#danger');
   check('Ausschalten wird gespeichert', await waitFor(() => JSON.parse(readFileSync(join(work, 'p', 'settings.json'), 'utf8')).danger === false, 4000));
   await app.evaluate((_e, url) => globalThis.aurumDebug.hub.windows[0].open(url), site('boese.test', '/aus'));

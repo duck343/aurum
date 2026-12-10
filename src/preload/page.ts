@@ -750,6 +750,7 @@ function exposeSettings(): void {
     get: () => ipcRenderer.invoke(PAGE_CHANNEL.settingsGet),
     set: (key, value) => ipcRenderer.invoke(PAGE_CHANNEL.settingsSet, key, value),
     act: (name, arg) => ipcRenderer.invoke(PAGE_CHANNEL.settingsAct, name, arg),
+    query: (name, arg) => ipcRenderer.invoke(PAGE_CHANNEL.settingsQuery, name, arg),
     onChange: (listener) => {
       ipcRenderer.on(PAGE_CHANNEL.settingsChanged, (_event, state: SettingsState) => listener(state));
     },
@@ -811,7 +812,7 @@ if (process.isMainFrame && !extensionPage) {
   if (location.href.startsWith('app://aurum/pages/start.html')) exposeStart();
 }
 
-const PASSKEY_SCRIPT = "(()=>{try{const P=window.PublicKeyCredential;if(!P)return;const put=(o,k,v)=>Object.defineProperty(o,k,{value:v,writable:true,configurable:true,enumerable:true});if(typeof P.isConditionalMediationAvailable==='function')put(P,'isConditionalMediationAvailable',function isConditionalMediationAvailable(){return Promise.resolve(false)});const caps=P.getClientCapabilities;if(typeof caps==='function')put(P,'getClientCapabilities',function getClientCapabilities(){return caps.call(P).then((c)=>Object.assign({},c,{conditionalGet:false,conditionalCreate:false}))});const C=window.CredentialsContainer&&window.CredentialsContainer.prototype;if(!C)return;const get=C.get;put(C,'get',function(options){if(options&&options.mediation==='conditional'&&options.publicKey){const signal=options.signal;return new Promise((resolve,reject)=>{if(!signal)return;const stop=()=>reject(signal.reason);if(signal.aborted)stop();else signal.addEventListener('abort',stop,{once:true})})}return get.apply(this,arguments)})}catch(e){}})();";
+const PASSKEY_SCRIPT = "(()=>{try{const P=window.PublicKeyCredential;if(!P)return;const wrap=(o,k,apply)=>{const d=Object.getOwnPropertyDescriptor(o,k);if(d&&typeof d.value==='function')Object.defineProperty(o,k,{...d,value:new Proxy(d.value,{apply})})};wrap(P,'isConditionalMediationAvailable',()=>Promise.resolve(false));wrap(P,'getClientCapabilities',(f,self,args)=>Reflect.apply(f,self,args).then((c)=>Object.assign({},c,{conditionalGet:false,conditionalCreate:false})));const C=window.CredentialsContainer&&window.CredentialsContainer.prototype;if(!C)return;wrap(C,'get',(f,self,args)=>{const options=args[0];if(options&&options.mediation==='conditional'&&options.publicKey){const signal=options.signal;return new Promise((resolve,reject)=>{if(!signal)return;const stop=()=>reject(signal.reason);if(signal.aborted)stop();else signal.addEventListener('abort',stop,{once:true})})}return Reflect.apply(f,self,args)})}catch(e){}})();";
 if (!extensionPage) webFrame.executeJavaScript(PASSKEY_SCRIPT).catch(() => {});
 
 const payload = extensionPage ? null : (ipcRenderer.sendSync(PAGE_CHANNEL.cosmetic) as PagePayload | null);

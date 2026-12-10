@@ -22,6 +22,11 @@ import { readJson, writeJson } from './store';
 import type { Extensions } from './extensions';
 import type { Tab, TabSnapshot } from './tabs';
 import type { Updater } from './updater';
+import { MORE_DEFAULTS, SLEEP_CHOICES } from '../shared/types';
+import { siteOf } from '../shared/site';
+import { cleanMore } from './more-settings';
+import { setLean } from './lean';
+import { applyDns, applyProxy } from './network-settings';
 
 const SESSION_FILE = 'session.json';
 const ZOOM_FILE = 'zoom.json';
@@ -30,7 +35,6 @@ const LOOK_FILE = 'look.json';
 const ZOOM_LIMIT = 500;
 const SETTINGS_FILE = 'settings.json';
 const MAX_CLOSED = 20;
-export const SLEEP_CHOICES = [2, 5, 10, 30];
 
 export interface WindowSnapshot {
   tabs: TabSnapshot[];
@@ -103,11 +107,13 @@ export class Hub {
   readonly profiles = new Profiles();
   private readonly zoom = new Map<string, number>(Object.entries(readJson<Record<string, number>>(ZOOM_FILE, {})).filter(([, value]) => typeof value === 'number' && value >= 0.25 && value <= 5));
   readonly hiddenTiles = new Set<string>(readJson<{ hidden?: string[] }>(TILES_FILE, {}).hidden ?? []);
-  private readonly saved = readJson<{ engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string; updates?: boolean; spelling?: boolean; dense?: boolean; tabsTop?: boolean; downloadDir?: string; downloadAsk?: boolean; danger?: boolean; engines?: unknown; keys?: unknown; clearOnExit?: { history?: boolean; site?: boolean; cache?: boolean } }>(SETTINGS_FILE, {});
+  private readonly saved = readJson<{ more?: unknown; engine?: string; mcp?: boolean; theme?: string; restore?: boolean; tabSleep?: boolean; sleepMinutes?: number; language?: string; updates?: boolean; spelling?: boolean; dense?: boolean; tabsTop?: boolean; downloadDir?: string; downloadAsk?: boolean; danger?: boolean; engines?: unknown; keys?: unknown; clearOnExit?: { history?: boolean; site?: boolean; cache?: boolean } }>(SETTINGS_FILE, {});
+  more = cleanMore(this.saved.more, { ...MORE_DEFAULTS, startMode: this.saved.restore === false ? 'newtab' : 'continue' });
+  readonly hardwareAtStart = this.more.hardware;
   customEngines: Engine[] = this.loadEngines();
   engine = setEngine(this.saved.engine ?? 'brave');
   theme: ThemeChoice = this.saved.theme === 'light' || this.saved.theme === 'dark' ? this.saved.theme : 'system';
-  restore = this.saved.restore !== false;
+  restore = this.more.startMode === 'continue';
   updates = this.saved.updates !== false;
   spelling = this.saved.spelling !== false;
   dense = this.saved.dense === true;
@@ -141,8 +147,12 @@ export class Hub {
   private saveTimer: NodeJS.Timeout | null = null;
 
   constructor(pageSession: Session, readonly shields: ShieldRules, mcpForced: boolean) {
-    shields.onChange(() => this.pushAll());
-    this.downloads = new Downloads(pageSession, () => this.pushAll(), () => ({ dir: this.downloadsDir(), ask: this.downloadAsk }));
+    setLean(this.more.lean);
+    shields.onChange(() => {
+      this.applyPageSettings();
+      this.pushAll();
+    });
+    this.downloads = new Downloads(pageSession, () => this.pushAll(), () => ({ dir: this.downloadsDir(), ask: this.downloadAsk }), () => this.more.downloadKeep);
     this.vault = new PasswordVault(pageSession, () => this.pushAll(), agentDrives, userMayPick);
     this.autofill = new Autofill(pageSession, () => this.mcpStatus !== 'connected', (origin) => this.vault.hasLogin(origin), (contents) => this.windows.find((window) => window.ownsContents(contents))?.showSettings('autofill'));
     this.control = new ControlServer(
@@ -292,7 +302,7 @@ export class Hub {
   }
 
   profileSeed(): Record<string, unknown> {
-    return { engine: this.engine, theme: this.theme, language: this.language, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, spelling: this.spelling, dense: this.dense, tabsTop: this.tabsTop, danger: this.danger, keys: this.keymap.custom, engines: this.customEngines.map(({ name, url, keyword }) => ({ name, url, keyword })) };
+    return { more: this.more, restore: this.restore, engine: this.engine, theme: this.theme, language: this.language, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, spelling: this.spelling, dense: this.dense, tabsTop: this.tabsTop, danger: this.danger, keys: this.keymap.custom, engines: this.customEngines.map(({ name, url, keyword }) => ({ name, url, keyword })) };
   }
 
   remember(snapshot: TabSnapshot): void {
@@ -313,7 +323,7 @@ export class Hub {
   }
 
   saveSettings(): void {
-    writeJson(SETTINGS_FILE, { engine: this.engine, mcp: this.mcpStatus !== 'off', theme: this.theme, restore: this.restore, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, language: this.language, updates: this.updates, spelling: this.spelling, dense: this.dense, tabsTop: this.tabsTop, downloadDir: this.downloadDir, downloadAsk: this.downloadAsk, danger: this.danger, clearOnExit: this.clearOnExit, keys: this.keymap.custom, engines: this.customEngines.map(({ name, url, keyword }) => ({ name, url, keyword })) });
+    writeJson(SETTINGS_FILE, { more: this.more, engine: this.engine, mcp: this.mcpStatus !== 'off', theme: this.theme, restore: this.restore, tabSleep: this.sleep, sleepMinutes: this.sleepMinutes, language: this.language, updates: this.updates, spelling: this.spelling, dense: this.dense, tabsTop: this.tabsTop, downloadDir: this.downloadDir, downloadAsk: this.downloadAsk, danger: this.danger, clearOnExit: this.clearOnExit, keys: this.keymap.custom, engines: this.customEngines.map(({ name, url, keyword }) => ({ name, url, keyword })) });
   }
 
   keyEntries(): KeyEntry[] {
@@ -389,7 +399,70 @@ export class Hub {
   }
 
   applySpelling(): void {
-    applySpelling(this.spellSessions, this.spelling);
+    applySpelling(this.spellSessions, this.spelling, this.more.spellLanguages);
+  }
+
+  async setMore(input: unknown): Promise<void> {
+    const before = this.more;
+    this.more = cleanMore(input, before);
+    this.restore = this.more.startMode === 'continue';
+    this.saveSettings();
+    setLean(this.more.lean);
+    if (JSON.stringify(before.spellLanguages) !== JSON.stringify(this.more.spellLanguages)) this.applySpelling();
+    if ((before.dnsMode !== 'auto' || this.more.dnsMode !== 'auto') && (before.dnsMode !== this.more.dnsMode || before.dnsServer !== this.more.dnsServer || before.dnsCustom !== this.more.dnsCustom)) applyDns(this.more);
+    if (before.proxyMode !== this.more.proxyMode || before.proxyRules !== this.more.proxyRules) await applyProxy(this.spellSessions, this.more);
+    this.applyPageSettings();
+    this.pushAll();
+  }
+
+  async resetSettings(): Promise<void> {
+    this.engine = setEngine('brave');
+    this.theme = 'system';
+    this.dense = false;
+    this.tabsTop = false;
+    this.sleep = false;
+    this.sleepMinutes = 5;
+    this.spelling = true;
+    this.danger = true;
+    this.updates = true;
+    this.updater?.setAuto(true);
+    this.clearOnExit = { history: false, site: false, cache: false };
+    this.downloadDir = '';
+    this.downloadAsk = false;
+    this.resetKey();
+    this.shields.resetDefaults();
+    this.resetLook();
+    this.hiddenTiles.clear();
+    writeJson(TILES_FILE, { hidden: [] });
+    this.vault.setOption('offer', true);
+    this.vault.setOption('fill', true);
+    this.autofill.setEnabled(true);
+    await this.setMore(MORE_DEFAULTS);
+    this.applySpelling();
+    for (const window of this.windows) window.applyTabsPlace();
+  }
+
+  applyPageSettings(): void {
+    for (const window of this.windows) for (const tab of window.tabList()) tab.applySettings();
+  }
+
+  zoomEntries(): Array<[string, number]> {
+    return [...this.zoom];
+  }
+
+  clearZoom(site?: string): void {
+    for (const host of this.zoom.keys()) if (!site || siteOf(host) === site) this.zoom.delete(host);
+    writeJson(ZOOM_FILE, Object.fromEntries(this.zoom));
+    this.applyPageSettings();
+  }
+
+  siteZoom(site: string, factor: number | null): void {
+    this.clearZoom(site);
+    if (factor !== null) {
+      const hosts = new Set([site, ...this.windows.flatMap((window) => window.tabList()).map((tab) => zoomHost(tab.pageUrl)).filter((host): host is string => !!host && siteOf(host) === site)]);
+      for (const host of hosts) this.setZoom(`https://${host}`, factor);
+    }
+    this.applyPageSettings();
   }
 
   updateState(): UpdateState {
@@ -398,16 +471,17 @@ export class Hub {
 
   zoomFor(url: string): number | null {
     const host = zoomHost(url);
-    return host ? this.zoom.get(host) ?? null : null;
+    return host ? this.zoom.get(host) ?? this.more.defaultZoom : null;
   }
 
   setZoom(url: string, factor: number): void {
     const host = zoomHost(url);
-    if (!host) return;
-    if (Math.abs(factor - 1) < 0.001) this.zoom.delete(host);
+    if (!host || !Number.isFinite(factor) || factor < 0.25 || factor > 5) return;
+    if (Math.abs(factor - this.more.defaultZoom) < 0.001) this.zoom.delete(host);
     else this.zoom.set(host, Math.round(factor * 100) / 100);
     while (this.zoom.size > ZOOM_LIMIT) this.zoom.delete(this.zoom.keys().next().value!);
     writeJson(ZOOM_FILE, Object.fromEntries(this.zoom));
+    this.applyPageSettings();
   }
 
   private useLook(next: unknown): LookState {

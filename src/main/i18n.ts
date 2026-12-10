@@ -1,6 +1,7 @@
 import { app } from 'electron';
 
 const DE = {
+  diagnostics: { arch: 'Architektur', cores: 'Kerne', lean: 'Sparmodus', on: 'an', off: 'aus', tabs: 'Tabs', extensions: 'Erweiterungen' },
   openLinkTab: 'Link in neuem Tab öffnen',
   openLinkPrivate: 'Link in privatem Tab öffnen',
   copyLink: 'Link-Adresse kopieren',
@@ -91,6 +92,7 @@ const DE = {
 };
 
 const EN: typeof DE = {
+  diagnostics: { arch: 'Architecture', cores: 'Cores', lean: 'Lean mode', on: 'on', off: 'off', tabs: 'Tabs', extensions: 'Extensions' },
   openLinkTab: 'Open link in new tab',
   openLinkPrivate: 'Open link in private tab',
   copyLink: 'Copy link address',

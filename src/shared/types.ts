@@ -291,7 +291,126 @@ export type ThemeChoice = 'system' | 'light' | 'dark';
 
 export type LanguageChoice = 'system' | 'de' | 'en';
 
+export type StartMode = 'continue' | 'newtab' | 'pages';
+export type NewTabPlace = 'end' | 'next';
+export type CloseTo = 'recent' | 'neighbor';
+export type LeanChoice = 'auto' | 'on' | 'off';
+export type DnsMode = 'off' | 'auto' | 'secure';
+export type DnsServer = 'cloudflare' | 'quad9' | 'google' | 'adguard' | 'custom';
+export type ProxyMode = 'system' | 'direct' | 'custom';
+export type WebRtcPolicy = 'default' | 'proxy';
+export type DownloadKeep = 'always' | 'day' | 'exit';
+export type ClearRange = 'hour' | 'day' | 'week' | 'month' | 'all';
+export type ClearKind = 'history' | 'downloads' | 'cookies' | 'storage' | 'cache' | 'permissions' | 'zoom' | 'closed';
+export type SiteClearKind = 'cache' | 'cookies' | 'storage' | 'history' | 'permissions' | 'zoom' | 'shields';
+
+export interface MoreSettings {
+  startMode: StartMode;
+  startPages: string[];
+  newTabPlace: NewTabPlace;
+  focusNewTab: boolean;
+  closeTo: CloseTo;
+  defaultZoom: number;
+  fontSize: number;
+  minFontSize: number;
+  spellLanguages: string[];
+  suggestHistory: boolean;
+  suggestBookmarks: boolean;
+  downloadKeep: DownloadKeep;
+  sleepNever: string[];
+  lean: LeanChoice;
+  hardware: boolean;
+  dnsMode: DnsMode;
+  dnsServer: DnsServer;
+  dnsCustom: string;
+  proxyMode: ProxyMode;
+  proxyRules: string;
+  webRtc: WebRtcPolicy;
+  exitDownloads: boolean;
+  exitKeep: string[];
+}
+
+export const MORE_DEFAULTS: MoreSettings = {
+  startMode: 'continue',
+  startPages: [],
+  newTabPlace: 'end',
+  focusNewTab: false,
+  closeTo: 'recent',
+  defaultZoom: 1,
+  fontSize: 16,
+  minFontSize: 0,
+  spellLanguages: [],
+  suggestHistory: true,
+  suggestBookmarks: true,
+  downloadKeep: 'always',
+  sleepNever: [],
+  lean: 'auto',
+  hardware: true,
+  dnsMode: 'auto',
+  dnsServer: 'cloudflare',
+  dnsCustom: '',
+  proxyMode: 'system',
+  proxyRules: '',
+  webRtc: 'default',
+  exitDownloads: false,
+  exitKeep: [],
+};
+
+export const ZOOM_CHOICES = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+export const SLEEP_CHOICES = [1, 2, 5, 10, 15, 30, 60];
+
+export type PermissionChoice = 'ask' | 'allow' | 'block';
+
+export interface SiteSummary {
+  site: string;
+  bytes: number;
+  cookies: number;
+  visits: number;
+  lastVisit: number;
+  logins: number;
+  permissions: number;
+  zoom: number | null;
+  shieldOff: boolean;
+  shieldCustom: number;
+  keep: boolean;
+  noSleep: boolean;
+}
+
+export interface SiteOrigin {
+  origin: string;
+  bytes: number;
+  parts: { files: number; database: number; cache: number; worker: number };
+}
+
+export interface SiteCookie {
+  name: string;
+  domain: string;
+  path: string;
+  secure: boolean;
+  httpOnly: boolean;
+  expires: number | null;
+  size: number;
+}
+
+export interface SiteDetail extends SiteSummary {
+  origins: SiteOrigin[];
+  cookieList: SiteCookie[];
+  choices: Record<PermissionKind, PermissionChoice>;
+  shield: { on: boolean; prefs: ShieldPrefs; custom: ShieldKey[] };
+}
+
+export interface SettingsQueries {
+  sites: SiteSummary[];
+  site: SiteDetail | null;
+  usage: { cacheMB: number | null; cookies: number; storageBytes: number; sites: number; historyEntries: number };
+}
+
 export interface SettingsState {
+  more: MoreSettings;
+  restartNeeded: boolean;
+  leanNow: boolean;
+  permissionDefaults: Record<PermissionKind, 'ask' | 'block'>;
+  spellAvailable: string[];
   engine: string;
   theme: ThemeChoice;
   restore: boolean;
@@ -343,16 +462,17 @@ export interface SettingsState {
   keyNote: KeyNote | null;
 }
 
-export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | 'spelling' | 'dense' | 'tabsTop' | 'downloadDir' | 'downloadAsk' | 'autofill' | 'danger' | 'exitHistory' | 'exitSite' | 'exitCache' | `shield.${ShieldKey}`;
+export type SettingsKey = 'engine' | 'theme' | 'language' | 'restore' | 'sleep' | 'sleepMinutes' | 'mcp' | 'passwordOffer' | 'passwordFill' | 'updates' | 'spelling' | 'dense' | 'tabsTop' | 'downloadDir' | 'downloadAsk' | 'autofill' | 'danger' | 'exitHistory' | 'exitSite' | 'exitCache' | `shield.${ShieldKey}` | `more.${keyof MoreSettings}` | `permission.${PermissionKind}`;
 
 export type ImportKind = 'bookmarks' | 'history' | 'passwords' | 'addresses';
 
-export type SettingsAction = 'look-set' | 'look-reset' | 'look-edit' | 'browser-import' | 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove' | 'engine-add' | 'engine-remove' | 'key-record' | 'key-cancel' | 'key-reset' | 'key-reset-all' | 'profile-add' | 'profile-rename' | 'profile-color' | 'profile-remove' | 'profile-launch';
+export type SettingsAction = 'look-set' | 'look-reset' | 'look-edit' | 'browser-import' | 'password-copy' | 'password-delete' | 'password-generate' | 'never-remove' | 'shield-remove' | 'shield-reset-all' | 'clear-history' | 'clear-site-data' | 'open-profile' | 'open-downloads' | 'refresh-about' | 'clear-cache' | 'make-default' | 'bookmarks-import' | 'bookmarks-export' | 'passwords-import' | 'passwords-export' | 'relaunch' | 'extension-remove' | 'extension-options' | 'extension-pin' | 'extension-unpin' | 'extension-unpacked' | 'extension-store' | 'copy-text' | 'update-check' | 'update-install' | 'download-dir' | 'address-save' | 'address-remove' | 'card-save' | 'card-remove' | 'engine-add' | 'engine-remove' | 'key-record' | 'key-cancel' | 'key-reset' | 'key-reset-all' | 'profile-add' | 'profile-rename' | 'profile-color' | 'profile-remove' | 'profile-launch' | 'site-clear' | 'site-cookie-remove' | 'site-permission' | 'site-zoom' | 'site-shield' | 'site-shield-on' | 'site-keep' | 'site-sleep' | 'site-forget' | 'data-clear' | 'downloads-clear' | 'settings-reset' | 'copy-diagnostics';
 
 export interface SettingsApi {
   get(): Promise<SettingsState | null>;
-  set(key: SettingsKey, value: string | boolean | number): Promise<void>;
+  set(key: SettingsKey, value: string | boolean | number | string[]): Promise<void>;
   act(name: SettingsAction, arg?: string): Promise<boolean>;
+  query<K extends keyof SettingsQueries>(name: K, arg?: string): Promise<SettingsQueries[K] | null>;
   onChange(listener: (state: SettingsState) => void): void;
 }
 
@@ -384,7 +504,7 @@ export interface AurumApi {
   newPrivateTab(): void;
   openProfile(id: string): void;
   openBlockedPopup(): void;
-  openSettings(): void;
+  openSettings(section?: string): void;
   welcomeGet(): Promise<SettingsState | null>;
   welcomeSet(key: 'theme' | 'engine', value: string): Promise<void>;
   welcomeAct(name: 'make-default' | 'bookmarks-import', arg?: string): Promise<boolean>;

@@ -20,6 +20,7 @@ export const PAGE_CHANNEL = {
   settingsGet: 'settings:get',
   settingsSet: 'settings:set',
   settingsAct: 'settings:act',
+  settingsQuery: 'settings:query',
   settingsChanged: 'settings:changed',
   startSuggest: 'start:suggest',
   startHide: 'start:hide',

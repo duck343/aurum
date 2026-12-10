@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { WebContentsView, type ContextMenuParams, type Input, type NavigationEntry, type Session, type WebContents } from 'electron';
-import type { ActiveTab, FindResult, ShieldPrefs, TabSummary } from '../shared/types';
+import type { ActiveTab, FindResult, MoreSettings, ShieldPrefs, TabSummary } from '../shared/types';
+import { applyWebRtc } from './network-settings';
 import { ERROR_URL, SETTINGS_URL, START_URL, describe, isOpenable, resolveInput } from './navigation';
 import { isReaderUrl, reader, readerSource } from './reader';
 import { noteRealInput } from './real-input';
@@ -90,6 +91,7 @@ export interface TabHost {
   onPageClosed(tab: Tab, view: WebContentsView): void;
   zoomFor(url: string): number | null;
   onZoom(url: string, factor: number): void;
+  settings(): MoreSettings;
 }
 
 export interface TabSnapshot {
@@ -178,17 +180,7 @@ export class Tab {
     const seeded = this.seed;
     this.seed = null;
     const view = seeded ?? new WebContentsView({
-      webPreferences: {
-        session: this.session,
-        preload: path.join(__dirname, '..', 'preload', 'page.js'),
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        nodeIntegrationInSubFrames: true,
-        webviewTag: false,
-        safeDialogs: true,
-        spellcheck: true,
-      },
+      webPreferences: { session: this.session, ...this.pagePreferences() },
     });
     this.view = view;
     this.hiddenAt = Date.now();
@@ -219,7 +211,7 @@ export class Tab {
   }
 
   private attach(wc: WebContents): void {
-    wc.setWebRTCIPHandlingPolicy('default_public_interface_only');
+    applyWebRtc(wc, this.host.settings());
     wc.on('dom-ready', () => {
       this.documentReady = true;
       if (BRAVE_SEARCH_RESULTS.test(wc.getURL())) {
@@ -253,12 +245,13 @@ export class Tab {
       if (url.startsWith('app://')) this.setBackground(this.host.internalBackground());
       else if (origin !== this.origin) this.setBackground(BLANK);
       if (origin !== this.origin && (this.origin !== '' || !this.favicon)) this.favicon = origin.startsWith('https://') ? `${origin}/favicon.ico` : null;
-      if (origin !== this.origin && /^https?:/i.test(url)) {
-        const zoom = this.host.zoomFor(url);
+      if (origin !== this.origin) {
+        const zoom = /^https?:/i.test(url) ? this.host.zoomFor(url) : 1;
         if (zoom && Math.abs(wc.getZoomFactor() - zoom) > 0.001) wc.setZoomFactor(zoom);
       }
       this.origin = origin;
       this.url = url;
+      applyWebRtc(wc, this.host.settings());
       this.blocked = 0;
       this.popups = 0;
       this.lastPopup = null;
@@ -364,6 +357,7 @@ export class Tab {
       return {
         action: 'allow',
         outlivesOpener: true,
+        overrideBrowserWindowOptions: { webPreferences: this.pagePreferences(url) },
         createWindow: (options) => {
           const view = new WebContentsView(options as Electron.WebContentsViewConstructorOptions);
           this.host.onOpenView(view, url, how, this);
@@ -493,8 +487,12 @@ export class Tab {
   zoomBy(direction: -1 | 0 | 1): void {
     const wc = this.contents;
     if (!wc) return;
-    if (direction === 0) {
+    if (wc.getURL().startsWith('app://')) {
       wc.setZoomFactor(1);
+      return;
+    }
+    if (direction === 0) {
+      wc.setZoomFactor(/^https?:/i.test(wc.getURL()) ? this.host.settings().defaultZoom : 1);
     } else {
       const current = wc.getZoomFactor();
       const next = direction > 0 ? ZOOM_STEPS.find((step) => step > current + 0.005) : [...ZOOM_STEPS].reverse().find((step) => step < current - 0.005);
@@ -502,6 +500,35 @@ export class Tab {
     }
     if (!this.isPrivate && /^https?:/i.test(wc.getURL())) this.host.onZoom(wc.getURL(), wc.getZoomFactor());
     this.changed();
+  }
+
+  private pagePreferences(url = this.url): Electron.WebPreferences {
+    return {
+      preload: path.join(__dirname, '..', 'preload', 'page.js'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      nodeIntegrationInSubFrames: true,
+      webviewTag: false,
+      safeDialogs: true,
+      spellcheck: true,
+      ...this.fontSettings(url),
+    };
+  }
+
+  private fontSettings(url = this.url): Electron.WebPreferences {
+    if (url.startsWith('app://')) return {};
+    const more = this.host.settings();
+    return { defaultFontSize: more.fontSize, defaultMonospaceFontSize: more.fontSize - 3, minimumFontSize: more.minFontSize };
+  }
+
+  applySettings(): void {
+    const wc = this.contents;
+    if (!wc) return;
+    const url = wc.getURL();
+    const zoom = /^https?:/i.test(url) ? this.host.zoomFor(url) : 1;
+    if (zoom && Math.abs(wc.getZoomFactor() - zoom) > 0.001) wc.setZoomFactor(zoom);
+    applyWebRtc(wc, this.host.settings());
   }
 
   async toggleMedia(): Promise<'paused' | 'playing' | 'none'> {

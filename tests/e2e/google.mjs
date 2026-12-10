@@ -106,7 +106,27 @@ try {
   check('window.chrome hat app, csi, loadTimes wie Chrome', chrome.keys === 'app,csi,loadTimes' && chrome.loadTimes && chrome.csi, JSON.stringify(chrome));
   check('Ergaenzungen wirken nativ, Seitenfunktionen unveraendert', chrome.native && chrome.own, JSON.stringify(chrome));
 
+  const popup = await app.evaluate(async (_e, url) => {
+    const nap = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const win = globalThis.aurumDebug.hub.windows[0];
+    const opener = win.currentTab();
+    globalThis.aurumDebug.dispatcher.noteGesture(opener.contents.id);
+    void opener.contents.executeJavaScript(`window.open(${JSON.stringify(url)}, 'p', 'width=500,height=600'), 1`, true).catch(() => {});
+    for (let i = 0; i < 60; i++) {
+      await nap(100);
+      const tab = win.tabList().find((item) => item !== opener && item.pageUrl === url && item.contents && !item.loading);
+      if (tab) return tab.contents.executeJavaScript("({ keys: Object.keys(window.chrome ?? {}).sort().join(','), opener: !!window.opener, quiet: !/Promise.resolve/.test(Function.prototype.toString.call(CredentialsContainer.prototype.get)), node: typeof process + typeof require })");
+    }
+    return null;
+  }, new URL('/popup', ch.url()).href);
+  check('Popup-Fenster bekommt dieselben Ergaenzungen wie ein Tab', popup?.keys === 'app,csi,loadTimes' && popup.opener && popup.quiet && popup.node === 'undefinedundefined', JSON.stringify(popup));
+
   if (online) {
+    const gate = await app.evaluate(() => {
+      const d = globalThis.aurumDebug.dispatcher;
+      const before = d.stats.blocked;
+      return before;
+    });
     await go('https://accounts.google.com/');
     const google = await findPage(app, (u) => u.startsWith('https://accounts.google.com/'), 20000);
     const email = await waitFor(() => google.evaluate(() => !!document.querySelector('input[type=email], #identifierId')), 15000);
@@ -115,6 +135,9 @@ try {
     const plain = await google.evaluate(() => ['getImageData'].every((k) => Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, k).value.toString.call(CanvasRenderingContext2D.prototype[k]) && CanvasRenderingContext2D.prototype[k].prototype === undefined) && MediaDevices.prototype.enumerateDevices.prototype === undefined);
     check('Anmeldeseite sieht unveraenderte Browserfunktionen (kein Fingerabdruck-Rauschen)', plain);
     check('window.chrome auch auf accounts.google.com ergaenzt', g.keys.includes('loadTimes'), g.keys);
+    const now = await app.evaluate(() => globalThis.aurumDebug.dispatcher.stats.blocked);
+    check('Auf der Anmeldeseite wird nichts blockiert', now === gate, `${gate} -> ${now}`);
+    check('Anmeldeseite sieht Mitteilungen als noch nicht gefragt', (await google.evaluate(() => Notification.permission)) === 'default');
   }
 } catch (err) {
   check('Lauf ohne Abbruch', false, err.stack ?? err.message);

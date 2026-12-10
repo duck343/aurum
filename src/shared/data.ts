@@ -31,6 +31,14 @@ export interface HistoryEntry {
   visitCount: number;
 }
 
+export interface HistorySite {
+  host: string;
+  visits: number;
+  lastVisit: number;
+  entries: number;
+  origins: string[];
+}
+
 export interface TopEntry {
   url: string;
   title: string;
@@ -68,6 +76,8 @@ export interface DataArgs {
   historyList: { query?: string; limit: number; before?: number };
   historyRemove: { url: string };
   historyClear: { since?: number };
+  historySites: Record<string, never>;
+  historySiteClear: { site: string };
   top: { limit: number };
   close: Record<string, never>;
 }
@@ -89,6 +99,8 @@ export interface DataResults {
   historyList: HistoryEntry[];
   historyRemove: null;
   historyClear: null;
+  historySites: HistorySite[];
+  historySiteClear: number;
   top: TopEntry[];
   close: null;
 }

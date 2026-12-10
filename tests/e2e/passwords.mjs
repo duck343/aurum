@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -167,8 +168,10 @@ try {
     return findPage(app, (u) => u.startsWith('app://aurum/pages/settings.html'));
   })();
   check('Einstellungen listen Passwort und Ausnahme', await waitFor(async () => (await settings.textContent('#password-list')).includes('ada@example.com') && (await settings.textContent('#never-list')).includes('127.0.0.1'), 4000), await settings.textContent('#passwoerter').catch(() => ''));
+  await reveal(settings, 'never-list');
   await settings.click('#never-list .button');
   check('Ausnahme laesst sich entfernen', await waitFor(() => JSON.parse(readFileSync(file, 'utf8')).never.length === 0, 4000));
+  await reveal(settings, 'password-offer');
   await settings.click('#password-offer');
   await waitFor(() => JSON.parse(readFileSync(file, 'utf8')).offer === false, 4000);
   await go(`${site}/app?zwei`);
@@ -182,6 +185,7 @@ try {
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
   const again = await findPage(app, (u) => u.startsWith('app://aurum/pages/settings.html'));
+  await reveal(again, 'password-offer');
   await again.click('#password-offer');
   await waitFor(() => JSON.parse(readFileSync(file, 'utf8')).offer === true, 4000);
 

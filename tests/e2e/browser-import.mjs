@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -138,12 +139,12 @@ try {
   await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark'; });
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].openSettings('import'));
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
-  await settings.waitForSelector('#import-sources .row');
+  await settings.waitForSelector('#import-sources .row', { state: 'attached' });
   const rows = await settings.$$eval('#import-sources .row', (nodes) => nodes.map((node) => `${node.querySelector('.row-title')?.textContent} | ${node.querySelector('.row-hint')?.textContent} | ${node.querySelector('button')?.id}`));
   check('Brave mit beiden Profilen, Opera und Firefox werden gefunden', rows.length === 4 && rows[0] === 'Brave (Privat) | Lesezeichen, Verlauf, Passwörter, Adressen | import-brave' && rows[1] === 'Brave (Arbeit) | Lesezeichen | import-brave-profile-1' && rows[2] === 'Opera | Lesezeichen | import-opera' && rows[3] === 'Firefox | Lesezeichen, Verlauf, Adressen | import-firefox', JSON.stringify(rows));
   check('Ein Profilname mit Pfadtrick wird nicht angeboten', !rows.some((row) => row.includes('Falle')));
-  check('Lesezeichen-Bereich bietet nur noch die Datei an', (await settings.$$eval('#bookmark-sources button', (nodes) => nodes.map((node) => node.id).join())) === 'bookmarks-import-html');
-  await settings.evaluate(() => document.getElementById('import')?.scrollIntoView({ block: 'start' }));
+  check('Lesezeichen-Bereich bietet nur noch die Datei an', (await settings.$$eval('#lesezeichen [id^="bookmarks-import"]', (nodes) => nodes.map((node) => node.id).join())) === 'bookmarks-import-html');
+  await reveal(settings, 'import');
   await shot('import-bereich.png');
 
   const noteAfter = async (button, needle) => {
@@ -185,12 +186,17 @@ try {
   const again = await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].options.data.list('history', ''));
   check('Verlauf ist nach dem zweiten Import unveraendert', again.length === 3);
 
+  await reveal(settings, 'import-kind-history');
   await settings.click('#import-kind-history');
+  await reveal(settings, 'import-kind-passwords');
   await settings.click('#import-kind-passwords');
+  await reveal(settings, 'import-kind-addresses');
   await settings.click('#import-kind-addresses');
   const fox1 = await noteAfter('#import-firefox', 'Firefox');
   check('Firefox nur mit Lesezeichen, wenn der Rest abgewaehlt ist', fox1?.includes('2 von 2 Lesezeichen') && !fox1.includes('Verlauf') && !fox1.includes('Adressen'), fox1);
+  await reveal(settings, 'import-kind-history');
   await settings.click('#import-kind-history');
+  await reveal(settings, 'import-kind-addresses');
   await settings.click('#import-kind-addresses');
   const fox2 = await noteAfter('#import-firefox', 'Verlauf');
   check('Firefox: Verlauf uebernommen', fox2?.includes('1 von 1 Seiten aus dem Verlauf'), fox2);
@@ -203,8 +209,11 @@ try {
   const operaNote = await noteAfter('#import-opera', 'Opera');
   check('Opera aus dem Roaming-Ordner', operaNote?.includes('1 von 1 Lesezeichen'), operaNote);
 
+  await reveal(settings, 'import-kind-bookmarks');
   await settings.click('#import-kind-bookmarks');
+  await reveal(settings, 'import-kind-history');
   await settings.click('#import-kind-history');
+  await reveal(settings, 'import-kind-addresses');
   await settings.click('#import-kind-addresses');
   const none = await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].settingsAction('browser-import', JSON.stringify({ source: 'brave', kinds: [] })));
   check('Ohne Auswahl passiert nichts', none === false);

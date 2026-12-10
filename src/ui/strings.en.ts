@@ -308,7 +308,7 @@ export const EN: typeof DE = {
   shieldsPeek: 'Show',
   shieldsPeekHide: 'Hide',
   shieldsBlockedList: 'Blocked addresses',
-  shieldsSettings: 'Protection settings',
+  shieldsSettings: 'Settings for this website',
   popupsOne: '1 pop-up blocked',
   popupsMany: 'pop-ups blocked',
   popupOpen: 'Open anyway',

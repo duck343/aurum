@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -58,10 +59,12 @@ try {
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
   const settingsOn = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
-  await settingsOn.waitForSelector('#sleep');
+  await settingsOn.waitForSelector('#sleep', { state: 'attached' });
   check('Schalter zeigt aus', (await settingsOn.getAttribute('#sleep', 'aria-checked')) === 'false');
+  await reveal(settingsOn, 'sleep');
   await settingsOn.click('#sleep');
   check('Einschalten speichert tabSleep', await waitFor(() => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).tabSleep === true, 4000));
+  await reveal(settingsOn, 'sleep-5');
   await settingsOn.click('#sleep-5');
   check('Zeitauswahl speichert 5 Minuten', await waitFor(() => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).sleepMinutes === 5, 4000));
   await ui.click('#tabs .tab:nth-child(2)');
@@ -87,7 +90,8 @@ try {
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
-  await settings.waitForSelector('#sleep');
+  await settings.waitForSelector('#sleep', { state: 'attached' });
+  await reveal(settings, 'sleep');
   await settings.click('#sleep');
   check('Schalter speichert "aus"', await waitFor(() => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).tabSleep === false, 4000));
   await ui.click('#tabs .tab:nth-child(2)');

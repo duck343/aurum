@@ -2,8 +2,8 @@ import { BaseWindow, ClipboardItem, Menu, WebContentsView, app, clipboard, dialo
 import { randomUUID } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import type { BookmarkEntry, BookmarkImport, HistoryImport } from '../shared/data';
-import { releaseAgent } from './agent-pages';
+import type { BookmarkEntry, BookmarkImport, HistoryImport, HistorySite } from '../shared/data';
+import { agentDrives, releaseAgent } from './agent-pages';
 import { leanMachine } from './lean';
 import { parseNetscape, toNetscape } from './bookmarks-io';
 import { themeColors, type Look } from '../shared/look';
@@ -14,7 +14,12 @@ import { comboOf, partsOf } from '../shared/keys';
 import { PAGE_CHANNEL } from '../shared/page';
 import { CHANNEL, GROUP_COLORS, SHIELD_KEYS, type ImportKind, type DownloadAction, type ExtensionInstallAsk, type GroupColor, type ListEntry, type MediaTab, type NoticeAction, type PanelKind, type SettingsState, type ShieldKey, type ShellState, type SuggestionItem, type TabGroup, type TabInfo } from '../shared/types';
 import { DOWNLOAD_ACTIONS } from './downloads';
-import { SLEEP_CHOICES, type Hub, type HubWindow, type WindowSnapshot } from './hub';
+import type { Hub, HubWindow, WindowSnapshot } from './hub';
+import { SLEEP_CHOICES } from '../shared/types';
+import { hostMatches, hostOfSite } from '../shared/site';
+import type { SiteData } from './site-data';
+import { settingsDataAction } from './settings-data-actions';
+import { copyDiagnostics } from './diagnostics';
 import { isReaderUrl } from './reader';
 import type { SitePermissions } from './site-permissions';
 import { M, isGerman } from './i18n';
@@ -74,6 +79,8 @@ export interface DataPort {
   list(kind: 'history' | 'bookmarks', query: string): Promise<ListEntry[]>;
   remove(kind: 'history' | 'bookmarks', url: string): Promise<void>;
   clearHistory(since?: number): Promise<void>;
+  historySites(): Promise<HistorySite[]>;
+  historySiteClear(site: string): Promise<number>;
   bookmarkEntries(): Promise<BookmarkEntry[]>;
   importBookmarks(items: BookmarkImport[]): Promise<number>;
   importHistory(items: HistoryImport[]): Promise<number>;
@@ -99,6 +106,7 @@ export interface ShellOptions {
   private: boolean;
   openPrivate(settings: Record<string, unknown>, url?: string): number | null;
   sites: SitePermissions;
+  siteData: SiteData;
   onPaint(epochMs: number): void;
 }
 
@@ -271,7 +279,7 @@ export class Shell implements HubWindow {
   }
 
   openPrivateWindow(url?: string): number | null {
-    return this.options.openPrivate({ engine: this.hub.engine, theme: this.hub.theme, sleep: this.hub.sleep, sleepMinutes: this.hub.sleepMinutes, language: this.hub.language, engines: this.hub.customEngines, spelling: this.hub.spelling, dense: this.hub.dense, tabsTop: this.hub.tabsTop, downloadDir: this.hub.downloadDir, downloadAsk: this.hub.downloadAsk }, url);
+    return this.options.openPrivate({ more: { ...this.hub.more, startMode: 'newtab', startPages: [], exitKeep: [], sleepNever: [] }, engine: this.hub.engine, theme: this.hub.theme, tabSleep: this.hub.sleep, sleepMinutes: this.hub.sleepMinutes, language: this.hub.language, engines: this.hub.customEngines, spelling: this.hub.spelling, dense: this.hub.dense, tabsTop: this.hub.tabsTop, downloadDir: this.hub.downloadDir, downloadAsk: this.hub.downloadAsk }, url);
   }
 
   get isPrivate(): boolean {
@@ -400,6 +408,11 @@ export class Shell implements HubWindow {
     this.sortPinned();
     this.normalizeGroups();
     let target = wanted;
+    if (this.hub.windows.length === 1 && !this.options.startUrl && !this.options.adopt && this.hub.more.startMode === 'pages' && this.hub.more.startPages.length) {
+      const pages = this.hub.more.startPages.map((url) => this.makeTab({ url }));
+      this.tabs.push(...pages);
+      target = pages[0]!;
+    }
     if (this.options.adopt) {
       target = this.options.adopt;
       target.group = null;
@@ -435,10 +448,10 @@ export class Shell implements HubWindow {
         this.saveSoon();
       },
       onOpen: (url, disposition, opener) => {
-        this.createTab({ url, private: keep }, { activate: disposition === 'foreground', after: opener });
+        this.createTab({ url, private: keep }, { activate: disposition === 'foreground' || this.focusLinkedTab(opener), after: opener });
       },
       onOpenView: (view, url, disposition, opener) => {
-        const tab = this.createTab({ url: url && url !== 'about:blank' ? url : START_URL, private: keep }, { activate: disposition === 'foreground', after: opener, seed: view });
+        const tab = this.createTab({ url: url && url !== 'about:blank' ? url : START_URL, private: keep }, { activate: disposition === 'foreground' || this.focusLinkedTab(opener), after: opener, seed: view });
         tab.opener = opener;
       },
       onShortcut: (input) => this.shortcut(input),
@@ -452,7 +465,7 @@ export class Shell implements HubWindow {
         showPageMenu(this.win, tab, params, {
           extra: tab.contents && !privateTab ? this.hub.extensions?.menuItems(tab.contents, params) : undefined,
           openTab: (url, background) => {
-            this.createTab({ url, private: keep }, { activate: !background, after: tab });
+            this.createTab({ url, private: keep }, { activate: !background || this.hub.more.focusNewTab, after: tab });
           },
           openPrivate: privateTab || this.options.private ? undefined : (url) => {
             this.openPrivateTab(url, tab);
@@ -494,6 +507,7 @@ export class Shell implements HubWindow {
       onFocus: (tab) => {
         if (tab !== this.current && this.split?.includes(tab) && this.split.includes(this.current)) this.activate(tab);
       },
+      settings: () => this.hub.more,
       zoomFor: (url) => this.hub.zoomFor(url),
       onZoom: (url, factor) => this.hub.setZoom(url, factor),
       onPageClosed: (tab, view) => {
@@ -503,11 +517,19 @@ export class Shell implements HubWindow {
             this.win.contentView.removeChildView(view);
           } catch {}
           if (!this.tabs.includes(tab)) return;
-          if (tab === this.current && tab.opener && this.tabs.includes(tab.opener)) this.activate(tab.opener);
+          if (this.hub.more.closeTo === 'recent' && tab === this.current && tab.opener && this.tabs.includes(tab.opener)) this.activate(tab.opener);
           this.closeTab(tab);
         });
       },
     };
+  }
+
+  private focusLinkedTab(opener: Tab): boolean {
+    return this.hub.more.focusNewTab && !opener.pageUrl.startsWith('chrome-extension://') && (!opener.contents || !agentDrives(opener.contents.id));
+  }
+
+  private newEmptyTab(): void {
+    this.createTab({ url: START_URL }, { activate: true, after: this.hub.more.newTabPlace === 'next' ? this.current : undefined });
   }
 
   private createTab(init: Partial<TabSnapshot> & { url: string }, how: { activate: boolean; after?: Tab; seed?: WebContentsView }): Tab {
@@ -536,6 +558,7 @@ export class Shell implements HubWindow {
     let changed = false;
     for (const tab of this.tabs) {
       if (tab === this.current || tab === this.partner() || tab.pinned || !tab.view || now - tab.hiddenAt < after) continue;
+      if (this.hub.more.sleepNever.some((entry) => hostMatches(hostOfSite(tab.pageUrl), entry))) continue;
       if (tab.discard()) changed = true;
     }
     if (changed) this.saveSession(false);
@@ -625,7 +648,8 @@ export class Shell implements HubWindow {
       this.tabs.push(fresh);
       this.activate(fresh);
     } else if (tab === this.current) {
-      this.activate(fallback ?? this.tabs[Math.min(index, this.tabs.length - 1)]!);
+      const neighbor = this.tabs[Math.min(index, this.tabs.length - 1)]!;
+      this.activate(this.hub.more.closeTo === 'neighbor' ? neighbor : fallback ?? neighbor);
     } else if (fallback) {
       this.layout();
     }
@@ -1174,6 +1198,11 @@ export class Shell implements HubWindow {
   private settingsState(): SettingsState {
     const metrics = app.getAppMetrics();
     return {
+      more: this.hub.more,
+      restartNeeded: this.hub.language !== this.hub.languageAtStart || this.hub.more.hardware !== this.hub.hardwareAtStart,
+      leanNow: leanMachine(),
+      permissionDefaults: { ...this.options.sites.defaults },
+      spellAvailable: this.options.pageSession.availableSpellCheckerLanguages,
       engine: this.hub.engine,
       theme: this.hub.theme,
       restore: this.hub.restore,
@@ -1226,7 +1255,15 @@ export class Shell implements HubWindow {
     };
   }
 
-  private setSetting(key: unknown, value: unknown): void {
+  private async setSetting(key: unknown, value: unknown): Promise<void> {
+    if (typeof key === 'string' && key.startsWith('more.')) {
+      await this.hub.setMore({ [key.slice(5)]: value });
+      return;
+    }
+    if (typeof key === 'string' && key.startsWith('permission.')) {
+      if (this.options.sites.setDefault(key.slice(11), value)) this.hub.pushAll();
+      return;
+    }
     if (typeof key === 'string' && key.startsWith('shield.')) {
       const name = key.slice(7) as ShieldKey;
       if (!SHIELD_KEYS.includes(name) || typeof value !== 'boolean') return;
@@ -1243,6 +1280,8 @@ export class Shell implements HubWindow {
       this.hub.language = value;
     } else if (key === 'restore' && typeof value === 'boolean') {
       this.hub.restore = value;
+      if (value) this.hub.more.startMode = 'continue';
+      else if (this.hub.more.startMode !== 'pages') this.hub.more.startMode = 'newtab';
     } else if ((key === 'exitHistory' || key === 'exitSite' || key === 'exitCache') && typeof value === 'boolean') {
       this.hub.clearOnExit[key === 'exitHistory' ? 'history' : key === 'exitSite' ? 'site' : 'cache'] = value;
     } else if (key === 'danger' && typeof value === 'boolean') {
@@ -1285,6 +1324,8 @@ export class Shell implements HubWindow {
   }
 
   private async settingsAction(name: unknown, arg: unknown): Promise<boolean> {
+    const handled = await settingsDataAction(name, arg, this.hub, this.options.sites, this.options.siteData);
+    if (handled !== null) return handled;
     const text = typeof arg === 'string' ? arg : '';
     switch (name) {
       case 'password-copy':
@@ -1404,6 +1445,7 @@ export class Shell implements HubWindow {
         } catch {
           return false;
         }
+        if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return false;
         this.hub.setLook(patch);
         return true;
       }
@@ -1421,8 +1463,17 @@ export class Shell implements HubWindow {
         return this.exportPasswords();
       case 'make-default':
         return this.hub.makeDefault();
+      case 'copy-diagnostics':
+        copyDiagnostics(this.hub);
+        return true;
+      case 'settings-reset':
+        await this.hub.resetSettings();
+        for (const kind of ['camera', 'microphone', 'location', 'notifications']) this.options.sites.setDefault(kind, 'ask');
+        nativeTheme.themeSource = 'system';
+        this.hub.pushAll();
+        return true;
       case 'relaunch':
-        if (this.hub.language === this.hub.languageAtStart) return false;
+        if (!this.settingsState().restartNeeded) return false;
         app.relaunch();
         app.quit();
         return true;
@@ -1576,6 +1627,10 @@ export class Shell implements HubWindow {
     } catch {
       return false;
     }
+  }
+
+  private async suggestions(text: string): Promise<SuggestionItem[]> {
+    return (await this.options.data.suggest(text).catch(() => [])).filter((item) => item.kind === 'bookmark' ? this.hub.more.suggestBookmarks : this.hub.more.suggestHistory);
   }
 
   private fromSettings(event: IpcMainInvokeEvent): boolean {
@@ -1963,7 +2018,7 @@ export class Shell implements HubWindow {
           this.focusAddress();
           return true;
         case 't':
-          this.createTab({ url: START_URL }, { activate: true });
+          this.newEmptyTab();
           return true;
         case 'w':
           this.closeTab(tab);
@@ -2125,7 +2180,7 @@ export class Shell implements HubWindow {
       if (typeof epochMs === 'number' && Number.isFinite(epochMs)) this.options.onPaint(epochMs);
     }],
     [CHANNEL.newTab, () => {
-      this.createTab({ url: START_URL }, { activate: true });
+      this.newEmptyTab();
     }],
     [CHANNEL.closeTab, (id) => {
       const tab = this.byId(id);
@@ -2203,7 +2258,7 @@ export class Shell implements HubWindow {
     [CHANNEL.openProfile, (id) => {
       if (typeof id === 'string' && !this.options.private) this.hub.profiles.launch(id);
     }],
-    [CHANNEL.openSettings, () => this.openSettings()],
+    [CHANNEL.openSettings, (section) => this.openSettings(typeof section === 'string' && /^websites\/[a-z0-9.:[\]-]{1,253}$/.test(section) ? section : undefined)],
     [CHANNEL.welcomeDone, () => this.hub.finishWelcome()],
     [CHANNEL.passwordAnswer, (id, choice) => {
       const wc = this.current.contents;
@@ -2335,9 +2390,10 @@ export class Shell implements HubWindow {
       return this.settingsState();
     });
     this.handle(PAGE_CHANNEL.settingsSet, (event, key, value) => {
-      if (this.fromSettings(event)) this.setSetting(key, value);
+      if (this.fromSettings(event)) return this.setSetting(key, value);
     });
-    this.handle(PAGE_CHANNEL.settingsAct, async (event, name, arg) => (this.fromSettings(event) ? this.settingsAction(name, arg) : false));
+    this.handle(PAGE_CHANNEL.settingsQuery, (event, name, arg) => this.fromSettings(event) ? this.options.siteData.query(name, arg).catch(() => null) : null);
+    this.handle(PAGE_CHANNEL.settingsAct, async (event, name, arg) => (this.fromSettings(event) ? this.settingsAction(name, arg).catch(() => false) : false));
     this.handle(CHANNEL.welcomeGet, (event) => {
       if (!this.fromUi(event)) return null;
       void this.checkDefault();
@@ -2346,7 +2402,7 @@ export class Shell implements HubWindow {
     this.handle(CHANNEL.welcomeSet, (event, key, value) => {
       if (this.fromUi(event) && (key === 'theme' || key === 'engine')) this.setSetting(key, value);
     });
-    this.handle(CHANNEL.welcomeAct, async (event, name, arg) => (this.fromUi(event) && (name === 'make-default' || name === 'bookmarks-import') ? this.settingsAction(name, arg) : false));
+    this.handle(CHANNEL.welcomeAct, async (event, name, arg) => (this.fromUi(event) && (name === 'make-default' || name === 'bookmarks-import') ? this.settingsAction(name, arg).catch(() => false) : false));
     this.handle(CHANNEL.certificate, (event) => (this.fromUi(event) ? certificateOf(this.current.pageUrl) : null));
     this.handle(CHANNEL.shieldBlocked, (event) => {
       const tab = this.current;
@@ -2359,7 +2415,7 @@ export class Shell implements HubWindow {
     });
     this.handle(PAGE_CHANNEL.startSuggest, async (event, text): Promise<SuggestionItem[]> => {
       if (!this.fromStart(event) || typeof text !== 'string' || !text.trim() || text.length > 512) return [];
-      return (await this.options.data.suggest(text).catch(() => [])).slice(0, 6);
+      return (await this.suggestions(text)).slice(0, 6);
     });
     this.handle(PAGE_CHANNEL.startHide, (event, url) => {
       if (!this.fromStart(event) || typeof url !== 'string') return false;
@@ -2384,7 +2440,7 @@ export class Shell implements HubWindow {
     this.handle(CHANNEL.passwordGenerate, (event) => this.fromUi(event) && this.hub.vault.generate());
     this.handle(CHANNEL.suggest, async (event, text): Promise<SuggestionItem[]> => {
       if (!this.fromUi(event) || typeof text !== 'string' || text.length > 512) return [];
-      return this.options.data.suggest(text).catch(() => []);
+      return this.suggestions(text);
     });
     this.handle(CHANNEL.list, async (event, kind, query): Promise<ListEntry[]> => {
       if (!this.fromUi(event) || (kind !== 'history' && kind !== 'bookmarks') || typeof query !== 'string') return [];

@@ -5,6 +5,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -98,30 +99,37 @@ try {
   await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1280, 900));
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].open('app://aurum/pages/settings.html#autofill'));
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')), 10000);
-  await settings.waitForSelector('#address-add');
+  await settings.waitForSelector('#address-add', { state: 'attached' });
   check('Anfangs keine Adresse und keine Karte', (await settings.textContent('#address-list')).includes('Noch keine') && (await settings.textContent('#card-list')).includes('Noch keine'));
 
+  await reveal(settings, 'address-add');
   await settings.click('#address-add');
   check('Formular fuer Adresse oeffnet sich', await settings.isVisible('#address-form'));
+  await reveal(settings, 'address-form');
   await settings.click('#address-form button[type="submit"]');
   check('Leere Adresse wird abgelehnt', await waitFor(async () => (await settings.textContent('#address-form .form-error')).length > 5));
   await fillForm(settings, 'address-form', { name: 'Erika Maria Mustermann', company: 'Beispiel GmbH', street: 'Musterstraße 12', postal: '1010', city: 'Wien', country: 'Österreich', phone: '+43 1 2345678', email: 'erika@example.com' });
+  await reveal(settings, 'address-form');
   await settings.click('#address-form button[type="submit"]');
   check('Adresse erscheint in der Liste', await waitFor(async () => (await settings.textContent('#address-list')).includes('Erika Maria Mustermann') && (await settings.textContent('#address-list')).includes('Musterstraße 12')));
   check('Formular schliesst nach dem Speichern', !(await settings.isVisible('#address-form')));
 
+  await reveal(settings, 'card-add');
   await settings.click('#card-add');
   await fillForm(settings, 'card-form', { holder: 'Erika Mustermann', number: '4242 4242 4242 4241', month: '12', year: '2030' });
+  await reveal(settings, 'card-form');
   await settings.click('#card-form button[type="submit"]');
   check('Karte mit falscher Pruefsumme wird abgelehnt', await waitFor(async () => (await settings.textContent('#card-form .form-error')).length > 5) && (await settings.textContent('#card-list')).includes('Noch keine'));
   await fillForm(settings, 'card-form', { number: '4242 4242 4242 4242', month: '13' });
+  await reveal(settings, 'card-form');
   await settings.click('#card-form button[type="submit"]');
   await sleep(300);
   check('Ungueltiger Monat wird abgelehnt', (await settings.textContent('#card-list')).includes('Noch keine'));
   await fillForm(settings, 'card-form', { month: '12' });
+  await reveal(settings, 'card-form');
   await settings.click('#card-form button[type="submit"]');
   check('Karte erscheint nur mit den letzten vier Ziffern', await waitFor(async () => (await settings.textContent('#card-list')).includes('4242') && !(await settings.textContent('#card-list')).includes(TEST_CARD)), await settings.textContent('#card-list'));
-  await settings.evaluate(() => document.getElementById('autofill').scrollIntoView({ block: 'start' }));
+  await reveal(settings, 'autofill');
   await shot('autofill-einstellungen.png');
   await sleep(400);
   const file = stored();

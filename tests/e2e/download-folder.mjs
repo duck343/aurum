@@ -5,6 +5,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reveal } from './reveal.mjs';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -48,7 +49,8 @@ const launch = async () => {
   await ui.waitForSelector('#address');
   await app.evaluate(() => globalThis.aurumDebug.hub.windows[0].open('app://aurum/pages/settings.html'));
   const settings = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')), 10000);
-  await settings.waitForSelector('#download-dir');
+  await settings.waitForSelector('#download-dir', { state: 'attached' });
+  await reveal(settings, 'downloads');
   return { app, ui, settings };
 };
 const download = (app) => app.evaluate(({ session }, url) => session.defaultSession.downloadURL(url), site);
@@ -65,7 +67,7 @@ try {
   check('Eigener Ordner wird gespeichert', await waitFor(() => saved().downloadDir === custom, 4000));
   check('Einstellungen zeigen den eigenen Ordner', await waitFor(async () => (await settings.textContent('#download-dir-path')) === custom && (await settings.isVisible('#download-dir-reset'))));
   await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1280, 900));
-  await settings.evaluate(() => document.getElementById('download-dir').scrollIntoView({ block: 'center' }));
+  await reveal(settings, 'download-dir');
   await sleep(500);
   const image = await app.evaluate(async ({ desktopCapturer, BaseWindow }) => {
     const win = BaseWindow.getAllWindows()[0];
@@ -85,9 +87,11 @@ try {
   await sleep(400);
   check('Ungueltige Ordner werden abgelehnt', saved().downloadDir === custom, saved().downloadDir);
 
+  await reveal(settings, 'download-ask');
   await settings.click('#download-ask');
   check('Nachfragen wird gespeichert', await waitFor(() => saved().downloadAsk === true, 4000));
   check('Schalter zeigt an', (await settings.getAttribute('#download-ask', 'aria-checked')) === 'true');
+  await reveal(settings, 'download-ask');
   await settings.click('#download-ask');
   check('Nachfragen wieder aus', await waitFor(() => saved().downloadAsk === false, 4000));
 
