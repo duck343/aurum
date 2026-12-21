@@ -77,9 +77,11 @@ export interface TabHost {
   onVisit(url: string, title: string, typed: boolean): void;
   onTitle(url: string, title: string): void;
   onFind(tab: Tab, result: FindResult): void;
+  onMenuReady(wc: WebContents): void;
   onCommit(webContentsId: number, url: string): void;
   onGone(webContentsId: number): void;
   onGesture(webContentsId: number): void;
+  askExternal(tab: Tab, url: string): void;
   popupAllowed(tab: Tab, url: string): boolean;
   onPopupBlocked(tab: Tab): void;
   allow(kind: 'http' | 'block' | 'danger', url: string): void;
@@ -214,6 +216,7 @@ export class Tab {
     applyWebRtc(wc, this.host.settings());
     wc.on('dom-ready', () => {
       this.documentReady = true;
+      this.host.onMenuReady(wc);
       if (BRAVE_SEARCH_RESULTS.test(wc.getURL())) {
         void wc.insertCSS(BRAVE_SEARCH_LAYOUT).catch(() => {});
       }
@@ -318,7 +321,14 @@ export class Tab {
       const query = new URLSearchParams({ code: String(details.exitCode), reason: 'AURUM_CRASH', kind: details.reason, url });
       wc.loadURL(`${ERROR_URL}?${query.toString()}`).catch(() => {});
     });
+    const external = (url: string) => {
+      const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url)?.[1]?.toLowerCase();
+      if (!scheme || /^(https?|app|about|blob|data|javascript|file|filesystem|ftp|ws|wss|devtools|view-source|chrome.*|edge|shell|search-ms|ms-msdt|ms-appinstaller|ms-settings|vbscript|[a-z])$/.test(scheme)) return false;
+      if (url.length <= 2048 && !/[\\\x00-\x20"<>]/.test(url)) this.host.askExternal(this, url);
+      return true;
+    };
     wc.on('will-frame-navigate', (event) => {
+      if (event.isMainFrame && external(event.url)) return event.preventDefault();
       if (!event.url.startsWith('app:')) return;
       const own = wc.mainFrame;
       const by = event.initiator;
@@ -343,9 +353,10 @@ export class Tab {
       }
     });
     wc.on('will-redirect', (event) => {
-      if (event.url.startsWith('app:')) event.preventDefault();
+      if (event.url.startsWith('app:') || (event.isMainFrame && external(event.url))) event.preventDefault();
     });
     wc.setWindowOpenHandler(({ url, disposition }) => {
+      if (external(url)) return { action: 'deny' };
       if (!isOpenable(url) && url !== 'about:blank' && !(url.startsWith('chrome-extension://') && wc.getURL().startsWith('chrome-extension://'))) return { action: 'deny' };
       if (disposition !== 'background-tab' && !this.host.popupAllowed(this, url)) {
         this.popups++;

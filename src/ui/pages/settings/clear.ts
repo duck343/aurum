@@ -90,7 +90,7 @@ export function openClear(): void {
 }
 
 export function data(): void {
-  const choose = button(W.clearOpen, openClear, 'is-main');
+  const choose = button(W.clearOpen, openClear);
   choose.id = 'clear-open';
   const ranges = make('div', 'buttons');
   for (const [value, text] of [['hour', S.rangeHour], ['day', S.rangeDay], ['all', S.rangeAll]] as const) {

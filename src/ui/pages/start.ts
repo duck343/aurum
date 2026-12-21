@@ -286,6 +286,16 @@ async function refreshOptions(): Promise<void> {
 input.addEventListener('input', () => void refreshOptions());
 input.addEventListener('blur', () => setTimeout(closeOptions, 0));
 input.addEventListener('keydown', (event) => {
+  if (event.key === 'Tab' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && !event.isComposing) {
+    const item = options[chosen]?.kind === 'url' ? options[chosen] : options.find(row => row.kind === 'url');
+    if (item) {
+      event.preventDefault();
+      input.value = item.value;
+      input.setSelectionRange(item.value.length, item.value.length);
+      closeOptions();
+      return;
+    }
+  }
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     if (!options.length) return;
     event.preventDefault();

@@ -215,19 +215,21 @@ export function themeColors(look: Pick<Look, 'theme' | 'tint' | 'accent'>, dark:
   const [h, rawS] = hsl(theme.tint);
   const s = Math.min(rawS, 0.62);
   const tone = (l: number, strength = 1) => fromHsl(h, s * strength, l);
+  const accent = rgb(theme.accent);
+  const popup = (base: string) => hex(rgb(base).map((value, i) => value * 0.95 + accent[i]! * 0.05));
   const ink = luminance(theme.accent) > 0.22 ? '#0b0d11' : '#ffffff';
   if (theme.id !== 'own') {
     const ground = dark
       ? { chrome: '#0b0d11', page: '#0c0f14', raised: '#1f242e', field: '#15181e', fieldRest: '#13161b', fieldFocus: '#232833', fieldEdge: '#2f3542', popup: '#14171d', popupEdge: '#2f3542' }
       : { chrome: '#dde1e8', page: '#f1f3f7', raised: '#ffffff', field: '#ffffff', fieldRest: '#eef0f4', fieldFocus: '#ffffff', fieldEdge: '#b4bcc9', popup: '#ffffff', popupEdge: '#d3d8e1' };
-    return { ...ground, accent: theme.accent, focus: readable(theme.accent, ground.chrome, dark), ink };
+    return { ...ground, popup: popup(ground.popup), accent: theme.accent, focus: readable(theme.accent, ground.chrome, dark), ink };
   }
   if (dark) {
     const chrome = tone(0.085, 0.8);
-    return { chrome, page: tone(0.075, 0.7), raised: tone(0.2, 0.62), field: tone(0.125, 0.7), fieldRest: tone(0.115, 0.7), fieldFocus: tone(0.2, 0.55), fieldEdge: tone(0.28, 0.5), popup: tone(0.115, 0.66), popupEdge: tone(0.26, 0.5), accent: theme.accent, focus: readable(theme.accent, chrome, true), ink };
+    return { chrome, page: tone(0.075, 0.7), raised: tone(0.2, 0.62), field: tone(0.125, 0.7), fieldRest: tone(0.115, 0.7), fieldFocus: tone(0.2, 0.55), fieldEdge: tone(0.28, 0.5), popup: popup(tone(0.115, 0.66)), popupEdge: tone(0.26, 0.5), accent: theme.accent, focus: readable(theme.accent, chrome, true), ink };
   }
   const chrome = tone(0.87, 0.75);
-  return { chrome, page: tone(0.94, 0.8), raised: '#ffffff', field: '#ffffff', fieldRest: tone(0.95, 0.8), fieldFocus: '#ffffff', fieldEdge: tone(0.72, 0.5), popup: '#ffffff', popupEdge: tone(0.84, 0.5), accent: theme.accent, focus: readable(theme.accent, chrome, false), ink };
+  return { chrome, page: tone(0.94, 0.8), raised: '#ffffff', field: '#ffffff', fieldRest: tone(0.95, 0.8), fieldFocus: '#ffffff', fieldEdge: tone(0.72, 0.5), popup: popup('#ffffff'), popupEdge: tone(0.84, 0.5), accent: theme.accent, focus: readable(theme.accent, chrome, false), ink };
 }
 
 export function applyVars(style: CSSStyleDeclaration, names: Record<string, (colors: Colors) => string>, colors: Colors | null): void {

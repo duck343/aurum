@@ -40,6 +40,7 @@
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 2;
   background: #000;
   opacity: var(--dim);
 }
@@ -73,12 +74,16 @@
 
 @media (prefers-color-scheme: dark) {
   .backdrop-layer[data-kind="waves"][data-tinted] {
-    filter: blur(var(--blur)) contrast(1.32);
+    filter: blur(var(--blur)) contrast(1.1);
   }
 
-  [data-ground="black"] {
-    --glass-rgb: 34 38 46;
-    --glass: rgb(34 38 46 / 0.6);
+  .backdrop:has(> [data-kind="waves"][data-tinted])::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(#0c1119, #171c26 55%, #14171e);
+    mix-blend-mode: lighten;
   }
 }
 
@@ -163,6 +168,10 @@
   background: rgb(var(--glass-rgb) / var(--search-glass));
 }
 
+.start-form:not(.is-open) .start-input:focus-visible {
+  background: rgb(var(--glass-rgb) / var(--search-glass));
+}
+
 .start-form.is-open .start-input {
   border-radius: var(--search-radius) var(--search-radius) 0 0;
 }
@@ -233,16 +242,20 @@
   padding: 0 13px 0 11px;
   border: 0;
   border-radius: 6px;
-  background: rgb(var(--glass-rgb) / 0.5);
-  backdrop-filter: blur(20px);
+  background: none;
   color: var(--text);
   font: inherit;
   font-size: 13px;
+  transition: color 0.12s ease;
 }
 
-.customize:hover,
-.customize:focus-visible {
-  background: rgb(var(--glass-rgb) / 0.85);
+.customize:hover {
+  color: var(--focus);
+}
+
+[data-ink="light"] .customize {
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
 }
 
 .customize svg {
@@ -260,7 +273,7 @@
   box-shadow: inset 0 0 0 100vmax var(--focus-fill);
 }
 
-[data-lean] :is(.start-input, .start-suggest, .customize) {
+[data-lean] :is(.start-input, .start-suggest) {
   backdrop-filter: none;
 }
 

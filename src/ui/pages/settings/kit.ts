@@ -195,7 +195,7 @@ export function group(title: string, options: GroupOptions, ...children: HTMLEle
   const head = make('button', 'group-head');
   head.type = 'button';
   const sum = make('span', 'group-sum');
-  head.append(icon('chevron'), make('span', 'group-title', title), sum);
+  head.append(make('span', 'group-title', title), icon('chevron'), sum);
   const body = make('div', 'group-body');
   body.append(...children);
   const show = (open: boolean) => {

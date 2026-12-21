@@ -373,6 +373,29 @@ const MENU_CSS = `
 }
 `;
 
+let menuSheet: CSSStyleSheet | undefined;
+let menuColors: import('../shared/look').Colors | null = null;
+function refreshMenuSheet(): void {
+  const c = menuColors;
+  menuSheet?.replaceSync(MENU_CSS + (c ? `
+    .box {
+      background: ${c.popup};
+      border-color: ${c.popupEdge};
+    }
+    .icon { color: ${c.focus}; }
+    .rule { background: ${c.popupEdge}; }
+    .row:hover, .row.on { background: ${c.accent}24; }
+    .row:active { background: ${c.accent}38; }
+  ` : ''));
+}
+function getMenuSheet(): CSSStyleSheet {
+  if (!menuSheet) {
+    menuSheet = new CSSStyleSheet();
+    refreshMenuSheet();
+  }
+  return menuSheet;
+}
+
 function startPasswords(): void {
   interface Found {
     username: string;
@@ -466,7 +489,6 @@ function startPasswords(): void {
     active: number;
   }
   let menu: Menu | null = null;
-  let menuSheet: CSSStyleSheet | null = null;
   let asked = 0;
   let skip: HTMLInputElement | null = null;
   let placing = false;
@@ -586,10 +608,6 @@ function startPasswords(): void {
   };
   const openMenu = (field: HTMLInputElement, password: HTMLInputElement, logins: Login[]) => {
     closeMenu();
-    if (!menuSheet) {
-      menuSheet = new CSSStyleSheet();
-      menuSheet.replaceSync(MENU_CSS);
-    }
     const host = document.createElement('div');
     pin(host, 'all', 'initial');
     pin(host, 'position', 'fixed');
@@ -604,7 +622,7 @@ function startPasswords(): void {
     pin(host, 'left', '0');
     pin(host, 'top', '0');
     const shadow = host.attachShadow({ mode: 'closed' });
-    shadow.adoptedStyleSheets = [menuSheet];
+    shadow.adoptedStyleSheets = [getMenuSheet()];
     const box = part('div', 'box');
     const list = part('div', 'list');
     box.append(part('div', 'head', S.passwordSuggest), list);
@@ -806,7 +824,21 @@ if (!extensionPage) webFrame.insertCSS(SCROLLBAR_CSS, { cssOrigin: 'user' });
 
 if (process.isMainFrame && !extensionPage) {
   startPasswords();
-  startAutofill(MENU_CSS);
+  startAutofill(getMenuSheet);
+  ipcRenderer.on(PAGE_CHANNEL.menuTheme, (_event, colors) => {
+    menuColors = colors;
+    refreshMenuSheet();
+    if (location.href.startsWith('app://aurum/pages/') && !/\/(start|settings)\.html$/.test(location.pathname)) {
+      const c = menuColors;
+      const style = document.documentElement.style;
+      style.setProperty('--page', c?.page ?? '');
+      style.setProperty('--focus', c?.focus ?? '');
+      style.setProperty('--reader-link', c?.focus ?? '');
+      style.setProperty('--button', c?.accent ?? '');
+      style.setProperty('--button-text', c?.ink ?? '');
+      style.setProperty('--hover', c ? c.accent + '1c' : '');
+    }
+  });
   startBackground();
   if (location.href.startsWith('app://aurum/pages/settings.html')) exposeSettings();
   if (location.href.startsWith('app://aurum/pages/start.html')) exposeStart();

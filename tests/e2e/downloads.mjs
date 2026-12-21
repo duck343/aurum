@@ -109,7 +109,7 @@ const row = (ui, name) => ui.evaluate((n) => {
 }, name);
 const popRow = (ui, name) => ui.evaluate((n) => {
   const found = Array.from(document.querySelectorAll('#dl-pop-list .row.is-download')).find((r) => r.querySelector('.row-title')?.textContent === n);
-  return found ? { cls: found.className, meta: found.querySelector('.row-meta')?.textContent ?? '', badge: found.querySelector('.dl-badge')?.dataset.kind ?? '', badgeText: found.querySelector('.dl-badge')?.textContent ?? '', badgeSvg: !!found.querySelector('.dl-badge svg'), actions: Array.from(found.querySelectorAll('button[data-action]')).map((b) => b.dataset.action) } : null;
+  return found ? { cls: found.className, meta: found.querySelector('.row-meta')?.textContent ?? '', badge: found.querySelector('img.dl-badge')?.src ?? '', badgeWidth: found.querySelector('img.dl-badge')?.naturalWidth ?? 0, actions: Array.from(found.querySelectorAll('button[data-action]')).map((b) => b.dataset.action) } : null;
 }, name);
 const ringState = (ui) => ui.evaluate(() => {
   const b = document.querySelector('#downloads-button');
@@ -203,10 +203,10 @@ try {
   const first = await waitFor(async () => { const r = await ringState(ui); return r.visible && r.cls.includes('is-active') && r.progress !== '' ? r : null; }, 6000);
   check('Symbol in der Leiste zeigt Fortschrittsring mit Prozent', !!first && /\d+ %/.test(first.label), JSON.stringify(await ringState(ui)));
   const mini = await waitFor(async () => { const r = await popRow(ui, 'mini.pdf'); return r && /MB\/s/.test(r.meta) ? r : null; }, 6000);
-  check('Mini-Ansicht zeigt Dateityp, Tempo und Pausieren', !!mini && mini.badge === 'fileDoc' && mini.badgeSvg && mini.badgeText === '' && mini.actions.includes('pause') && mini.actions.includes('cancel'), JSON.stringify(await popRow(ui, 'mini.pdf')));
+  check('Mini-Ansicht zeigt Dateityp, Tempo und Pausieren', !!mini && mini.badge.startsWith('data:image/') && mini.badgeWidth >= 16 && mini.actions.includes('pause') && mini.actions.includes('cancel'), JSON.stringify(await popRow(ui, 'mini.pdf')));
   check('Fenster hat keine helle Umrandung', await ui.evaluate(() => ['#dl-pop', '#app-menu', '#shields-pop', '#panel', '#suggest'].every((sel) => getComputedStyle(document.querySelector(sel)).borderTopWidth === '0px')));
   const abbr = await popRow(ui, 'abbruch.bin');
-  check('Andere Dateitypen bekommen ihr eigenes Symbol', !abbr || abbr.badge === 'fileArchive', JSON.stringify(abbr));
+  check('Andere Dateitypen bekommen ihr eigenes Symbol', !abbr || (abbr.badge.startsWith('data:image/') && abbr.badge !== mini?.badge), JSON.stringify(abbr));
   await shot(app, 'downloads-mini.png');
   check('Ring waechst mit dem Download', !!(await waitFor(async () => Number((await ringState(ui)).progress) > Number(first?.progress ?? 100), 3000)), JSON.stringify(await ringState(ui)));
   check('Mini-Ansicht schliesst sich nach kurzer Zeit von selbst', await waitFor(async () => !(await ui.isVisible('#dl-pop')), 9000));

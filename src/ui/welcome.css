@@ -6,8 +6,8 @@
   --w-line: rgb(255 255 255 / 0.24);
   --w-surface: #14171d;
   --w-surface-2: #1d222b;
-  --w-gold: #f2b545;
-  --w-gold-ink: #0b0d11;
+  --w-gold: var(--progress, #f2b545);
+  --w-gold-ink: var(--accent-ink, #0b0d11);
   --w-key-edge: rgb(0 0 0 / 0.42);
   --w-key-drop: rgb(0 0 0 / 0.32);
   --w-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -32,7 +32,7 @@
     --w-line: rgb(7 9 13 / 0.26);
     --w-surface: #e9ecf1;
     --w-surface-2: #ffffff;
-    --w-gold: #e6a93b;
+    --w-gold: var(--progress, #e6a93b);
     --w-key-edge: rgb(7 9 13 / 0.16);
     --w-key-drop: rgb(16 19 26 / 0.14);
   }

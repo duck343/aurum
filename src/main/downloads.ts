@@ -2,6 +2,7 @@ import { app, shell, type DownloadItem, type Session } from 'electron';
 import { existsSync, linkSync, renameSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { DownloadAction, DownloadKeep, DownloadPhase, DownloadState } from '../shared/types';
+import { fileIcon } from './file-icons';
 import { adoptPart } from './legacy';
 import { readJson, writeJson, writeJsonNow } from './store';
 
@@ -268,6 +269,11 @@ export class Downloads {
   list(): DownloadState[] {
     this.prune();
     return this.entries.map((entry) => ({ ...entry.state, time: entry.time }));
+  }
+
+  async icon(id: number): Promise<string> {
+    const entry = this.entries.find((item) => item.state.id === id);
+    return entry ? fileIcon(entry.file, entry.state.phase === 'done') : '';
   }
 
   clearFinished(since = 0, before = Infinity): number {

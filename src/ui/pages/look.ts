@@ -68,8 +68,6 @@ function paintBackdrop(): void {
   const bg = look.background;
   const plain = bg.kind === 'waves' && look.theme === 'aurum' && bg.dim === 0 && bg.blur === 0;
   backdrop.hidden = plain;
-  if (bg.kind === 'waves' && look.theme !== 'aurum') root.dataset.ground = 'black';
-  else delete root.dataset.ground;
   main.classList.toggle('is-clear', !plain);
   root.style.setProperty('--dim', String(bg.dim / 100));
   root.style.setProperty('--blur', `${bg.blur}px`);

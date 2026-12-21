@@ -92,6 +92,16 @@ try {
   await start.click('#customize');
   await start.waitForSelector('#editor #ed-body');
   check('Bearbeiten-Modus oeffnet sich', await start.isVisible('#editor') && !(await start.isVisible('#customize')));
+  await start.mouse.move(500, 40);
+  const bare0 = () => start.evaluate(() => [...document.querySelectorAll('.block')].map((b) => getComputedStyle(b)).every((s) => s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.boxShadow === 'none'));
+  check('Nicht gewaehlte Objekte haben keinen Hintergrund', await bare0());
+  await start.click('#ed-tab-logo');
+  await start.mouse.move(500, 40);
+  check('Gewaehltes Objekt ist markiert', !(await bare0()));
+  await start.mouse.click(60, 40);
+  check('Klick ins Leere waehlt wieder ab', await bare0() && (await start.getAttribute('#ed-tab-background', 'aria-selected')) === 'true');
+  const dock = await start.evaluate(() => ({ bar: document.querySelector('.ed-bar').getBoundingClientRect().toJSON(), bg: getComputedStyle(document.getElementById('editor')).backgroundColor, mid: document.getElementById('start-form').getBoundingClientRect().toJSON(), w: innerWidth, h: innerHeight }));
+  check('Leiste liegt unten, die Seite bleibt mittig', dock.bar.bottom <= dock.h && dock.bar.top > dock.h - 80 && Math.abs(dock.mid.left + dock.mid.width / 2 - dock.w / 2) < 10 && dock.bg === 'rgba(0, 0, 0, 0)', JSON.stringify(dock));
   await start.click('#ed-bg-color');
   await waitFor(async () => (await lookOf(app)).background.kind === 'color');
   check('Hintergrund als Farbverlauf', (await start.evaluate(() => document.querySelector('.backdrop-layer').style.backgroundImage)).includes('linear-gradient'));
@@ -174,6 +184,19 @@ try {
   await waitFor(async () => (await lookOf(app)).search.x === 0);
   check('Zurueck auf den Platz', await start.evaluate(() => document.getElementById('start-form').style.transform === ''));
 
+  await start.click('#ed-shape-round');
+  await waitFor(async () => (await lookOf(app)).search.shape === 'round');
+  await start.click('#ed-reset-one');
+  check('Nur die Suche zuruecksetzen, der Rest bleibt', await waitFor(async () => { const l = await lookOf(app); return l.search.shape === 'square' && l.search.width === 620 && l.search.text === '' && l.logo.kind === 'clock' && l.logo.size === 120 && l.background.dim === 35; }), JSON.stringify(await lookOf(app)));
+  check('Danach gibt es dort nichts mehr zurueckzusetzen', await start.isDisabled('#ed-reset-one'));
+  await start.click('#ed-tab-background');
+  await start.click('#ed-reset-one');
+  check('Hintergrund einzeln zuruecksetzen', await waitFor(async () => { const l = await lookOf(app); return l.background.kind === 'waves' && l.background.dim === 0 && l.background.file && l.logo.kind === 'clock'; }));
+  await start.click('#ed-bg-file');
+  check('Eigenes Bild ist danach noch da', await waitFor(async () => (await lookOf(app)).background.kind === 'file'));
+  await start.click('#ed-tab-search');
+  await start.click('#ed-shape-pill');
+  await waitFor(async () => (await lookOf(app)).search.shape === 'pill');
   await start.click('#ed-tab-theme');
   await start.click('#ed-theme-ocean');
   await waitFor(async () => (await lookOf(app)).theme === 'ocean');
@@ -210,11 +233,24 @@ try {
   check('Kontrast aller Farbthemen geprueft', true);
   await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark'; });
   const size = (await lookOf(app)).logo.size;
+  const ground = () => app.evaluate(async () => {
+    const image = await globalThis.aurumDebug.hub.windows[0].captureTab(globalThis.aurumDebug.hub.windows[0].currentTab());
+    const { width, height } = image.getSize();
+    const data = image.toBitmap();
+    return [0.1, 0.3, 0.45].flatMap((y) => { const at = (Math.floor(height * y) * width + Math.floor(width * 0.08)) * 4; return [...data.subarray(at, at + 3)]; });
+  });
+  await app.evaluate(() => globalThis.aurumDebug.hub.setLook({ theme: 'aurum', background: { kind: 'waves', dim: 0 } }));
+  await sleep(600);
+  const gold = await ground();
+  const dark = [];
   for (const theme of ['midnight', 'ocean', 'forest', 'ember', 'rose', 'violet', 'graphite']) {
     await app.evaluate((_e, t) => globalThis.aurumDebug.hub.setLook({ theme: t, background: { kind: 'waves', dim: 0 }, logo: { kind: 'aurum', size: 72 } }), theme);
     await sleep(600);
     await shot(app, `thema-${theme}.png`);
+    const now = await ground();
+    if (now.some((v, i) => Math.abs(v - gold[i]) > 9)) dark.push(`${theme} ${now}`);
   }
+  check('Alle Farbthemen haben denselben Grund wie Aurum', dark.length === 0, `${gold} / ${dark.join(' / ')}`);
   const painted = await start.evaluate(() => {
     const image = document.getElementById('start-logo');
     const canvas = document.createElement('canvas');

@@ -27,5 +27,6 @@ export const PAGE_CHANNEL = {
   lookSet: 'look:set',
   lookFile: 'look:file',
   lookReset: 'look:reset',
+  menuTheme: 'look:menu',
   lookChanged: 'look:changed',
 } as const;

@@ -149,6 +149,11 @@ export function appearance(): void {
     own.hidden = next.look.theme !== 'own';
     applyVars(document.documentElement.style, {
       '--bg': (c) => c.page,
+      '--sheet': (c) => c.popup,
+      '--edge': (c) => c.popupEdge,
+      '--hover': (c) => c.accent + '1c',
+      '--press': (c) => c.accent + '32',
+      '--focus-fill': (c) => c.accent + '38',
       '--accent': (c) => c.accent,
       '--accent-soft': (c) => `${c.accent}28`,
       '--accent-ink': (c) => c.ink,

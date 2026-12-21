@@ -235,6 +235,7 @@ export interface ShellState {
   private: boolean;
   extensions: ExtensionItem[] | null;
   extensionTab: number;
+  prompt: { id: string; title: string; detail: string; action: string } | null;
   extensionAsk: ExtensionInstallAsk | null;
   permission: PermissionAsk | null;
   sitePermissions: SitePermission[];
@@ -527,6 +528,7 @@ export interface AurumApi {
   openUrl(url: string, newTab: boolean): void;
   openPinned(url: string): void;
   downloadAction(id: number, action: DownloadAction): void;
+  downloadIcon(id: number): Promise<string>;
   downloadsSeen(): void;
   copyText(text: string): void;
   tabInfo(id: number): Promise<TabInfo | null>;
@@ -538,6 +540,7 @@ export interface AurumApi {
   extensionActivate(id: string, tabId: number, anchor: { x: number; y: number; width: number; height: number }): void;
   extensionMenu(id: string): void;
   extensionPin(id: string, on: boolean): void;
+  promptAnswer(id: string, allow: boolean): void;
   extensionAnswer(id: string, allow: boolean): void;
   extensionsManage(): void;
   extensionStore(): void;
@@ -608,6 +611,7 @@ export const CHANNEL = {
   openUrl: 'ui:open-url',
   openPinned: 'ui:open-pinned',
   downloadAction: 'ui:download-action',
+  downloadIcon: 'ui:download-icon',
   downloadsSeen: 'ui:downloads-seen',
   copyText: 'ui:copy-text',
   tabInfo: 'ui:tab-info',
@@ -617,6 +621,7 @@ export const CHANNEL = {
   splitRatio: 'ui:split-ratio',
   extensionMenu: 'ui:extension-menu',
   extensionPin: 'ui:extension-pin',
+  promptAnswer: 'ui:prompt-answer',
   extensionAnswer: 'ui:extension-answer',
   extensionsManage: 'ui:extensions-manage',
   extensionStore: 'ui:extension-store',

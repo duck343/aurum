@@ -33,6 +33,7 @@ let timer = 0;
 let refreshers: Array<() => void> = [];
 let body: HTMLElement | null = null;
 let note: HTMLElement | null = null;
+let resetOne: HTMLButtonElement | null = null;
 let busy = false;
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
@@ -60,6 +61,22 @@ async function flush(): Promise<void> {
 
 function refresh(): void {
   for (const run of refreshers) run();
+  if (resetOne) {
+    resetOne.textContent = T.resetOne(T.sections[section]);
+    resetOne.disabled = untouched();
+  }
+}
+
+function defaults(): Patch {
+  if (section === 'theme') return { theme: LOOK_DEFAULT.theme, tint: LOOK_DEFAULT.tint, accent: LOOK_DEFAULT.accent };
+  const { file: _file, ...rest } = LOOK_DEFAULT[section] as Look[typeof section] & { file?: unknown };
+  return { [section]: rest };
+}
+
+function untouched(): boolean {
+  if (section === 'theme') return currentLook().theme === LOOK_DEFAULT.theme;
+  const now = currentLook()[section] as Record<string, unknown>;
+  return Object.entries(defaults()[section] as Record<string, unknown>).every(([key, value]) => now[key] === value);
 }
 
 function save(patch: Patch): void {
@@ -76,7 +93,7 @@ function save(patch: Patch): void {
 
 function say(text: string, bad = false): void {
   if (!note) return;
-  note.textContent = text;
+  note.textContent = text || (section === 'theme' ? T.themeHint : section === 'background' ? T.dropHint : T.dragHint);
   note.classList.toggle('is-bad', bad);
 }
 
@@ -120,6 +137,7 @@ function range(id: string, label: string, low: number, high: number, unit: strin
   slider.addEventListener('input', () => save(write(Number(slider.value))));
   live(() => {
     slider.value = String(read());
+    slider.style.setProperty('--at', String((read() - low) / (high - low)));
     value.textContent = `${Math.round(read())}${unit}`;
   });
   row.append(make('span', 'ed-label', label), value, slider);
@@ -177,10 +195,10 @@ function toggle(id: string, label: string, read: () => boolean, write: (value: b
 }
 
 function drop(slot: LookSlot): HTMLElement {
-  const zone = button('ed-drop', '', () => void take(slot));
-  zone.id = `ed-drop-${slot}`;
-  zone.append(make('strong', '', currentLook()[slot].file?.name ?? T.pick), make('span', '', T.dropHint));
-  return zone;
+  const pick = button('ed-link ed-pick', currentLook()[slot].file?.name ?? T.pick, () => void take(slot));
+  pick.id = `ed-drop-${slot}`;
+  pick.title = T.pick;
+  return field(T.file, pick);
 }
 
 function place(name: BlockName): HTMLElement {
@@ -188,8 +206,8 @@ function place(name: BlockName): HTMLElement {
   live(() => {
     reset.disabled = currentLook()[name].x === 0 && currentLook()[name].y === 0;
   });
-  const box = make('div', 'ed-place');
-  box.append(make('p', 'ed-hint', T.dragHint), reset);
+  const box = field(T.position, reset);
+  box.classList.add('ed-place');
   return box;
 }
 
@@ -268,7 +286,6 @@ const parts: Record<Section, () => HTMLElement[]> = {
     }
     const rows: HTMLElement[] = [list];
     if (currentLook().theme === 'own') rows.push(color('ed-tint', T.tint, () => currentLook().tint, (tint) => ({ tint })), color('ed-accent', T.accent, () => currentLook().accent, (accent) => ({ accent })));
-    rows.push(make('p', 'ed-hint', T.themeHint));
     return rows;
   },
 };
@@ -276,6 +293,7 @@ const parts: Record<Section, () => HTMLElement[]> = {
 function choose(next: Section, focus = false): void {
   section = next;
   render();
+  say('');
   if (focus) document.getElementById(`ed-tab-${next}`)?.focus();
 }
 
@@ -291,14 +309,13 @@ function render(): void {
   for (const [name, element] of Object.entries(blocks)) element.classList.toggle('is-picked', name === section);
   body.setAttribute('aria-labelledby', `ed-tab-${section}`);
   body.replaceChildren(...parts[section]());
+  refresh();
   if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
 }
 
 function build(): void {
-  const head = make('div', 'ed-head');
   const done = button('ed-done', T.done, () => void close());
   done.id = 'ed-done';
-  head.append(make('h2', 'ed-title', T.title), done);
   const tabs = make('div', 'ed-tabs');
   tabs.setAttribute('role', 'tablist');
   for (const name of SECTIONS) {
@@ -319,7 +336,14 @@ function build(): void {
   body.setAttribute('role', 'tabpanel');
   note = make('p', 'ed-note');
   note.setAttribute('role', 'status');
-  const foot = make('div', 'ed-foot');
+  const resets = make('div', 'ed-resets');
+  resetOne = button('ed-link', '', () => {
+    const tiles = section === 'tiles';
+    save(defaults());
+    render();
+    if (tiles) void flush();
+  });
+  resetOne.id = 'ed-reset-one';
   let armed = 0;
   const reset = button('ed-link', T.reset, () => {
     if (!armed) {
@@ -341,8 +365,10 @@ function build(): void {
     void api?.lookReset().then(reloadTiles, () => {});
   });
   reset.id = 'ed-reset';
-  foot.append(reset);
-  panel.replaceChildren(head, tabs, body, note, foot);
+  resets.append(reset, resetOne);
+  const bar = make('div', 'ed-bar');
+  bar.append(resets, tabs, done);
+  panel.replaceChildren(note, body, bar);
 }
 
 function open(): void {
@@ -354,6 +380,7 @@ function open(): void {
   blocks.tiles.hidden = false;
   build();
   render();
+  say('');
   placeBlocks();
   panel.tabIndex = -1;
   panel.focus({ preventScroll: true });
@@ -417,7 +444,9 @@ function startEditor(bridge: LookApi | null, tiles: () => void): void {
   onMediaFailed(() => say(T.badVideo, true));
   for (const [key, element] of Object.entries(blocks) as Array<[BlockName, HTMLElement]>) makeDraggable(key, element);
   document.addEventListener('click', (event) => {
-    if (editing && (event.target as Element).closest('.start')) event.preventDefault();
+    if (!editing || !(event.target as Element).closest('.start')) return;
+    event.preventDefault();
+    if (section in blocks && !(event.target as Element).closest('.block')) choose('background');
   }, true);
   document.addEventListener('keydown', (event) => {
     if (!editing) return;

@@ -95,7 +95,7 @@ const ICONS: Record<Group, string> = {
   card: 'M2.75 3.5h10.5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H2.75a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM1.75 6.5h12.5M4.25 10h2.5',
 };
 
-export function startAutofill(css: string): void {
+export function startAutofill(getSheet: () => CSSStyleSheet): void {
   interface Menu {
     host: HTMLElement;
     field: HTMLInputElement;
@@ -105,7 +105,6 @@ export function startAutofill(css: string): void {
     active: number;
   }
   let menu: Menu | null = null;
-  let sheet: CSSStyleSheet | null = null;
   let asked = 0;
   let skip: Field | null = null;
   let placing = false;
@@ -288,14 +287,10 @@ export function startAutofill(css: string): void {
   };
   const openMenu = (field: HTMLInputElement, group: Group, only: Only, items: Suggestion[]) => {
     closeMenu();
-    if (!sheet) {
-      sheet = new CSSStyleSheet();
-      sheet.replaceSync(css);
-    }
     const host = document.createElement('div');
     for (const [name, value] of [['all', 'initial'], ['position', 'fixed'], ['inset', 'auto'], ['z-index', '2147483647'], ['display', 'block'], ['margin', '0'], ['padding', '0'], ['border', '0'], ['background', 'transparent'], ['overflow', 'visible'], ['left', '0'], ['top', '0']] as const) pin(host, name, value);
     const shadow = host.attachShadow({ mode: 'closed' });
-    shadow.adoptedStyleSheets = [sheet];
+    shadow.adoptedStyleSheets = [getSheet()];
     const box = part('div', 'box');
     const list = part('div', 'list');
     const rows = items.map((item) => {

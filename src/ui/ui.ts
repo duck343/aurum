@@ -52,15 +52,6 @@ const ICONS = {
   print: '<path d="M4.5 6V2.5h7V6"/><rect x="2.5" y="6" width="11" height="5" rx="1"/><path d="M4.5 9.5h7v4h-7z"/>',
   save: '<path d="M3 2.5h8l2 2v9H3z"/><path d="M5.5 2.5v3h5v-3M5.5 13.5v-4h5v4"/>',
   code: '<path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/>',
-  file: '<path d="M4 1.75h5l3.25 3.25v9.25H4z"/><path d="M9 1.75V5h3.25"/>',
-  fileDoc: '<path d="M4 1.75h5l3.25 3.25v9.25H4z"/><path d="M9 1.75V5h3.25M6.25 8.25h3.5M6.25 10.5h3.5"/>',
-  fileImage: '<rect x="2.25" y="2.75" width="11.5" height="10.5" rx="1.75"/><circle cx="5.75" cy="6.25" r="1.1"/><path d="m2.75 11.75 3.5-3.25 2.5 2.25 1.75-1.5 2.75 2.5"/>',
-  fileVideo: '<rect x="1.75" y="3.75" width="9" height="8.5" rx="1.5"/><path d="m10.75 7 3.5-2v6l-3.5-2"/>',
-  fileAudio: '<path d="M6.25 11.75V3.5l6.5-1.25v8.25"/><circle cx="4.5" cy="11.75" r="1.75"/><circle cx="11" cy="10.5" r="1.75"/>',
-  fileArchive: '<rect x="2.5" y="2.25" width="11" height="11.5" rx="1.5"/><path d="M8 2.25v1.5M8 5.25v1.5M8 8.25v1.5"/><rect x="6.75" y="9.75" width="2.5" height="2" rx=".5"/>',
-  fileApp: '<rect x="2.25" y="2.25" width="11.5" height="11.5" rx="2"/><path d="M2.25 5.5h11.5M4.5 3.9h.01M6.25 3.9h.01"/>',
-  fileCode: '<path d="M4 1.75h5l3.25 3.25v9.25H4z"/><path d="M9 1.75V5h3.25M7 8 5.75 9.5 7 11M9 8l1.25 1.5L9 11"/>',
-  fileSheet: '<path d="M4 1.75h5l3.25 3.25v9.25H4z"/><path d="M9 1.75V5h3.25M5.75 8h4.5v4h-4.5zM8 8v4M5.75 10h4.5"/>',
   book: '<path d="M2.25 3.4c2-.55 3.95-.3 5.75.9 1.8-1.2 3.75-1.45 5.75-.9v9.1c-2-.55-3.95-.3-5.75.9-1.8-1.2-3.75-1.45-5.75-.9z"/><path d="M8 4.3v9.1"/>',
   window: '<rect x="2" y="3" width="12" height="10" rx="1.75"/><path d="M2 6.25h12"/>',
   split: '<rect x="2" y="3" width="12" height="10" rx="1.75"/><path d="M8 3v10"/>',
@@ -513,6 +504,9 @@ function paintTheme(next: ShellState): void {
     '--field-focus': (c) => c.fieldFocus,
     '--field-edge': (c) => c.fieldEdge,
     '--popup': (c) => c.popup,
+    '--hover': (c) => c.accent + '1c',
+    '--press': (c) => c.accent + '32',
+    '--focus-fill': (c) => c.accent + '38',
     '--popup-edge': (c) => c.popupEdge,
     '--focus': (c) => c.focus,
     '--focus-ring': (c) => `${c.focus}38`,
@@ -1117,6 +1111,53 @@ function openExtensions(): void {
   extList.querySelector<HTMLElement>('.ext-main')?.focus();
 }
 
+const promptBox = make('dialog', 'aurum-prompt');
+const promptTitle = make('h2', 'prompt-title');
+const promptDetail = make('p', 'prompt-detail');
+const promptActions = make('div', 'pw-actions');
+const promptCancel = make('button', 'prompt-cancel');
+const promptAccept = make('button', 'pw-primary');
+promptTitle.id = 'prompt-title';
+promptDetail.id = 'prompt-detail';
+promptBox.setAttribute('aria-labelledby', promptTitle.id);
+promptBox.setAttribute('aria-describedby', promptDetail.id);
+promptActions.append(promptCancel, promptAccept);
+promptBox.append(promptTitle, promptDetail, promptActions);
+document.body.append(promptBox);
+let promptId = '';
+
+function renderPrompt(next: ShellState): void {
+  const data = next.prompt;
+  if (!data) {
+    if (promptBox.open) {
+      promptBox.close();
+      promptId = '';
+      syncOverlay();
+      aurum.focusPage();
+    }
+    return;
+  }
+  if (promptId === data.id) return;
+  promptId = data.id;
+  promptTitle.textContent = data.title;
+  promptDetail.textContent = data.detail;
+  promptDetail.hidden = !data.detail;
+  promptCancel.textContent = data.action ? S.extCancel : 'OK';
+  promptAccept.hidden = !data.action;
+  promptAccept.textContent = data.action;
+  promptBox.showModal();
+  syncOverlay();
+  promptCancel.focus();
+}
+
+promptCancel.onclick = () => aurum.promptAnswer(promptId, false);
+promptAccept.onclick = () => aurum.promptAnswer(promptId, true);
+promptBox.oncancel = (event) => {
+  event.preventDefault();
+  aurum.promptAnswer(promptId, false);
+};
+promptBox.addEventListener('keydown', event => event.stopPropagation());
+
 function renderExtensionAsk(next: ShellState): void {
   const ask = next.extensionAsk;
   if (!ask) {
@@ -1198,7 +1239,7 @@ window.addEventListener('aurum-welcome-closed', () => {
 
 function syncOverlay(): void {
   const popup = !appMenu.hidden || !suggestBox.hidden || (panel !== null && !DOCKED.has(panel)) || !shieldsPop.hidden || !pwPop.hidden || !permPop.hidden || !palette.hidden || !dlPop.hidden || !mediaPop.hidden || !extPop.hidden || !extAsk.hidden;
-  const need = popup || !findForm.hidden || !switcherBox.hidden || peeking || welcomeOpen || splitDragging;
+  const need = promptBox.open || popup || !findForm.hidden || !switcherBox.hidden || peeking || welcomeOpen || splitDragging;
   scrim.hidden = !popup;
   if (need === overlayOn) return;
   overlayOn = need;
@@ -1852,6 +1893,7 @@ function renderProgress(loading: boolean, wasLoading: boolean, sameTab: boolean)
 function render(next: ShellState): void {
   renderPermission(next);
   renderExtensionAsk(next);
+  renderPrompt(next);
   privateBadge.hidden = !next.private && !next.active.private;
   privateBadge.title = next.private ? S.privateHint : S.privateTabHint;
   body.classList.toggle('is-private', next.private);
@@ -2436,7 +2478,8 @@ function downloadStatus(item: DownloadState): string {
 
 interface DownloadNode {
   row: HTMLElement;
-  badge: HTMLSpanElement | null;
+  badge: HTMLImageElement;
+  badgeKey: string;
   title: HTMLElement;
   meta: HTMLElement;
   bar: HTMLElement;
@@ -2447,23 +2490,6 @@ interface DownloadNode {
 
 const panelDownloadNodes = new Map<number, DownloadNode>();
 const popDownloadNodes = new Map<number, DownloadNode>();
-
-const FILE_KINDS: [IconName, string[]][] = [
-  ['fileDoc', ['pdf', 'doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'epub', 'ppt', 'pptx', 'odp']],
-  ['fileSheet', ['xls', 'xlsx', 'ods', 'csv', 'tsv']],
-  ['fileImage', ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'bmp', 'ico', 'heic', 'tif', 'tiff', 'psd']],
-  ['fileVideo', ['mp4', 'mkv', 'mov', 'webm', 'avi', 'm4v', 'wmv']],
-  ['fileAudio', ['mp3', 'wav', 'flac', 'ogg', 'm4a', 'aac', 'opus']],
-  ['fileArchive', ['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz', 'iso', 'bin', 'img', 'dmg']],
-  ['fileApp', ['exe', 'msi', 'msix', 'appx', 'apk', 'bat', 'cmd', 'ps1']],
-  ['fileCode', ['js', 'ts', 'json', 'html', 'css', 'py', 'java', 'c', 'cpp', 'cs', 'rs', 'go', 'xml', 'yml', 'yaml', 'sql', 'sh']],
-];
-
-function fileKind(name: string): IconName {
-  const dot = name.lastIndexOf('.');
-  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
-  return FILE_KINDS.find(([, list]) => list.includes(ext))?.[0] ?? 'file';
-}
 
 function downloadActions(item: DownloadState, compact: boolean): [IconName, string, DownloadAction][] {
   const live = isLive(item);
@@ -2491,10 +2517,10 @@ function downloadNode(id: number, compact: boolean): DownloadNode {
   bar.append(fill);
   text.append(title, meta, bar);
   const actions = make('span', 'row-actions');
-  let badge: HTMLSpanElement | null = null;
+  const badge = make('img', 'dl-badge');
+  badge.alt = '';
+  badge.draggable = false;
   if (compact) {
-    badge = make('span', 'dl-badge');
-    row.append(badge);
     row.tabIndex = 0;
     const openFile = () => {
       const item = state?.downloads.find((entry) => entry.id === id);
@@ -2509,8 +2535,8 @@ function downloadNode(id: number, compact: boolean): DownloadNode {
       if (event.key === 'Enter' && event.target === row) openFile();
     });
   }
-  row.append(text, actions);
-  return { row, badge, title, meta, bar, fill, actions, key: '' };
+  row.append(badge, text, actions);
+  return { row, badge, badgeKey: '', title, meta, bar, fill, actions, key: '' };
 }
 
 function updateDownloadNode(node: DownloadNode, item: DownloadState, compact: boolean): void {
@@ -2519,11 +2545,13 @@ function updateDownloadNode(node: DownloadNode, item: DownloadState, compact: bo
   if (node.title.textContent !== item.name) {
     node.title.textContent = item.name;
     node.title.title = item.name;
-    if (node.badge) {
-      const kind = fileKind(item.name);
-      node.badge.dataset.kind = kind;
-      node.badge.replaceChildren(icon(kind));
-    }
+  }
+  const badgeKey = `${item.name}/${item.phase === 'done'}`;
+  if (node.badgeKey !== badgeKey) {
+    node.badgeKey = badgeKey;
+    void aurum.downloadIcon(item.id).then((src) => {
+      if (src && node.badgeKey === badgeKey) node.badge.src = src;
+    }, () => {});
   }
   const status = downloadStatus(item);
   if (node.meta.textContent !== status) node.meta.textContent = status;
@@ -2982,6 +3010,19 @@ input.addEventListener('input', (event) => {
   void requestSuggest();
 });
 input.addEventListener('keydown', (event) => {
+  if (event.key === 'Tab' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && !event.isComposing) {
+    const inline = input.selectionStart === typedText.length && input.selectionEnd === input.value.length &&
+      input.value.length > typedText.length && input.value.startsWith(typedText);
+    const item = selected > 0 ? suggestions[selected] : suggestions.find(row => row.kind === 'history' || row.kind === 'bookmark');
+    const value = inline ? input.value : item && (item.kind === 'history' || item.kind === 'bookmark') ? item.url : '';
+    if (suggestions.length && value) {
+      event.preventDefault();
+      input.value = typedText = value;
+      input.setSelectionRange(value.length, value.length);
+      closeSuggest();
+      return;
+    }
+  }
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     if (!suggestions.length) return;
     event.preventDefault();

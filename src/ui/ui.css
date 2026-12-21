@@ -1749,6 +1749,51 @@ svg {
   padding: 14px;
 }
 
+.aurum-prompt {
+  box-sizing: border-box;
+  width: min(390px, calc(100vw - 32px));
+  margin: auto;
+  padding: 22px;
+  color: var(--text);
+  background: var(--popup);
+  border: 1px solid color-mix(in srgb, var(--progress) 24%, var(--popup-edge));
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+  -webkit-app-region: no-drag;
+}
+.aurum-prompt::backdrop {
+  background: rgb(5 8 14 / 0.35);
+}
+.prompt-title {
+  margin: 0;
+  font: 650 18px/1.35 system-ui;
+}
+.prompt-detail {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.aurum-prompt .pw-actions {
+  margin: 22px 0 0;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.aurum-prompt button {
+  flex: none;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 18px;
+}
+.prompt-cancel {
+  border: 0;
+  background: var(--hover);
+  color: var(--text);
+}
+.prompt-cancel:hover { background: var(--press); }
+.aurum-prompt button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
 .pw-head {
   display: flex;
   align-items: center;
@@ -2372,24 +2417,18 @@ svg {
 }
 
 .dl-badge {
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--hover);
-  color: var(--muted);
+  object-fit: contain;
 }
 
-.dl-badge svg {
-  width: 18px;
-  height: 18px;
+.dl-badge:not([src]) {
+  visibility: hidden;
 }
 
-.row.is-compact.is-done:not(.is-missing) .dl-badge {
-  background: color-mix(in srgb, var(--progress) 18%, transparent);
-  color: var(--text);
+.is-missing .dl-badge {
+  opacity: 0.45;
 }
 
 .dl-pop-all {

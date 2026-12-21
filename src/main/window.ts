@@ -159,6 +159,47 @@ export class Shell implements HubWindow {
   private readonly groups: TabGroup[] = [];
   private readonly bookmarked = new Map<string, boolean>();
   private current!: Tab;
+  private pendingPrompt: { data: NonNullable<ShellState['prompt']>; tab: Tab; resolve: (yes: boolean) => void } | null = null;
+
+  private ask(title: string, detail: string, action = ''): Promise<boolean> {
+    if (this.pendingPrompt || this.closing || this.win.isDestroyed()) return Promise.resolve(false);
+    return new Promise(resolve => {
+      this.pendingPrompt = { data: { id: randomUUID(), title, detail, action }, tab: this.current, resolve };
+      this.focusUi();
+      this.push();
+    });
+  }
+
+  private finishPrompt(yes = false): void {
+    const pending = this.pendingPrompt;
+    if (!pending) return;
+    this.pendingPrompt = null;
+    pending.resolve(yes && pending.tab === this.current && !!pending.data.action);
+    this.push();
+  }
+
+  private async askExternal(tab: Tab, url: string): Promise<void> {
+    const source = tab.contents?.getURL();
+    if (this.pendingPrompt || tab !== this.current || !source || !/^https?:\/\//i.test(source)) return;
+    const protocol = url.slice(0, url.indexOf(':') + 1).toLowerCase();
+    const name = app.getApplicationNameForProtocol(protocol);
+    const de = isGerman();
+    const origin = new URL(source).origin;
+    if (!name) {
+      await this.ask(de ? 'Keine passende App gefunden' : 'No matching app found', origin + ' → ' + protocol);
+      return;
+    }
+    const yes = await this.ask(de ? name + ' öffnen?' : 'Open ' + name + '?',
+      origin + (de ? ' möchte einen Link an diese App übergeben (' : ' wants to send a link to this app (') + protocol + ').',
+      de ? 'App öffnen' : 'Open app');
+    if (!yes || this.win.isDestroyed() || tab !== this.current || tab.contents?.getURL() !== source ||
+        app.getApplicationNameForProtocol(protocol) !== name) return;
+    try {
+      await shell.openExternal(url);
+    } catch {
+      await this.ask(de ? 'App konnte nicht geöffnet werden' : 'Could not open app', origin + ' → ' + protocol);
+    }
+  }
   private collapsed = false;
   private overlay = false;
   private chromeHidden = false;
@@ -251,6 +292,7 @@ export class Shell implements HubWindow {
       writeJson(BOUNDS_FILE, { ...normal, maximized: this.win.isMaximized() });
     });
     this.win.on('closed', () => {
+      this.finishPrompt();
       this.extensionAsk?.resolve(false);
       this.extensionAsk = null;
       nativeTheme.off('updated', this.applyTheme);
@@ -486,13 +528,18 @@ export class Shell implements HubWindow {
       onFind: (tab, result) => {
         if (tab === this.current && this.uiReady) this.ui.webContents.send(CHANNEL.findResult, result);
       },
-      onCommit: (id, url) => dispatcher.setTop(id, url),
+      onCommit: (id, url) => {
+        if (this.pendingPrompt?.tab.contents?.id === id) this.finishPrompt();
+        dispatcher.setTop(id, url);
+      },
+      onMenuReady: (wc) => this.sendMenuTheme(wc),
       onGone: (id) => {
         dispatcher.forget(id);
         this.hub.vault.forget(id);
         this.options.sites.forget(id);
       },
       onGesture: (id) => dispatcher.noteGesture(id),
+      askExternal: (tab, url) => { void this.askExternal(tab, url); },
       popupAllowed: (tab, url) => {
         const id = tab.contents?.id;
         return id === undefined || dispatcher.popupAllowed(id, url, tab.pageUrl);
@@ -842,7 +889,12 @@ export class Shell implements HubWindow {
     this.push();
   }
 
+  private sendMenuTheme(wc: WebContents): void {
+    if (!wc.isDestroyed()) wc.send(PAGE_CHANNEL.menuTheme, themeColors(this.hub.look, nativeTheme.shouldUseDarkColors));
+  }
+
   private readonly applyTheme = (): void => {
+    for (const tab of this.tabs) if (tab.contents && tab.isDocumentReady) this.sendMenuTheme(tab.contents);
     const colors = palette(this.hub.look);
     this.win.setBackgroundColor(colors.chrome);
     this.win.setTitleBarOverlay({ color: colors.chrome, symbolColor: colors.symbol, height: this.hub.tabsTop ? TAB_STRIP : TOOLBAR_HEIGHT });
@@ -1005,11 +1057,13 @@ export class Shell implements HubWindow {
   }
 
   private state(): ShellState {
+    if (this.pendingPrompt && this.pendingPrompt.tab !== this.current) this.finishPrompt();
     const tab = this.current;
     return {
       private: this.options.private,
       extensions: this.hub.extensions?.list() ?? null,
       extensionTab: tab.isPrivate ? -1 : tab.contents?.id ?? -1,
+      prompt: this.pendingPrompt?.data ?? null,
       extensionAsk: this.extensionAsk?.ask ?? null,
       permission: this.options.sites.askFor(tab.contents?.id),
       sitePermissions: this.options.sites.forSite(tab.pageUrl),
@@ -1509,8 +1563,7 @@ export class Shell implements HubWindow {
     const extensions = this.hub.extensions;
     const item = extensions?.list().find((entry) => entry.id === id);
     if (!extensions || !item) return false;
-    const choice = await dialog.showMessageBox(this.win, { type: 'question', buttons: [M().extensionRemove, M().cancel], defaultId: 1, cancelId: 1, noLink: true, title: item.name, message: M().extensionRemoveAsk(item.name) });
-    if (choice.response !== 0) return false;
+    if (!await this.ask(M().extensionRemoveAsk(item.name), '', M().extensionRemove)) return false;
     return extensions.remove(id);
   }
 
@@ -2352,6 +2405,9 @@ export class Shell implements HubWindow {
     [CHANNEL.extensionPin, (id, on) => {
       if (typeof id === 'string') this.hub.extensions?.setPinned(id, on === true);
     }],
+    [CHANNEL.promptAnswer, (id, yes) => {
+      if (this.pendingPrompt && id === this.pendingPrompt.data.id) this.finishPrompt(yes === true);
+    }],
     [CHANNEL.extensionAnswer, (id, allow) => {
       if (typeof id === 'string') this.answerExtension(id, allow === true);
     }],
@@ -2409,6 +2465,7 @@ export class Shell implements HubWindow {
       const id = tab.contents?.id;
       return this.fromUi(event) && id !== undefined ? this.dispatcherOf(tab).blocked(id).slice(0, 60) : [];
     });
+    this.handle(CHANNEL.downloadIcon, (event, id) => (this.fromUi(event) && typeof id === 'number' ? this.hub.downloads.icon(id) : ''));
     this.handle(CHANNEL.tabInfo, (event, id) => {
       const tab = this.fromUi(event) ? this.byId(id) : null;
       return tab ? this.tabInfo(tab) : null;
