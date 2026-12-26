@@ -1,5 +1,6 @@
 import { WebContentsView, type Session, type WebContents } from 'electron';
 import path from 'node:path';
+import { AGENT_PAGE_ARG, type PageCalm } from '../shared/page';
 import { realInputWithin } from './real-input';
 
 const WORLD = 1002;
@@ -95,6 +96,8 @@ export async function clearPasswordFields(wc: WebContents): Promise<void> {
 
 export interface AgentDispatcher {
   lighten(webContentsId: number, on: boolean): void;
+  watchTraffic(webContentsId: number): void;
+  trafficQuiet(webContentsId: number, ms: number): boolean;
   forget(webContentsId: number): void;
 }
 
@@ -123,6 +126,13 @@ export interface FetchResult {
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+const STEADY_MS = 400;
+const CALM_MS = 300;
+const POLL_MS = 50;
+const TRAFFIC_GAP_MS = 100;
+const PRELOAD_WORLD = 999;
+const PROBE = 'globalThis.aurumCalm()';
 
 function extractScript(extract: FetchOptions['extract'], maxChars: number): string {
   return `(() => {
@@ -227,6 +237,7 @@ export class AgentPages {
         safeDialogs: true,
         spellcheck: false,
         backgroundThrottling: false,
+        additionalArguments: [AGENT_PAGE_ARG],
         autoplayPolicy: 'document-user-activation-required',
       },
     });
@@ -247,6 +258,7 @@ export class AgentPages {
         if (main && code !== -3) failure = `${description} (${code})`;
       });
       this.dispatcher.lighten(id, options.light);
+      this.dispatcher.watchTraffic(id);
       view.setBounds({ x: 0, y: 0, width: 1280, height: 900 });
       const deadline = started + options.timeoutMs;
       const loaded = wc.loadURL(url).then(
@@ -303,26 +315,33 @@ export class AgentPages {
     }
     const probe = waitText
       ? `(document.body ? document.body.innerText : '').toLowerCase().includes(${JSON.stringify(waitText.toLowerCase())})`
-      : `(document.body ? document.body.innerText.length : 0)`;
+      : PROBE;
+    const loadedAt = Date.now();
+    const calm = loadedAt + 3000;
     let last = -1;
-    let steady = 0;
-    const calm = Date.now() + 3000;
+    let steadySince = loadedAt;
     while (!wc.isDestroyed() && remaining() > 0 && (waitText || Date.now() < calm)) {
       let value: unknown;
       try {
-        value = await wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: probe }], false);
+        value = await wc.executeJavaScriptInIsolatedWorld(waitText ? WORLD : PRELOAD_WORLD, [{ code: probe }], false);
       } catch {
         value = null;
       }
       if (waitText) {
         if (value === true) return true;
       } else {
-        const size = typeof value === 'number' ? value : -1;
-        if (size > 0 && size === last && ++steady >= 2) return true;
-        if (size !== last) steady = 0;
+        const page = value as PageCalm | null;
+        const size = page?.size ?? -1;
+        const now = Date.now();
+        if (size !== last) steadySince = now;
         last = size;
+        if (page && size > 0) {
+          if (now - steadySince >= STEADY_MS) return true;
+          const settled = page.inert || (page.quietMs >= CALM_MS && now - loadedAt >= TRAFFIC_GAP_MS);
+          if (settled && this.dispatcher.trafficQuiet(wc.id, TRAFFIC_GAP_MS)) return true;
+        }
       }
-      await sleep(waitText ? 250 : 200);
+      await sleep(waitText ? 250 : POLL_MS);
     }
     return !waitText;
   }

@@ -55,13 +55,15 @@ try {
   await go(`${site}/drei`);
   await waitFor(() => app.windows().find((p) => p.url() === `${site}/drei`));
   await sleep(3500);
-  check('Standard ist aus: inaktiver Tab bleibt wach', (await liveUrls()).includes(`${site}/zwei`), JSON.stringify(await liveUrls()));
+  check('Standard ist an: inaktiver Tab schlaeft', !(await liveUrls()).includes(`${site}/zwei`), JSON.stringify(await liveUrls()));
   await ui.click('#menu-toggle');
   await ui.click('#open-settings');
   const settingsOn = await waitFor(() => app.windows().find((p) => p.url().startsWith('app://aurum/pages/settings.html')));
   await settingsOn.waitForSelector('#sleep', { state: 'attached' });
-  check('Schalter zeigt aus', (await settingsOn.getAttribute('#sleep', 'aria-checked')) === 'false');
+  check('Schalter zeigt an', (await settingsOn.getAttribute('#sleep', 'aria-checked')) === 'true');
   await reveal(settingsOn, 'sleep');
+  await settingsOn.click('#sleep');
+  await waitFor(() => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).tabSleep === false, 4000);
   await settingsOn.click('#sleep');
   check('Einschalten speichert tabSleep', await waitFor(() => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).tabSleep === true, 4000));
   await reveal(settingsOn, 'sleep-5');

@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { WebContentsView, type ContextMenuParams, type Input, type NavigationEntry, type Session, type WebContents } from 'electron';
+import { WebContentsView, webFrameMain, type ContextMenuParams, type Input, type NavigationEntry, type Session, type WebContents } from 'electron';
+import { PAGE_CHANNEL } from '../shared/page';
 import type { ActiveTab, FindResult, MoreSettings, ShieldPrefs, TabSummary } from '../shared/types';
 import { applyWebRtc } from './network-settings';
 import { ERROR_URL, SETTINGS_URL, START_URL, describe, isOpenable, resolveInput } from './navigation';
@@ -124,6 +125,7 @@ export class Tab {
   lastActive = 0;
   hiddenAt = Date.now();
   sleeping = false;
+  private readonly busyFrames = new Set<number>();
   blocked = 0;
   popups = 0;
   lastPopup: string | null = null;
@@ -240,6 +242,17 @@ export class Tab {
         this.pageLang = null;
         this.changed();
       }
+    });
+    wc.ipc.on(PAGE_CHANNEL.busy, (event, busy: unknown) => {
+      const frame = event.senderFrame?.frameTreeNodeId;
+      if (frame === undefined) return;
+      if (busy === true) this.busyFrames.add(frame);
+      else this.busyFrames.delete(frame);
+    });
+    wc.on('did-frame-navigate', (_event, _url, _code, _status, main, processId, routingId) => {
+      const frame = webFrameMain.fromId(processId, routingId)?.frameTreeNodeId;
+      if (main) this.busyFrames.clear();
+      else if (frame !== undefined) this.busyFrames.delete(frame);
     });
     wc.on('did-navigate', (_event, url, httpResponseCode) => {
       if (url.startsWith(ERROR_URL)) this.dropFailedEntry(wc);
@@ -584,6 +597,17 @@ export class Tab {
     this.view?.setBackgroundColor(color);
   }
 
+  leaveFullscreen(): void {
+    this.contents?.executeJavaScript('document.exitFullscreen()').catch(() => {});
+  }
+
+  staysAwake(): boolean {
+    if (!this.busyFrames.size || !this.contents) return false;
+    const busy = this.contents.mainFrame.framesInSubtree.filter((frame) => this.busyFrames.has(frame.frameTreeNodeId));
+    for (const frame of busy) frame.send(PAGE_CHANNEL.busy);
+    return busy.length > 0;
+  }
+
   discard(): boolean {
     const wc = this.contents;
     if (!wc || this.loading || wc.isCurrentlyAudible() || wc.isDevToolsOpened()) return false;
@@ -598,6 +622,7 @@ export class Tab {
     this.loading = false;
     this.documentReady = false;
     this.sleeping = true;
+    this.busyFrames.clear();
     this.mediaPlaying = false;
     this.host.onGone(wc.id);
     wc.close();

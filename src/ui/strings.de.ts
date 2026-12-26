@@ -340,7 +340,7 @@ export const DE = {
   defaultButton: 'Als Standard festlegen',
   defaultOpen: 'Standard-Apps öffnen',
   sleepTitle: 'Inaktive Tabs schlafen legen',
-  sleepHint: 'Unbenutzte Tabs geben ihren Speicher frei und laden beim Anklicken wieder. Bei mehr als 8 Tabs oder knappem Arbeitsspeicher schon nach 3 beziehungsweise 2 Minuten. Angeheftete Tabs und Tabs mit Ton bleiben wach.',
+  sleepHint: 'Unbenutzte Tabs geben ihren Speicher frei und laden beim Anklicken wieder. Bei mehr als 8 Tabs oder knappem Arbeitsspeicher schon nach 3 beziehungsweise 2 Minuten. Angeheftete Tabs, Tabs mit Ton oder Videoanruf und Tabs mit angefangenem Text bleiben wach.',
   sleepDelayTitle: 'Schlafen nach',
   sleepDelayHint: 'Zeit ohne Benutzung, bevor ein Tab schlafen geht.',
   minutes: (n: number) => `${n} Min.`,

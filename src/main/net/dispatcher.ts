@@ -78,6 +78,7 @@ export class Dispatcher {
   private readonly documentsAllowed = new Set<string>();
   private readonly gestures = new Map<number, number>();
   private readonly light = new Set<number>();
+  private readonly traffic = new Map<number, { open: Set<number>; endedAt: number }>();
   private readonly debounceRules;
   readonly hints = new ClientHints();
   danger: DangerList | null = null;
@@ -109,6 +110,7 @@ export class Dispatcher {
       const id = details.webContentsId;
       const main = type === 'mainFrame';
       this.stats.requests++;
+      if (id !== undefined && (type === 'xhr' || type === 'script')) this.traffic.get(id)?.open.add(details.id);
       if (id !== undefined && this.light.has(id) && (type === 'image' || type === 'media' || type === 'font')) {
         callback({ cancel: true });
         return;
@@ -200,6 +202,13 @@ export class Dispatcher {
       callback(response);
       if ((main || type === 'subFrame') && !response.cancel) this.hooks.onDocument(response.redirectURL ?? url, layers);
     });
+
+    const ended = (details: { id: number; webContentsId?: number }) => {
+      const traffic = details.webContentsId !== undefined ? this.traffic.get(details.webContentsId) : undefined;
+      if (traffic?.open.delete(details.id)) traffic.endedAt = Date.now();
+    };
+    session.webRequest.onCompleted({ urls: URLS }, ended);
+    session.webRequest.onErrorOccurred({ urls: URLS }, ended);
 
     session.webRequest.onBeforeSendHeaders({ urls: URLS }, (details, callback) => {
       const headers = details.requestHeaders;
@@ -315,7 +324,17 @@ export class Dispatcher {
     else this.light.delete(webContentsId);
   }
 
+  watchTraffic(webContentsId: number): void {
+    this.traffic.set(webContentsId, { open: new Set(), endedAt: 0 });
+  }
+
+  trafficQuiet(webContentsId: number, ms: number): boolean {
+    const traffic = this.traffic.get(webContentsId);
+    return traffic !== undefined && traffic.open.size === 0 && Date.now() - traffic.endedAt >= ms;
+  }
+
   forget(webContentsId: number): void {
+    this.traffic.delete(webContentsId);
     this.tops.delete(webContentsId);
     this.prefs.delete(webContentsId);
     this.blockedHosts.delete(webContentsId);

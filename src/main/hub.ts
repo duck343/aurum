@@ -132,7 +132,7 @@ export class Hub {
   language: LanguageChoice = this.saved.language === 'de' || this.saved.language === 'en' ? this.saved.language : 'system';
   readonly languageAtStart = this.language;
   showWelcome = process.argv.includes('--aurum-welcome') || (!process.argv.includes('--aurum-test-offscreen') && ![SETTINGS_FILE, SESSION_FILE].some((name) => existsSync(path.join(app.getPath('userData'), name))));
-  sleep = this.saved.tabSleep === true;
+  sleep = this.saved.tabSleep !== false;
   sleepMinutes = SLEEP_CHOICES.includes(this.saved.sleepMinutes ?? 0) ? this.saved.sleepMinutes! : 5;
   mcpStatus: ControlStatus = 'off';
   cacheMB: number | null = null;
@@ -420,7 +420,7 @@ export class Hub {
     this.theme = 'system';
     this.dense = false;
     this.tabsTop = false;
-    this.sleep = false;
+    this.sleep = true;
     this.sleepMinutes = 5;
     this.spelling = true;
     this.danger = true;

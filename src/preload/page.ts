@@ -3,6 +3,8 @@ import { PAGE_CHANNEL, type PagePayload } from '../shared/page';
 import type { SettingsApi, SettingsState } from '../shared/types';
 import { S } from '../ui/strings';
 import { startAutofill } from './autofill';
+import { reportBusy } from './busy';
+import { watchCalm } from './calm';
 
 const BATCH_MS = 60;
 const MAX_BATCH = 1500;
@@ -846,6 +848,9 @@ if (process.isMainFrame && !extensionPage) {
 
 const PASSKEY_SCRIPT = "(()=>{try{const P=window.PublicKeyCredential;if(!P)return;const wrap=(o,k,apply)=>{const d=Object.getOwnPropertyDescriptor(o,k);if(d&&typeof d.value==='function')Object.defineProperty(o,k,{...d,value:new Proxy(d.value,{apply})})};wrap(P,'isConditionalMediationAvailable',()=>Promise.resolve(false));wrap(P,'getClientCapabilities',(f,self,args)=>Reflect.apply(f,self,args).then((c)=>Object.assign({},c,{conditionalGet:false,conditionalCreate:false})));const C=window.CredentialsContainer&&window.CredentialsContainer.prototype;if(!C)return;wrap(C,'get',(f,self,args)=>{const options=args[0];if(options&&options.mediation==='conditional'&&options.publicKey){const signal=options.signal;return new Promise((resolve,reject)=>{if(!signal)return;const stop=()=>reject(signal.reason);if(signal.aborted)stop();else signal.addEventListener('abort',stop,{once:true})})}return Reflect.apply(f,self,args)})}catch(e){}})();";
 if (!extensionPage) webFrame.executeJavaScript(PASSKEY_SCRIPT).catch(() => {});
+
+watchCalm();
+if (!extensionPage) reportBusy();
 
 const payload = extensionPage ? null : (ipcRenderer.sendSync(PAGE_CHANNEL.cosmetic) as PagePayload | null);
 if (payload) {

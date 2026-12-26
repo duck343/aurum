@@ -49,6 +49,14 @@ const server = createServer((req, res) => {
     return html(`<!doctype html><title>Firma ${n}</title><h1>Firma ${n}</h1><p class="mail">kontakt${n}@firma${n}.example</p><img src="/bild.png?${n}">`);
   }
   if (url.pathname === '/spaet') return html(`<!doctype html><title>Spaet</title><div id="x">Lade</div><script>setTimeout(() => { document.getElementById('x').textContent = 'Daten sind da: 42'; }, 1500)</script>`);
+  if (url.pathname === '/schlicht') return html('<!doctype html><title>Schlicht</title><h1>Nur Text</h1>');
+  if (url.pathname === '/skript') return html('<!doctype html><title>Skript</title><p id="x"></p><script>document.getElementById("x").textContent = "Per Skript"</script>');
+  if (url.pathname === '/langsam') return setTimeout(() => html('<!doctype html><p>Rahmen</p>'), 700);
+  if (url.pathname === '/daten') return setTimeout(() => res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' }).end('Nachgeladen: 42'), Number(url.searchParams.get('ms')));
+  if (url.pathname === '/ruhig') return html('<!doctype html><title>Ruhig</title><p id="x">Fertig</p><script>window.bereit = true</script><iframe src="/langsam"></iframe>');
+  if (url.pathname === '/nachladen') return html(`<!doctype html><title>Nachladen</title><p id="x">Lade</p><script>onload = () => fetch('/daten?ms=250').then((r) => r.text()).then((t) => { document.getElementById('x').textContent = t; })</script><iframe src="/langsam"></iframe>`);
+  if (url.pathname === '/spurlos') return html(`<!doctype html><title>Spurlos</title><p id="x">Lade</p><script>setTimeout(() => { document.getElementById('x').textContent = 'Spaeter Text'; }, 250); document.currentScript.remove()</script>`);
+  if (url.pathname === '/dauerleitung') return html(`<!doctype html><title>Dauerleitung</title><p>Steht schon da</p><script>onload = () => fetch('/daten?ms=5000')</script>`);
   if (url.pathname === '/hoch') return html(`<!doctype html><title>Hochladen</title><label for="f">Paket</label><input type="file" id="f" multiple style="display:none"><input type="file" id="g"><p id="out"></p><script>for (const id of ['f', 'g']) document.getElementById(id).onchange = (e) => { document.getElementById('out').textContent = id + ': ' + [...e.target.files].map((x) => x.name + '/' + x.size).join(','); };</script>`);
   if (url.pathname === '/fehlt') return html('<!doctype html><title>Nicht da</title><p>404</p>', 404);
   if (url.pathname === '/dialog') return html(`<!doctype html><title>Dialog</title><p>Mit Popup</p><script>window.open('/firma/9'); onbeforeunload = (e) => { e.preventDefault(); e.returnValue = 'x'; };</script>`);
@@ -115,6 +123,25 @@ try {
   const full = await tool('aurum_fetch', { urls: [`${base}/firma/7`], light: false });
   check('Ohne Leicht-Modus kommen Bilder', !full.isError && hits.image === 1, `${hits.image}`);
   check('Text-Auszug enthaelt Inhalt', textOf(full).includes('Firma 7') && textOf(full).includes('kontakt7@firma7.example'), textOf(full));
+
+  const fastest = async (path) => {
+    const result = await tool('aurum_fetch', { urls: Array(5).fill(`${base}${path}`), parallel: 1 });
+    const times = [...textOf(result).matchAll(/HTTP 200\) (\d+) ms/g)].map((m) => Number(m[1]));
+    return { ms: times.length === 5 ? Math.min(...times) : Infinity, text: textOf(result) };
+  };
+  const plain = await fastest('/schlicht');
+  check('Seite ohne Skripte kommt ohne Wartezeit', plain.ms < 250 && plain.text.includes('Nur Text'), `${plain.ms} ms`);
+  const script = await fastest('/skript');
+  check('Fertige Seite mit Skript wartet nur kurz', script.ms < 440 && script.text.includes('Per Skript'), `${script.ms} ms`);
+  const quiet = await fastest('/ruhig');
+  check('Ruhe vor dem Ladeende zaehlt mit', quiet.ms < 1000 && quiet.text.includes('Fertig'), `${quiet.ms} ms`);
+  const after = await fastest('/nachladen');
+  check('Nach dem Laden geholte Daten sind dabei', (after.text.match(/Nachgeladen: 42/g) ?? []).length === 5, after.text);
+  const gone = await fastest('/spurlos');
+  check('Selbst entferntes Skript gilt nicht als skriptfrei', (gone.text.match(/Spaeter Text/g) ?? []).length === 5, gone.text);
+  const open = await fastest('/dauerleitung');
+  check('Offene Dauerleitung haelt nicht auf', open.ms < 900 && open.text.includes('Steht schon da'), `${open.ms} ms`);
+  console.log(`     schlicht ${plain.ms} ms, skript ${script.ms} ms, ruhig ${quiet.ms} ms, nachladen ${after.ms} ms, dauerleitung ${open.ms} ms`);
 
   const late = await tool('aurum_fetch', { urls: [`${base}/spaet`], wait_text: 'Daten sind da' });
   check('wait_text wartet auf spaete Daten', textOf(late).includes('Daten sind da: 42'), textOf(late));

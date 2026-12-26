@@ -342,7 +342,7 @@ export const EN: typeof DE = {
   defaultButton: 'Make default',
   defaultOpen: 'Open default apps',
   sleepTitle: 'Put inactive tabs to sleep',
-  sleepHint: 'Unused tabs free their memory and reload when you click them. With more than 8 tabs or low memory this happens after 3 or 2 minutes. Pinned tabs and tabs playing sound stay awake.',
+  sleepHint: 'Unused tabs free their memory and reload when you click them. With more than 8 tabs or low memory this happens after 3 or 2 minutes. Pinned tabs, tabs with sound or a video call and tabs with unfinished text stay awake.',
   sleepDelayTitle: 'Sleep after',
   sleepDelayHint: 'Time without use before a tab goes to sleep.',
   minutes: (n: number) => `${n} min`,

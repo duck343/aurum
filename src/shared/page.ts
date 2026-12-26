@@ -9,6 +9,7 @@ export const PAGE_CHANNEL = {
   cosmetic: 'page:cosmetic',
   classes: 'page:classes',
   gesture: 'page:gesture',
+  busy: 'page:busy',
   credentials: 'page:credentials',
   fill: 'page:fill',
   logins: 'page:logins',
@@ -30,3 +31,11 @@ export const PAGE_CHANNEL = {
   menuTheme: 'look:menu',
   lookChanged: 'look:changed',
 } as const;
+
+export const AGENT_PAGE_ARG = '--aurum-agent-page';
+
+export interface PageCalm {
+  size: number;
+  quietMs: number;
+  inert: boolean;
+}

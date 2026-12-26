@@ -203,6 +203,7 @@ export class Shell implements HubWindow {
   private collapsed = false;
   private overlay = false;
   private chromeHidden = false;
+  private fullscreenTab: Tab | null = null;
   private uiReady = false;
   private pendingStartFocus: Tab | null = null;
   private pushQueued = false;
@@ -498,7 +499,9 @@ export class Shell implements HubWindow {
       },
       onShortcut: (input) => this.shortcut(input),
       onFullscreen: (tab, active) => {
-        if (tab === this.current) this.setChromeHidden(active, true);
+        if (active ? tab !== this.current : tab !== this.fullscreenTab) return;
+        this.fullscreenTab = active ? tab : null;
+        this.setChromeHidden(active, true);
       },
       onView: (contents) => {
         if (!privateTab) this.hub.extensions?.addTab(contents, this.win);
@@ -606,7 +609,7 @@ export class Shell implements HubWindow {
     for (const tab of this.tabs) {
       if (tab === this.current || tab === this.partner() || tab.pinned || !tab.view || now - tab.hiddenAt < after) continue;
       if (this.hub.more.sleepNever.some((entry) => hostMatches(hostOfSite(tab.pageUrl), entry))) continue;
-      if (tab.discard()) changed = true;
+      if (!tab.staysAwake() && tab.discard()) changed = true;
     }
     if (changed) this.saveSession(false);
   }
@@ -615,6 +618,12 @@ export class Shell implements HubWindow {
     const previous = this.current;
     if (previous === tab && tab.view) return;
     this.pendingStartFocus = null;
+    const filling = this.fullscreenTab;
+    if (filling && filling !== tab) {
+      this.fullscreenTab = null;
+      filling.leaveFullscreen();
+      this.setChromeHidden(false, true);
+    }
     this.current = tab;
     tab.lastActive = Date.now();
     this.mru = [tab, ...this.mru.filter((item) => item !== tab && this.tabs.includes(item))];

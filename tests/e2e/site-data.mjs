@@ -11,7 +11,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const work = mkdtempSync(join(tmpdir(), 'aurum-sites-'));
 const profile = join(work, 'profile');
 mkdirSync(profile);
-writeFileSync(join(profile, 'settings.json'), JSON.stringify({ restore: false }));
+writeFileSync(join(profile, 'settings.json'), JSON.stringify({ restore: false, tabSleep: false }));
 const checks = [];
 const check = (name, value, detail = '') => {
   checks.push(!!value);
@@ -210,7 +210,7 @@ try {
   check('Site forget removes keep entries', !(await state()).more.exitKeep.includes(siteB));
   await act('settings-reset');
   const reset = await state();
-  check('Settings reset restores defaults', reset.more.defaultZoom === 1 && reset.more.startMode === 'continue' && reset.permissionDefaults.location === 'ask' && !reset.sleep && !reset.clearOnExit.site);
+  check('Settings reset restores defaults', reset.more.defaultZoom === 1 && reset.more.startMode === 'continue' && reset.permissionDefaults.location === 'ask' && reset.sleep && !reset.clearOnExit.site);
   check('Settings are saved with a more object', !!JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')).more);
 } catch (error) {
   check('Run completes without exception', false, error.stack ?? error.message);
